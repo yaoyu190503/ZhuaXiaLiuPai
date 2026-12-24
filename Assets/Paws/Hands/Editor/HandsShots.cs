@@ -19,7 +19,7 @@ namespace Paws.Hands.Editor
             public ITableView Table; public readonly List<HandsController> All = new List<HandsController>(); public Camera Cam; public HandsController Me => All[0]; public HandsModel M => Me.Model;
             public Stage(int seats = 4, bool others = false)
             {
-                HandsModule.Register(); Table = PawsFactories.Table(new GameObject("Table").transform, seats); var deck = CardCatalog.BuildDeck(); var r = new System.Random(20261224); deck = deck.OrderBy(_ => r.Next()).ToList(); string[] ids = { "fox", "otter", "fox", "otter", "fox", "otter" };
+                HandsModule.Register(); Table = PawsFactories.Table(new GameObject("Table").transform, seats); var deck = CardCatalog.BuildDeck(); var r = new System.Random(20261224); deck = deck.OrderBy(_ => r.Next()).ToList(); string[] ids = { "fox", "otter", "cat", "panda", "frog", "goat" };
                 var rigs = Enumerable.Range(0, seats).Select(i => PawsFactories.Characters.Create(ids[i], Table.SeatRoot(i), i)).ToList(); rigs[0].SetFirstPerson(true);
                 Cam = PawsFactories.SeatCamera != null ? PawsFactories.SeatCamera(rigs[0]).Camera : Eye(rigs[0]);
                 for (int i = 0; i < seats; i++) { var c = (HandsController)HandsController.Create(new HandsSetup { Rig = rigs[i], Table = Table, Seat = i, IsLocal = i == 0, Cards = deck.GetRange(i * 7, 7), Camera = i == 0 ? Cam : null }); c.AutoPerform = others; All.Add(c); }

@@ -24,7 +24,7 @@ namespace Paws.Hands
         /// <summary>牌中心在手掌前方多远、歪多少度。越大露得越多。</summary>
         public const float GripForward = 0.074f, GripTwist = 13f, GripUnder = 0.033f;
         /// <summary>摸后颈时牌从手边露出多少，越大露得越多。别人靠这一角抓牌，不能调到看不见。</summary>
-        public const float NapePeek = 0.004f;
+        public const float NapePeek = -0.018f;
         /// <summary>进度走到哪里开始夹牌、哪里夹稳。</summary>
         public const float GrabFrom = 0.11f, GrabTo = 0.19f;
         /// <summary>进度走到哪里开始把牌塞进领口或腿边。</summary>

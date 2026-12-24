@@ -109,14 +109,14 @@ namespace Paws.Hands
 
         /// <summary>
         /// 做动作时夹着的牌该怎么摆（座位坐标系）。牌的长边大致跟着手指，牌背始终朝桌子那一侧：
-        /// 手绕到脑后要翻面时，是手绕着牌转，牌面不会转向别人。摸后颈时牌往脑后斜，头挡住大半，外侧露出一角。
+        /// 手绕到脑后要翻面时，是手绕着牌转，牌面不会转向别人。摸后颈时牌竖起来、从手边露出一角；摸下巴时牌横向外侧。两种都不往头里插。
         /// </summary>
         public static Pose HeldCard(Vector3 palm, Quaternion hand, HandSide side, HandAction action, float q)
         {
-            float s = side == HandSide.Right ? 1 : -1, nape = action == HandAction.TouchNape ? Mathf.SmoothStep(0, 1, (q - .45f) / .30f) : 0;
-            var axis = hand * GripRotation(side) * Vector3.up; axis = Vector3.Slerp(axis, V(-.55f * s, .84f, 0).normalized, nape); axis.z *= .35f; axis.Normalize();
+            float s = side == HandSide.Right ? 1 : -1, nape = action == HandAction.TouchNape ? Mathf.SmoothStep(0, 1, (q - .45f) / .30f) : 0, chin = action == HandAction.TouchChin ? Mathf.SmoothStep(0, 1, (q - .25f) / .35f) : 0;
+            var axis = hand * GripRotation(side) * Vector3.up; axis = Vector3.Slerp(axis, V(.05f * s, 1, 0).normalized, nape); axis = Vector3.Slerp(axis, V(.90f * s, .44f, 0).normalized, chin); axis.z *= .35f; axis.Normalize();
             var back = Vector3.ProjectOnPlane(V(0, .10f, 1), axis).normalized; float pinch = Mathf.Lerp(.050f, .030f, nape);
-            return new Pose(palm + hand * V(0, -HandsTuning.GripUnder, pinch) + axis * Mathf.Lerp(HandsTuning.GripForward - .050f, HandsTuning.NapePeek, nape), Quaternion.LookRotation(back, axis));
+            return new Pose(palm + hand * V(0, -HandsTuning.GripUnder, pinch) + axis * Mathf.Lerp(HandsTuning.GripForward - .050f, HandsTuning.NapePeek, nape) + axis * (.030f * chin) + V(.020f * s, 0, 0) * nape, Quaternion.LookRotation(back, axis));
         }
 
         // ---- 平滑曲线：每个量都走三次曲线，经过点处速度连续 ----

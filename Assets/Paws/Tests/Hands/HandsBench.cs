@@ -120,4 +120,12 @@ namespace Paws.Tests.Hands
             var m = b.M; if (!down && t >= on && t < off && m.Press(s, a, Carry == (int)s, m.Now)) down = true; if (down && t >= off && !m[s].Stop.HasValue) m.Release(s, a, m.Now);
         }
     }
+
+    /// <summary>报一下动作组全部测试一共花了多久，别超过 30 秒。</summary>
+    [NUnit.Framework.SetUpFixture] public class HandsTestClock
+    {
+        System.Diagnostics.Stopwatch clock;
+        [NUnit.Framework.OneTimeSetUp] public void Begin() => clock = System.Diagnostics.Stopwatch.StartNew();
+        [NUnit.Framework.OneTimeTearDown] public void End() => Debug.Log($"PAWS 动作组测试一共 {clock.Elapsed.TotalSeconds:F1} 秒");
+    }
 }
