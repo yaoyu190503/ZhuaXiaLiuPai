@@ -87,7 +87,7 @@ namespace Paws.Tests.Flow
 
         [Test] public void SameNames_GetSeatNumbers()
         {
-            Host(); Run(3); string n = s.Room.At(1).Name; s.ChangeProfile(n, "fox"); Assert.AreEqual(n + "·1号", s.Room.DisplayName(s.Room.Me)); Assert.AreEqual(n + "·2号", s.Room.DisplayName(s.Room.At(1)));
+            Host(); Run(3); string n = s.Room.At(1).Name; s.ChangeProfile(n, "fox"); Assert.AreEqual(n + "·1", s.Room.DisplayName(s.Room.Me)); Assert.AreEqual(n + "·2", s.Room.DisplayName(s.Room.At(1)));
         }
 
         [Test] public void Look_ChangeKeepsReady_AndIsCleaned() { Host(); s.SetReady(true); s.ChangeProfile("我", "fox", new AnimalLook { Hat = "crown", Neck = "??" }); Assert.IsTrue(s.Room.Me.Ready); Assert.AreEqual("crown", s.Room.Me.Look.Hat); Assert.AreEqual("", s.Room.Me.Look.Neck); s.ChangeProfile("新名字", "fox"); Assert.AreEqual("crown", s.Room.Me.Look.Hat); }

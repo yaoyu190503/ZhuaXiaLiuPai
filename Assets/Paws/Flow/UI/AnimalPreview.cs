@@ -51,7 +51,7 @@ namespace Paws.Flow
             {
                 ClearRig(); want = null;
                 float w = slot.sizeDelta.x, h = slot.sizeDelta.y, s = Mathf.Min(w, h) * .86f; var flat = Ui.Fill(slot, "Flat"); AnimalPortrait.Draw(flat, a, (w - s) / 2, h - s * 1.12f + 4, s, true);
-                var tag = Ui.Rect(flat, w - 132, 14, 116, 40, FlowStyle.Ink, 0, 6); Ui.Label(tag.transform, "还在做", 0, 0, 116, 40, 22, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
+                var tag = Ui.Rect(flat, w - 132, 14, 116, 40, FlowStyle.Ink, 0, 6); Ui.Label(tag.transform, Lang.T("还在做"), 0, 0, 116, 40, 22, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
             }
             if (stage == null) BuildStage(); if (turn) { yaw = -SwingAngle * .7f; vel = 0; clock = SwingSeconds * .62f; hold = 0; }
             want = a; wantLook = look; if (Application.isPlaying) { if (turn) waited = 0; if (job == null) Brew(); } else Swap(a, look);

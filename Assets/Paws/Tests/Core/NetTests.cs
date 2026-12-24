@@ -131,7 +131,7 @@ namespace Paws.Tests.Core
         [Test] public void Waits_UntilFriendsAreSeated()
         {
             var net = new Cable(1); var deal = TableDeal.Shuffle(4); var host = new Desk(deal, 0, net.Host, new[] { 1 }, true); Run(net, new[] { host }, 6); Assert.IsTrue(host.Host.Waiting); Assert.AreEqual(0, host.Round.Clock); Assert.IsFalse(host.Round.TakenBy(0) >= 0 || host.Round.TakenBy(1) >= 0, "没人先抽");
-            var w = new WireWriter(); deal.Write(w, 1); var guest = new Desk(TableDeal.Read(new WireReader(w.ToArray()), 1), 1, net.Guests[1], new[] { 1 }, true); Run(net, new[] { host, guest }, 1); Assert.IsFalse(host.Host.Waiting); Run(net, new[] { host, guest }, 30); Assert.AreEqual(RoundPhase.Play, guest.Round.Phase); Same(new[] { host, guest });
+            var w = new WireWriter(); deal.Write(w, 1); var guest = new Desk(TableDeal.Read(new WireReader(w.ToArray()), 1), 1, net.Guests[1], new[] { 1 }, true); Run(net, new[] { host, guest }, 1); Assert.IsFalse(host.Host.Waiting); Run(net, new[] { host, guest }, 30); Assert.AreEqual(RoundPhase.Play, guest.Round.Phase); net.Now += 2; net.Poll(); Same(new[] { host, guest });   // 房主最后一帧做的事，要下一次收信才到
         }
         [Test] public void Waits_ButNotForever() { var net = new Cable(1); var host = new Desk(TableDeal.Shuffle(4), 0, net.Host, new[] { 1 }, true); Run(net, new[] { host }, 120); Assert.IsFalse(host.Host.Waiting); Assert.GreaterOrEqual(host.Round.Phase, RoundPhase.Play, "开打了，手气好的话两分钟里已经打完"); Assert.Greater(host.Round.Turns, 3, "没来的那位由时间到了代打，不会卡住"); }
         [Test] public void FriendLeaves_ComputerTakesOver()

@@ -42,14 +42,14 @@ namespace Paws.App
         void Update()
         {
             wants.RemoveWhere(w => w is UnityEngine.Object o && o == null); var set = GameSettings.Current; bool should = set.Voice != 0 && wants.Count > 0;
-            if (Live && (!should || opened != set.Mic || mic.Lost)) { bool lost = should && mic.Lost; Shut(); if (lost) { Problem = "麦克风断开了"; again = Retry; } }
+            if (Live && (!should || opened != set.Mic || mic.Lost)) { bool lost = should && mic.Lost; Shut(); if (lost) { Problem = Lang.T("麦克风断开了"); again = Retry; } }
             if (!should) { Problem = null; again = 0; return; }
             if (!Live) { if ((again -= Time.unscaledDeltaTime) > 0) return; Problem = mic.Open(set.Mic); if (Problem != null) { again = Retry; return; } Live = true; opened = set.Mic; dead = 0; gate.Reset(); codec = new VoiceCodec(); }
             bool hold = set.Voice == 2, held = hold && Keyboard.current != null && Keyboard.current[HoldKey].isPressed; for (int i = 0; i < 8 && mic.Read(frame); i++) Take(hold, held); // 卡了一下也最多追八包，旧的话不要紧
         }
         void Take(bool hold, bool held)
         {
-            float top = 0; foreach (float x in frame) top = Mathf.Max(top, Mathf.Abs(x)); dead = top > 0 ? 0 : dead + VoiceFormat.FrameSeconds; Problem = dead > Dead ? "麦克风没有声音，看看 Windows 的隐私设置里有没有允许使用" : null; // 被系统拦住时，拿到的全是 0
+            float top = 0; foreach (float x in frame) top = Mathf.Max(top, Mathf.Abs(x)); dead = top > 0 ? 0 : dead + VoiceFormat.FrameSeconds; Problem = dead > Dead ? Lang.T("麦克风没有声音，看看 Windows 的隐私设置里有没有允许使用") : null; // 被系统拦住时，拿到的全是 0
             bool closed = Muted || (hold && !held); if (closed) Array.Clear(frame, 0, frame.Length); bool send = gate.Tidy(frame, held && !Muted); Talking = gate.Talking && !closed;
             if (!send || (closed && !gate.Talking && top == 0)) { Loud = Bright = 0; return; } VoiceMeter.Listen(frame, frame.Length, out float l, out float b); Loud = l; Bright = b; codec.Encode(frame, 0, order++, packet); Sent++; Packed?.Invoke(packet, VoiceCodec.Size);
         }

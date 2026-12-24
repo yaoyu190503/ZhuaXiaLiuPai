@@ -129,7 +129,7 @@ namespace Paws.Core
             hand.Clear(); hand.AddRange(dealt); hidden.Clear(); played.Clear();
             Paw.Clear(); Revision++; LastHiding = double.MinValue;
             Selected = Touch = Flight = Falling = null; Dragging = DropReady = false; smokes = emptyActs = returned = given = 0; Generation++;
-            Notify("点一张牌选中，拖到桌面出牌；按住 S 或 D 把它藏起来", FirstNoticeSeconds);
+            Notify(Lang.T("点一张牌选中，拖到桌面出牌；按住 S 或 D 把它藏起来"), FirstNoticeSeconds);
         }
 
         /// <summary>从牌堆摸一张，放在牌扇最右边。被警长叫停时也能摸。牌堆空了返回 null。</summary>
@@ -178,11 +178,11 @@ namespace Paws.Core
         {
             Step(now); Say(new HandOp(HandOpKind.Press, Now, action, carry)); if (action == HandAction.None || Frozen || Touch != null || Flight != null) return false;
             var h = Paw; bool resume = h.Action == action && h.Stop.HasValue && h.Carry == carry && (!carry || h.Card != null);
-            if (IsBusy && !resume) return IsReturning ? false : No("先松开 " + Key(h.Action, h.Carry));
+            if (IsBusy && !resume) return IsReturning ? false : No(Lang.F("先松开 {0}", Key(h.Action, h.Carry)));
             if (carry && !resume)
             {
-                if (!CanHide) return No("警长不能藏牌，轮到你时照常出牌"); if (Falling != null) return No("上一张还在往下掉");
-                if (Selected == null) return No("先点一张牌，再按 " + Key(action, true)); if (hand.Count == 1) return No("末张不能藏，请把它拖到桌面打出");
+                if (!CanHide) return No(Lang.T("警长不能藏牌，轮到你时照常出牌")); if (Falling != null) return No(Lang.T("上一张还在往下掉"));
+                if (Selected == null) return No(Lang.F("先点一张牌，再按 {0}", Key(action, true))); if (hand.Count == 1) return No(Lang.T("末张不能藏，请把它拖到桌面打出"));
             }
             float from = resume ? Progress : 0; var card = !carry ? null : resume ? h.Card : Selected; h.Clear(); h.Action = action; h.Start = Now; h.From = from; h.Carry = carry; h.Card = card;
             if (!resume) { if (action == HandAction.Smoke) smokes++; else if (!carry) emptyActs++; } if (carry) { LastHiding = Now; lastHid = card; }
@@ -196,7 +196,7 @@ namespace Paws.Core
         public bool Punch(int target, double now)
         {
             Step(now); Say(new HandOp(HandOpKind.Punch, Now, card: target)); if (Frozen || Touch != null || Flight != null || target < 0) return false;
-            if (Hiding != null) return No("先等手里这张牌放好"); if (IsBusy) { Let(); return false; } Paw.Clear(); Paw.Target = target; Paw.Start = Now; Revision++; noticeUntil = 0; return true;
+            if (Hiding != null) return No(Lang.T("先等手里这张牌放好")); if (IsBusy) { Let(); return false; } Paw.Clear(); Paw.Target = target; Paw.Start = Now; Revision++; noticeUntil = 0; return true;
         }
 
         /// <summary>松开动作键。只对正在做的这个动作有效。牌已经脱手的话，照样掉下去藏好。</summary>
@@ -219,7 +219,7 @@ namespace Paws.Core
         public bool BeginTouch(int cardId, double now)
         {
             Step(now); Say(new HandOp(HandOpKind.Touch, Now, card: cardId)); if (Frozen || Touch != null || Flight != null) return false;
-            var card = hand.Find(c => c.Id == cardId); if (card == null) return false; if (Hiding != null) return No("先等手里这张牌放好");
+            var card = hand.Find(c => c.Id == cardId); if (card == null) return false; if (Hiding != null) return No(Lang.T("先等手里这张牌放好"));
             Touch = card; Dragging = false; Revision++; return true;
         }
 
@@ -240,9 +240,9 @@ namespace Paws.Core
             if (FlightPlay)
             {
                 hand.Remove(card); played.Add(card); Selected = null;
-                Paw.Clear(); Paw.Playing = true; Paw.Start = Now; Notify("打出了 " + card.Face.DisplayName); PlayedOut?.Invoke(card);
+                Paw.Clear(); Paw.Playing = true; Paw.Start = Now; Notify(Lang.F("打出了 {0}", card.Face.DisplayName)); PlayedOut?.Invoke(card);
             }
-            else { Selected = card; Notify(why ?? "牌已退回，仍选中 " + card.Face.DisplayName, why != null ? 2.6f : NoticeSeconds); }
+            else { Selected = card; Notify(why ?? Lang.F("牌已退回，仍选中 {0}", card.Face.DisplayName), why != null ? 2.6f : NoticeSeconds); }
         }
 
         /// <summary>不经过鼠标，直接打出一张。手没空或规则不让就返回 false。时间到了代出时用。</summary>
@@ -272,7 +272,7 @@ namespace Paws.Core
 
         void Hide()
         {
-            var card = Falling; Falling = null; Revision++; hand.Remove(card); hidden.Add(card); if (Selected == card) Selected = null; Notify("藏好了 " + card.Face.DisplayName);
+            var card = Falling; Falling = null; Revision++; hand.Remove(card); hidden.Add(card); if (Selected == card) Selected = null; Notify(Lang.F("藏好了 {0}", card.Face.DisplayName));
         }
 
         // ================= 联机：照样做一遍、存一份、照着恢复 =================
@@ -326,7 +326,7 @@ namespace Paws.Core
 
         /// <summary>键位：W 抽烟、A 摸下巴是空手；下面的 S、D 是夹着牌做同样的动作。</summary>
         public static string Key(HandAction a, bool carry) => a == HandAction.Smoke ? carry ? "S" : "W" : a == HandAction.TouchChin ? carry ? "D" : "A" : "";
-        public static string ActionName(HandAction a) => a == HandAction.Smoke ? "抽烟" : a == HandAction.TouchChin ? "摸下巴" : "";
+        public static string ActionName(HandAction a) => a == HandAction.Smoke ? Lang.T("抽烟") : a == HandAction.TouchChin ? Lang.T("摸下巴") : "";
 
         /// <summary>在提示那一行说一句。</summary>
         public void Tell(string text) => Notify(text, 2.2f);
@@ -338,8 +338,8 @@ namespace Paws.Core
         {
             get
             {
-                var h = Paw; if (Falling != null) return "牌滑下去了"; if (!IsBusy) return "空着"; if (h.Playing) return "出牌"; if (h.Punching) return "揍人"; if (h.Stop.HasValue) return "收手";
-                return h.Card != null ? "夹着牌" + ActionName(h.Action) : h.Carry ? "藏好了" : ActionName(h.Action);
+                var h = Paw; if (Falling != null) return Lang.T("牌滑下去了"); if (!IsBusy) return Lang.T("空着"); if (h.Playing) return Lang.T("出牌"); if (h.Punching) return Lang.T("揍人"); if (h.Stop.HasValue) return Lang.T("收手");
+                return h.Card != null ? h.Action == HandAction.Smoke ? Lang.T("夹着牌抽烟") : Lang.T("夹着牌摸下巴") : h.Carry ? Lang.T("藏好了") : ActionName(h.Action);
             }
         }
 
@@ -348,8 +348,8 @@ namespace Paws.Core
         {
             get
             {
-                var h = Paw; if (Falling != null) return "再等半秒"; if (IsBusy) return IsReturning ? "正在回位" : h.Card != null ? "按满 2 秒，松开取消" : "松开收手";
-                return !CanHide ? "警长不能藏牌" : Selected != null ? "按住 S 或 D 藏" + Selected.Face.DisplayName : "按住做动作";
+                var h = Paw; if (Falling != null) return Lang.T("再等半秒"); if (IsBusy) return IsReturning ? Lang.T("正在回位") : h.Card != null ? Lang.T("按满 2 秒，松开取消") : Lang.T("松开收手");
+                return !CanHide ? Lang.T("警长不能藏牌") : Selected != null ? Lang.F("按住 S 或 D 藏{0}", Selected.Face.DisplayName) : Lang.T("按住做动作");
             }
         }
 
@@ -359,12 +359,12 @@ namespace Paws.Core
         /// <summary>中间一行提示。</summary>
         public string TopText()
         {
-            if (Dragging) return Rule?.Invoke(Touch) ?? (DropReady ? "松开鼠标，正常打出 " + Touch.Face.DisplayName : "继续向上拖，进入桌面再松手");
+            if (Dragging) return Rule?.Invoke(Touch) ?? (DropReady ? Lang.F("松开鼠标，正常打出 {0}", Touch.Face.DisplayName) : Lang.T("继续向上拖，进入桌面再松手"));
             if (Now < noticeUntil) return notice;
-            if (hand.Count == 0) return Rule != null ? "你的牌出完了" : "练习结束，按 R 重置";
+            if (hand.Count == 0) return Rule != null ? Lang.T("你的牌出完了") : Lang.T("练习结束，按 R 重置");
             if (IsBusy) return PhaseText;
-            if (Selected != null) { string what = Selected.Stamped ? "盖过章了，能当普通牌打" : CardCatalog.Effect(Selected.Face.Kind); return "已选 " + Selected.Face.DisplayName + "　·　" + (what != "" ? what : CanHide ? "拖到桌面出牌，按住 S 或 D 藏起来" : "拖到桌面出牌"); }
-            return "点一张牌选中，或直接向上拖动出牌";
+            if (Selected != null) { string what = Selected.Stamped ? Lang.T("盖过章了，能当普通牌打") : CardCatalog.Effect(Selected.Face.Kind); return Lang.F("已选 {0}　·　{1}", Selected.Face.DisplayName, what != "" ? what : CanHide ? Lang.T("拖到桌面出牌，按住 S 或 D 藏起来") : Lang.T("拖到桌面出牌")); }
+            return Lang.T("点一张牌选中，或直接向上拖动出牌");
         }
 
         /// <summary>进度条长度：离藏好还有多久。空手时也一样走，免得旁边的人从屏幕上看出来。</summary>

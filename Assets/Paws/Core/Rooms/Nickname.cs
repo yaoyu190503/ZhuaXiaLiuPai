@@ -15,9 +15,9 @@ namespace Paws.Core
         {
             get
             {
-                if (Error == NicknameError.TooShort) return "太短了，至少 " + Nickname.Min + " 个字。";
-                if (Error == NicknameError.TooLong) return "太长了，最多 " + Nickname.Max + " 个字，现在有 " + Count + " 个。";
-                return UsedDefault ? "没填的话，就叫你“" + Nickname.Default + "”。" : "";
+                if (Error == NicknameError.TooShort) return Lang.F("太短了，至少 {0} 个字。", Nickname.Min);
+                if (Error == NicknameError.TooLong) return Lang.F("太长了，最多 {0} 个字，现在有 {1} 个。", Nickname.Max, Count);
+                return UsedDefault ? Lang.F("没填的话，就叫你“{0}”。", Nickname.Default) : "";
             }
         }
     }
@@ -26,7 +26,7 @@ namespace Paws.Core
     public static class Nickname
     {
         public const int Min = 2, Max = 12;
-        public const string Default = "打烊常客";
+        public static string Default => Lang.T("打烊常客");
         const int MaxMarks = 4, Joiner = 0x200D;
 
         public static NicknameCheck Check(string raw)

@@ -75,10 +75,24 @@ namespace Paws.Shared
     /// <summary>牌面贴图。图还没到位时返回 null，由使用者画纯色占位。</summary>
     public static class CardArt
     {
-        public static Texture2D Front(Paws.Core.CardFace face) => Resources.Load<Texture2D>("Paws/Cards/" + face.ArtName);
+        /// <summary>左下角那一块在牌面图里的大小（图是 1024×2048）。红标签就在里面，换语言只换这一块。</summary>
+        public const int TagWide = 256, TagTall = 512;
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> worded = new System.Collections.Generic.Dictionary<string, Texture2D>();
+        public static Texture2D Front(Paws.Core.CardFace face) => Load(face.ArtName);
         /// <summary>身份牌：警长或平民。</summary>
-        public static Texture2D Role(bool sheriff) => Resources.Load<Texture2D>("Paws/Cards/" + (sheriff ? Paws.Core.CardCatalog.SheriffArtName : Paws.Core.CardCatalog.CitizenArtName));
+        public static Texture2D Role(bool sheriff) => Load(sheriff ? Paws.Core.CardCatalog.SheriffArtName : Paws.Core.CardCatalog.CitizenArtName);
         public static Texture2D Back() => Resources.Load<Texture2D>("Paws/Cards/" + Paws.Core.CardCatalog.BackArtName);
+
+        /// <summary>原图上印的是中文。英语、德语时复制一份，把左下角那块换成这种语言的；换不了就用原图。</summary>
+        static Texture2D Load(string name)
+        {
+            var plain = Resources.Load<Texture2D>("Paws/Cards/" + name); if (plain == null || !Paws.Core.Lang.Latin) return plain;
+            string key = Paws.Core.Lang.Now + "/" + name; if (worded.TryGetValue(key, out var made) && made != null) return made;
+            var tag = Resources.Load<Texture2D>("Paws/Cards/" + key); if (tag == null || tag.format != plain.format || tag.width != TagWide || tag.height != TagTall || (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) == 0) return plain;
+            made = new Texture2D(plain.width, plain.height, plain.graphicsFormat, plain.mipmapCount, UnityEngine.Experimental.Rendering.TextureCreationFlags.MipChain) { name = name, wrapMode = plain.wrapMode, filterMode = plain.filterMode, anisoLevel = plain.anisoLevel, hideFlags = HideFlags.DontSave };
+            Graphics.CopyTexture(plain, made); for (int m = 0; TagWide >> m >= 4; m++) Graphics.CopyTexture(tag, 0, m, 0, 0, TagWide >> m, TagTall >> m, made, 0, m, 0, 0);   // 压缩过的图按 4×4 一格存，所以大小得是 4 的倍数
+            return worded[key] = made;
+        }
     }
 
     public static class PawsFont

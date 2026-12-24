@@ -1,4 +1,5 @@
 using UnityEngine;
+using Paws.Core;
 using Paws.Shared;
 using T = Paws.World.WorldTuning;
 
@@ -52,7 +53,7 @@ namespace Paws.World
             // 打烊牌
             var sign = Prim.Node("ClosedSign", t, new Vector3(.84f, .60f, .075f), Quaternion.Euler(0, 0, -3)); Box("Board", sign, 0, 0, 0, .34f, .19f, .018f, PawsMat.Lit(T.Ink, .2f), .008f); Box("Edge", sign, 0, .010f, .0055f, .315f, .17f, .014f, PawsMat.Lit("#7A3A30", .2f), .006f);
             foreach (int s in new[] { -1, 1 }) Shapes.Put("String", sign, Shapes.Turned("String", 6, false, false, new Vector3(.003f, 0), new Vector3(.003f, .15f)), PawsMat.Lit(T.Ink), new Vector3(s * .11f, .18f, 0), Quaternion.Euler(0, 0, s * 20), false);
-            Label.Put("Text", sign, new Vector3(0, .096f, .0145f), Vector3.forward, Vector3.up, .28f, .12f, PawsMat.Hex("#C9A77C"), "打烊");
+            Label.Put("Text", sign, new Vector3(0, .096f, .0145f), Vector3.forward, Vector3.up, .28f, .12f, PawsMat.Hex("#C9A77C"), Lang.T("打烊|窗上的牌子"));
             PendantLamp.Point("WindowLight", t, new Vector3(0, Tall * .5f, .55f), 4.2f, T.WindowPower, T.WindowColor);
         }
 

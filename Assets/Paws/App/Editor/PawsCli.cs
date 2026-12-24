@@ -10,6 +10,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Paws.App.Shots;
 using Paws.Core;
+using Paws.Shared;
 
 namespace Paws.App.Editor
 {
@@ -80,7 +81,13 @@ namespace Paws.App.Editor
         [MenuItem("爪下留牌/拍全部截图")] public static void ShotsMenu() => Shots(null);
         static bool Shots(string filter)
         {
-            bool ok = true; Directory.CreateDirectory("Shots"); PawsBootstrap.Register();
+            bool ok = true; PawsBootstrap.Register();
+            // 平时拍中文；PAWS_LANG=en,de 时每种语言各拍一遍，存到 Shots/en、Shots/de，顺便报出漏翻的和缩得太小的字
+            foreach (string say in (Environment.GetEnvironmentVariable("PAWS_LANG") ?? Lang.Chinese).Split(',')) ok &= Shots(filter, say); GameSettings.Apply(new GameSettings()); return ok;
+        }
+        static bool Shots(string filter, string say)
+        {
+            bool ok = true; string into = say == Lang.Chinese ? "Shots/" : "Shots/" + say + "/"; Directory.CreateDirectory(into);
             foreach (var m in TypeCache.GetMethodsWithAttribute<PawsShotAttribute>())
             {
                 var a = (PawsShotAttribute)Attribute.GetCustomAttribute(m, typeof(PawsShotAttribute)); if (filter != null && !filter.Split('+').Any(f => a.Name.StartsWith(f))) continue;
@@ -88,14 +95,24 @@ namespace Paws.App.Editor
                 {
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(.24f, .26f, .36f); RenderSettings.ambientEquatorColor = new Color(.20f, .17f, .19f); RenderSettings.ambientGroundColor = new Color(.10f, .08f, .08f);
-                    var cam = (Camera)m.Invoke(null, null); Canvas.ForceUpdateCanvases();
+                    GameSettings.Apply(new GameSettings { Language = say }); var cam = (Camera)m.Invoke(null, null); Canvas.ForceUpdateCanvases();
                     var rt = new RenderTexture(a.Width, a.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; cam.targetTexture = rt; Canvas.ForceUpdateCanvases(); cam.Render(); cam.Render(); RenderTexture.active = rt;
-                    var t = new Texture2D(a.Width, a.Height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, a.Width, a.Height), 0, 0); File.WriteAllBytes("Shots/" + a.Name + ".png", t.EncodeToPNG());
-                    RenderTexture.active = null; cam.targetTexture = null; Debug.Log("PAWS shot " + a.Name);
+                    var t = new Texture2D(a.Width, a.Height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, a.Width, a.Height), 0, 0); File.WriteAllBytes(into + a.Name + ".png", t.EncodeToPNG());
+                    RenderTexture.active = null; cam.targetTexture = null; Debug.Log("PAWS shot " + a.Name); if (Lang.Latin) Proofread(a.Name);
                 }
                 catch (Exception e) { ok = false; Debug.LogError("PAWS shot FAILED " + a.Name + " " + (e.InnerException ?? e)); }
             }
             return ok;
+        }
+
+        /// <summary>拍英语、德语时：画面上还有中文（玩家名字除外），或者字缩得太小，就记一行。</summary>
+        static void Proofread(string shot)
+        {
+            foreach (var t in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
+            {
+                if (!t.isActiveAndEnabled || string.IsNullOrWhiteSpace(t.text)) continue; string s = t.text.Replace("\n", "/"); if (s.Any(c => c >= 0x3001 && c <= 0x9FFF || c >= 0xFF01 && c <= 0xFF60)) Debug.Log("PAWS zh " + Lang.Now + " " + shot + " | " + s);
+                if (t is LatinText l) { if (!l.Fits || l.Drawn < 13 && l.Drawn < l.fontSize || l.Drawn < l.fontSize * .6f) Debug.Log("PAWS small " + Lang.Now + " " + l.Drawn + "/" + l.fontSize + (l.Fits ? "" : " 放不下") + " " + shot + " | " + s); }
+            }
         }
 
         sealed class Tests : ICallbacks

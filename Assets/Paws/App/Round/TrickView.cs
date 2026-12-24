@@ -48,14 +48,14 @@ namespace Paws.App
 
         public void Changed(TrickPhase p)
         {
-            hover = -1; bool from = T.From == dir.Me, to = T.Target == dir.Me; string who = p == TrickPhase.None ? "" : from ? "你" : S.ShortOf(T.From), whom = T.Target < 0 ? "" : to ? "你" : S.ShortOf(T.Target);
+            hover = -1; bool from = T.From == dir.Me, to = T.Target == dir.Me; string who = p == TrickPhase.None || from ? "" : S.ShortOf(T.From), whom = T.Target < 0 || to ? "" : S.ShortOf(T.Target);
             Show(panel, p != TrickPhase.None); Show(list, Choosing); Show(row, Picking); bool clock = p == TrickPhase.Choose || p == TrickPhase.Pick || p == TrickPhase.Stick; Show(track.rectTransform, clock); Show(time.rectTransform, clock); back.Paint(p == TrickPhase.Extra ? FlowStyle.Green : p == TrickPhase.Stick ? Teal : FlowStyle.Plum, FlowStyle.Ink); note.rectTransform.anchoredPosition = new Vector2(note.rectTransform.anchoredPosition.x, -(clock ? 56 : 60) - 19);
             switch (p)
             {
-                case TrickPhase.Extra: Put(title, who + "打出了加单！"); Put(note, from ? "其他人每人摸 1 张，你不用摸" : "除了" + who + "，每人摸 1 张，你也要摸"); break;
-                case TrickPhase.Choose: Put(title, from ? "选一个人" : who + "打出了抽牌！"); Put(note, from ? "点那只动物，或按数字键，让他从你手里抽走 1 张" : "正在选人，选中谁，谁就从他手里抽走 1 张"); break;
-                case TrickPhase.Pick: Put(title, to ? who + "选了你！" : who + (from ? "选了" : " 选了 ") + whom); Put(note, to ? "从他手里挑 1 张，点下面的牌背" : from ? whom + "正在挑你的牌…" : whom + "正在从他手里挑 1 张…"); if (to) Lay(); break;
-                case TrickPhase.Show: Put(title, whom + "抽走了 1 张"); Put(note, Result()); break;
+                case TrickPhase.Extra: Put(title, from ? Lang.T("你打出了加单！") : Lang.F("{0}打出了加单！", who)); Put(note, from ? Lang.T("其他人每人摸 1 张，你不用摸") : Lang.F("除了{0}，每人摸 1 张，你也要摸", who)); break;
+                case TrickPhase.Choose: Put(title, from ? Lang.T("选一个人") : Lang.F("{0}打出了抽牌！", who)); Put(note, from ? Lang.T("点那只动物，或按数字键，让他从你手里抽走 1 张") : Lang.T("正在选人，选中谁，谁就从他手里抽走 1 张")); break;
+                case TrickPhase.Pick: Put(title, to ? Lang.F("{0}选了你！", who) : from ? Lang.F("你选了{0}", whom) : Lang.F("{0} 选了 {1}", who, whom)); Put(note, to ? Lang.T("从他手里挑 1 张，点下面的牌背") : from ? Lang.F("{0}正在挑你的牌…", whom) : Lang.F("{0}正在从他手里挑 1 张…", whom)); if (to) Lay(); break;
+                case TrickPhase.Show: Put(title, to ? Lang.T("你抽走了 1 张") : Lang.F("{0}抽走了 1 张", whom)); Put(note, Result()); break;
                 case TrickPhase.Stick: Sticking(); break;
             }
         }
@@ -64,14 +64,14 @@ namespace Paws.App
         /// <summary>等人贴的时候：自己手里有就催一下，只有自己看得到这句。</summary>
         void Sticking()
         {
-            int n = dir.Game.Number; bool can = dir.Game.CanPlay(dir.Me); string who = T.From == dir.Me ? "你" : S.ShortOf(T.From);
-            Put(title, can ? "你有 " + n + "，快贴！" : who + "打出了贴牌！"); Put(note, can ? "把 " + n + " 拖上去，再从你的下家接着出" : "谁有 " + n + "，都能马上再贴 1 张"); back.Paint(Teal, can ? FlowStyle.Lamp : FlowStyle.Ink);
+            int n = dir.Game.Number; bool can = dir.Game.CanPlay(dir.Me);
+            Put(title, can ? Lang.F("你有 {0}，快贴！", n) : T.From == dir.Me ? Lang.T("你打出了贴牌！") : Lang.F("{0}打出了贴牌！", S.ShortOf(T.From))); Put(note, can ? Lang.F("把 {0} 拖上去，再从你的下家接着出", n) : Lang.F("谁有 {0}，都能马上再贴 1 张", n)); back.Paint(Teal, can ? FlowStyle.Lamp : FlowStyle.Ink);
         }
         /// <summary>抽走的是哪张，只有给的人和拿的人看得到名字。</summary>
         string Result()
         {
             string card = ""; if (T.From == dir.Me || T.Target == dir.Me) foreach (var c in dir.Game.Hands(T.Target).Hand) if (c.Id == T.Card && c.Known) card = c.Face.DisplayName; int left = dir.Game.Hands(T.From).Hand.Count;
-            if (T.Target == dir.Me) return "你抽到了 " + (card != "" ? card : "1 张牌"); if (T.From == dir.Me) return "你的 " + card + " 归他了" + (left == 0 ? "，你的牌出完了！" : ""); return left == 0 ? S.ShortOf(T.From) + "手里没牌了！" : S.ShortOf(T.From) + "手里少了 1 张";
+            if (T.Target == dir.Me) return card != "" ? Lang.F("你抽到了 {0}", card) : Lang.T("你抽到了 1 张牌"); if (T.From == dir.Me) return left == 0 ? Lang.F("你的 {0} 归他了，你的牌出完了！", card) : Lang.F("你的 {0} 归他了", card); return Lang.F(left == 0 ? /*zh*/"{0}手里没牌了！" : /*zh*/"{0}手里少了 1 张", S.ShortOf(T.From));
         }
 
         /// <summary>把他手里的牌一张张摊开，只看得到牌背。</summary>

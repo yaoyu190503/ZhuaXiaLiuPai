@@ -7,6 +7,7 @@ namespace Paws.Core
     [Serializable]
     public sealed class GameSettings
     {
+        public string Language = "";                  // zh、en、de，见 Lang。空的表示存档里没有这一项，当中文
         public int Quality = 2;                       // 0 低，1 中，2 高
         public bool Fullscreen; public int Width = 1600, Height = 900;
         public float LookSpeed = 1f;                  // 倍数
@@ -25,7 +26,7 @@ namespace Paws.Core
 
         public static GameSettings Current = new GameSettings();
         public static event Action Changed;
-        public static void Apply(GameSettings s) { s.Clamp(); Current = s; Changed?.Invoke(); }
+        public static void Apply(GameSettings s) { s.Clamp(); Current = s; Lang.Use(s.Language); Changed?.Invoke(); }
 
         /// <summary>
         /// 接上某一项的组，在自己的 Register() 里登记一次，例如 GameSettings.MarkConnected("LookSpeed")。
@@ -41,7 +42,7 @@ namespace Paws.Core
             var d = new GameSettings();
             Quality = Math.Max(0, Math.Min(2, Quality)); TextSize = Math.Max(0, Math.Min(2, TextSize));
             if (Width < 800 || Height < 450 || Width > 16000 || Height > 9000) { Width = d.Width; Height = d.Height; }
-            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Music = In(Music, 0, 1, d.Music); Volume = In(Volume, 0, 1, d.Volume); Voice = Math.Max(0, Math.Min(2, Voice)); VoiceVolume = In(VoiceVolume, 0, 1, d.VoiceVolume); Mic = Mic ?? "";
+            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Music = In(Music, 0, 1, d.Music); Volume = In(Volume, 0, 1, d.Volume); Voice = Math.Max(0, Math.Min(2, Voice)); VoiceVolume = In(VoiceVolume, 0, 1, d.VoiceVolume); Mic = Mic ?? ""; Language = Lang.Has(Language) ? Language : "";
         }
         static float In(float v, float lo, float hi, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : Math.Max(lo, Math.Min(hi, v));
     }

@@ -15,7 +15,7 @@ namespace Paws.Core
     {
         /// <summary>true：虚拟局域网，不在一起的朋友走这扇。</summary>
         public bool Far; public string Code = "", Address = "";
-        public string Label => Far ? "不在一起" : "同一个 Wi-Fi";
+        public string Label => Far ? Lang.T("不在一起") : Lang.T("同一个 Wi-Fi");
 
         // ================= 地址和房间码互换 =================
         /// <summary>端口从这里数起，被占了就用下一个，一共 8 个。</summary>

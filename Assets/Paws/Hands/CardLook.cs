@@ -109,9 +109,9 @@ namespace Paws.Hands
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, CardFace?> faces = new Dictionary<string, CardFace?>();
         static Material mat, red; static bool hooked, busy;
 
-        public static void Add(CardFace face, Transform card) => Print(face.ArtName, face, card, ref mat, PawsMat.Hex("#2A2036"));
+        public static void Add(CardFace face, Transform card) => Print(Lang.Now + face.ArtName, face, card, ref mat, PawsMat.Hex("#2A2036"));
         /// <summary>章上的字。</summary>
-        public static void Ink(Transform seal) => Print("Seal", null, seal, ref red, CardLook.SealRed);
+        public static void Ink(Transform seal) => Print(Lang.Now + "Seal", null, seal, ref red, CardLook.SealRed);
         static void Print(string key, CardFace? face, Transform card, ref Material mat, Color color)
         {
             if (!hooked) { hooked = true; Font.textureRebuilt += f => { if (f != PawsFont.Bold || busy) return; busy = true; foreach (var k in new List<string>(meshes.Keys)) if (meshes[k] != null) Fill(meshes[k], faces[k]); busy = false; }; }
@@ -123,7 +123,7 @@ namespace Paws.Hands
 
         static void Fill(Mesh m, CardFace? face)
         {
-            var font = PawsFont.Bold; font.RequestCharactersInTexture("常规私账响铃加单抽牌贴12345准", Px);
+            var font = PawsFont.Bold; string ok = Lang.T("准"), kind = face.HasValue ? CardCatalog.KindName(face.Value.Kind) : ""; font.RequestCharactersInTexture(ok + kind + "12345", Px);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); const float W = SeatMetrics.CardWidth, H = SeatMetrics.CardHeight, z = -SeatMetrics.CardThickness / 2 - Lift;
             void Put(string s, float cx, float cy, float size)   // 以 (cx,cy) 为中心写一行，size 是字高
             {
@@ -135,7 +135,7 @@ namespace Paws.Hands
                     uv.Add(i.uvBottomLeft); uv.Add(i.uvTopLeft); uv.Add(i.uvTopRight); uv.Add(i.uvBottomRight); tri.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 }); x += i.advance * k;
                 }
             }
-            if (face is CardFace f) { Put(f.Number.ToString(), -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(CardCatalog.KindName(f.Kind), .004f, .002f, .027f); } else Put("准", 0, .0004f, .021f);
+            if (face is CardFace f) { Put(f.Number.ToString(), -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(kind, .004f, .002f, Lang.Latin ? .013f : .027f); } else Put(ok, 0, .0004f, Lang.Latin ? .016f : .021f);
             var no = new Vector3[v.Count]; for (int i = 0; i < no.Length; i++) no[i] = Vector3.back;
             m.Clear(); m.SetVertices(v); m.SetNormals(no); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateBounds();
             foreach (var ink in new[] { mat, red }) if (ink != null) ink.SetTexture("_BaseMap", font.material.mainTexture);

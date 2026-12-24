@@ -58,7 +58,7 @@ namespace Paws.App
 
         void Land(int from, int to)
         {
-            if (!hands.TryGetValue(to, out var h) || to == from) return; int side = SideOf(from, to); Hits++; faces[to]?.Hit(side); h.Knock(side); if (to == me) { knock?.Knock(new Vector2(-side * HandsTuning.KnockEye.x, HandsTuning.KnockEye.y)); h.Model.Tell(names[from] + " 揍了你一拳"); }
+            if (!hands.TryGetValue(to, out var h) || to == from) return; int side = SideOf(from, to); Hits++; faces[to]?.Hit(side); h.Knock(side); if (to == me) { knock?.Knock(new Vector2(-side * HandsTuning.KnockEye.x, HandsTuning.KnockEye.y)); h.Model.Tell(Lang.F("{0} 揍了你一拳", names[from])); }
             h.Performer?.HitBy(from); var at = Spot(from, to); speaker.transform.position = at; if (thud != null && Application.isPlaying) { speaker.pitch = .92f + .16f * (float)random.NextDouble(); speaker.PlayOneShot(thud, (to == me || from == me ? 1 : .7f) * GameSettings.Current.Volume); }
             star = to == me ? 9 : 0; var back = hands[from].Setup.Rig.Seat().TransformPoint(SeatMetrics.Shoulder) - at; spark.position = at + back.normalized * .012f; spark.localRotation = Quaternion.Euler(0, 0, (float)random.NextDouble() * 60); Refresh(0);
         }
@@ -70,7 +70,7 @@ namespace Paws.App
         public void Read(Mouse m)
         {
             if (InputBlocked) { want = -1; return; } if (m == null || !m.rightButton.wasPressedThisFrame || !hands.TryGetValue(me, out var mine) || mine.Model.Frozen) return;
-            int who = At(m.position.ReadValue()); if (who < 0) { mine.Model.Tell("把鼠标移到一位玩家身上，再按右键"); return; } want = who; wantFor = WantSeconds;
+            int who = At(m.position.ReadValue()); if (who < 0) { mine.Model.Tell(Lang.T("把鼠标移到一位玩家身上，再按右键")); return; } want = who; wantFor = WantSeconds;
         }
         /// <summary>鼠标指着哪位玩家，没有是 -1。</summary>
         public int At(Vector2 screen)

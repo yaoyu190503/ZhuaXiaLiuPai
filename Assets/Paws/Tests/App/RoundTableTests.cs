@@ -21,7 +21,7 @@ namespace Paws.Tests.App
         RoundGame G => d.Game; HandsController H(int seat) => (HandsController)t.Hands[seat];
 
         [SetUp] public void Up() { PawsBootstrap.Register(); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, true); kb = InputSystem.AddDevice<Keyboard>("TestKeys"); mouse = InputSystem.AddDevice<Mouse>("TestMouse"); result = null; TableSession.Finished = r => result = r; act = false; }
-        [TearDown] public void Down() { TableSession.Finished = null; InputSystem.RemoveDevice(kb); InputSystem.RemoveDevice(mouse); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, false); if (t != null) Object.DestroyImmediate(t.gameObject); }
+        [TearDown] public void Down() { GameSettings.Apply(new GameSettings()); TableSession.Finished = null; InputSystem.RemoveDevice(kb); InputSystem.RemoveDevice(mouse); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, false); if (t != null) Object.DestroyImmediate(t.gameObject); }
 
         void Sit(int seats, int me = 0, int seed = 7, bool bots = false) { t = new GameObject("Table").AddComponent<TableScene>(); var s = TableSession.Default(seats, me); s.FullRound = true; s.Seed = seed; t.Build(s); t.Cam.Camera.aspect = 16f / 9; d = t.Round; Assert.IsNotNull(d); act = bots; foreach (HandsController h in t.Hands) h.AutoPerform = bots; d.AutoPlay = bots; Move(new Vector2(-50, -50), false); }
         void Frame() { InputSystem.Update(); kb.MakeCurrent(); mouse.MakeCurrent(); t.Sheriff.Read(kb, mouse); t.Sheriff.Advance(Dt); d.Read(kb, mouse); d.Advance(Dt); foreach (HandsController h in t.Hands) { h.ReadInput(); h.Advance(Dt); } t.Sheriff.View.Refresh(Dt); d.Refresh(Dt); t.PileView.Refresh(); }
@@ -30,6 +30,13 @@ namespace Paws.Tests.App
         void Move(Vector2 p, bool down) { InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); Frame(); }
         Vector2 On(Vector3 world) => t.Cam.Camera.WorldToScreenPoint(world);
         void Click(Vector2 p) { Move(p, false); Move(p, true); Move(p, false); }
+        /// <summary>英语、德语时自动打一阵子，桌上出现过的字里不许有中文，也不许缩得看不清。</summary>
+        [Test] public void EnglishAndGerman_NothingLeftInChinese([Values("en", "de")] string id)
+        {
+            GameSettings.Apply(new GameSettings { Language = id }); Sit(6, 0, 7, true); G.TakeAnyRole(0); var bad = new HashSet<string>(); var seen = new HashSet<string>();
+            for (int i = 0; i < 90; i++) { Wait(.4f); foreach (var x in Object.FindObjectsByType<Text>(FindObjectsSortMode.None)) if (x.isActiveAndEnabled && !string.IsNullOrWhiteSpace(x.text)) { seen.Add(x.text); if (x.text.Any(c => c >= 0x3001 && c <= 0x9FFF || c >= 0xFF01 && c <= 0xFF60)) bad.Add(x.text); if (x is LatinText l && (!l.Fits || l.Drawn < 12 || l.Drawn < l.fontSize * .55f)) bad.Add("太小 " + l.Drawn + "/" + l.fontSize + "：" + l.text); } }
+            Assert.Greater(seen.Count, 30, "没怎么打起来"); CollectionAssert.IsEmpty(bad);
+        }
         bool Seen(string name) => d.GetComponentsInChildren<Transform>(true).First(q => q.name == name).gameObject.activeInHierarchy;
         Transform CardOf(int seat, CardItem c) => t.GetComponentsInChildren<Transform>().First(x => x.name == "Card_" + c.Face.ArtName && x.GetComponent<MeshRenderer>() != null);
         /// <summary>自己牌扇里这张牌现在的明暗。</summary>

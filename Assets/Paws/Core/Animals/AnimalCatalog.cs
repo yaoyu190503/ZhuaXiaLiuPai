@@ -34,7 +34,7 @@ namespace Paws.Core
         };
 
         static AnimalRecord Make(int n, string id, string name, string trait, string head, string ears, string muzzle, string fur, string light, string accent, string paw, string cloth, string scarf, string outfit, bool ready = false) =>
-            new AnimalRecord { Number = n, Id = id, DisplayName = name, Trait = trait, Head = head, Ears = ears, Muzzle = muzzle, Fur = fur, FurLight = light, Accent = accent, Paw = paw, Cloth = cloth, Scarf = scarf, Outfit = outfit, ModelReady = ready };
+            new AnimalRecord { Number = n, Id = id, ZhName = name, Marks = trait, Head = head, Ears = ears, Muzzle = muzzle, Fur = fur, FurLight = light, Accent = accent, Paw = paw, Cloth = cloth, Scarf = scarf, Outfit = outfit, ModelReady = ready };
 
         public static IReadOnlyList<AnimalRecord> All => all;
         public static AnimalRecord Find(string id) { foreach (var a in all) if (a.Id == id) return a; return all[0]; }

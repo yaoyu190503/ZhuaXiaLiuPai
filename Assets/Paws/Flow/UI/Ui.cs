@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Paws.Core;
 using Paws.Shared;
 
 namespace Paws.Flow
@@ -43,14 +44,18 @@ namespace Paws.Flow
         // ---- 文字 ----
         public static Text Label(Transform parent, string text, float x, float y, float w, float h, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft, bool bold = true)
         {
-            var t = Box(parent, "Text", x, y, w, h).gameObject.AddComponent<Text>(); t.font = bold ? PawsFont.Bold : PawsFont.Regular; t.text = text; t.color = color; t.alignment = align; t.raycastTarget = false;
+            var g = Box(parent, "Text", x, y, w, h).gameObject; var t = Lang.Latin ? g.AddComponent<LatinText>() : g.AddComponent<Text>(); return Style(t, text, size, color, align, bold);
+        }
+        static Text Style(Text t, string text, int size, Color color, TextAnchor align, bool bold)
+        {
+            t.font = bold ? PawsFont.Bold : PawsFont.Regular; t.text = text; t.color = color; t.alignment = align; t.raycastTarget = false;
             // 玩家的名字会显示在这里，不能当成富文本解析
             t.supportRichText = false; t.fontSize = FlowStyle.Size(size); t.resizeTextForBestFit = true; t.resizeTextMaxSize = t.fontSize; t.resizeTextMinSize = 10;
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate; t.lineSpacing = .92f; return t;
         }
         /// <summary>会换行的一段话。中文没有空格，自动缩放会把它当成一个长词缩得很小，所以这里不缩放。</summary>
         public static Text Para(Transform parent, string text, float x, float y, float w, float h, int size, Color color, TextAnchor align = TextAnchor.UpperLeft)
-        { var t = Label(parent, Glue(text), x, y, w, h, size, color, align, false); t.resizeTextForBestFit = false; t.verticalOverflow = VerticalWrapMode.Overflow; t.lineSpacing = 1f; return t; }
+        { var t = Label(parent, Glue(text), x, y, w, h, size, color, align, false); t.resizeTextForBestFit = false; t.verticalOverflow = VerticalWrapMode.Overflow; t.lineSpacing = 1f; if (t is LatinText l) l.Mode = LatinText.Rows.Many; return t; }
         /// <summary>中文里夹着英文和数字时，两边的空格换成“不断行”的空格，不然一行没写满就会提早换行。</summary>
         public static string Glue(string s)
         {
@@ -60,13 +65,14 @@ namespace Paws.Flow
         /// <summary>大标题：粗黑描边加落影。</summary>
         public static Text Title(Transform parent, string text, float x, float y, float w, float h, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft, float ink = 5)
         {
-            var t = Label(parent, text, x, y, w, h, size, color, align); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            var t = Label(parent, text, x, y, w, h, size, color, align); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; if (t is LatinText l) l.Mode = LatinText.Rows.One;
             var o = t.gameObject.AddComponent<InkOutline>(); o.Width = ink; o.Drop = new Vector2(ink * .8f, -ink * 1.1f); return t;
         }
-        /// <summary>砖红印章，竖排两个字。</summary>
+        /// <summary>砖红印章：中文竖排两个字；英语、德语是一个短词，横着写再竖过来，占的地方一样大。</summary>
         public static RectTransform Seal(Transform parent, string two, float x, float y, float size, float tilt = -4)
         {
             var s = Rect(parent, x, y, size, size * 1.72f, FlowStyle.Brick, 0, 5, "Seal"); s.Rough = 2.4f; s.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt); int fs = Mathf.RoundToInt(size * .74f);
+            if (Lang.Latin) { float tall = size * 1.72f; var t = Label(s.transform, two.ToUpperInvariant(), (size - tall) / 2 + 4, (tall - size) / 2, tall - 8, size, 40, FlowStyle.Cream, TextAnchor.MiddleCenter); t.fontSize = Mathf.RoundToInt(size * .62f); ((LatinText)t).Mode = LatinText.Rows.One; t.rectTransform.localRotation = Quaternion.Euler(0, 0, -90); return s.rectTransform; }
             for (int i = 0; i < two.Length && i < 2; i++) { var t = Label(s.transform, two[i].ToString(), -10, size * (.04f + i * .80f), size + 20, size * .86f, 40, FlowStyle.Cream, TextAnchor.MiddleCenter); t.resizeTextForBestFit = false; t.fontSize = fs; t.verticalOverflow = VerticalWrapMode.Overflow; }
             return s.rectTransform;
         }
@@ -83,6 +89,12 @@ namespace Paws.Flow
             for (int i = 0; i < 4; i++) Oval(b, t[i * 2] * s, t[i * 2 + 1] * s, s * .24f, s * .31f, fill, line);
             Poly(b, s * .20f, s * .45f, s * .60f, s * .50f, fill, line, .5f, 1f, .78f, .86f, .98f, .45f, .92f, .1f, .68f, .02f, .5f, .12f, .32f, .02f, .08f, .1f, .02f, .45f, .22f, .86f); return b;
         }
+        /// <summary>换语言的三个小按钮，各写各的叫法，谁都认得出自己那个。靠右上角放。</summary>
+        public static void Languages(FlowApp app, float x, float y)
+        {
+            const float w = 128, h = 48, gap = 8; for (int i = 0; i < Lang.All.Length; i++) { var l = Lang.All[i]; Button(app.Page.Root, l.Name, x + i * (w + gap), y, w, h, Look.Night, () => app.SetLanguage(l.Id), 23, "Lang_" + l.Id).Chosen = l.Id == Lang.Now; }
+        }
+        public const float LanguagesWide = 128 * 3 + 16;
         /// <summary>一张牌背。美术组的图到位后直接用图。</summary>
         public static RectTransform CardBack(Transform parent, float x, float y, float w, float tilt)
         {
@@ -109,7 +121,7 @@ namespace Paws.Flow
         {
             var root = Box(parent, "Input", x, y, w, h); var ring = Rect(root, -8, -8, w + 16, h + 16, FlowStyle.None, 6, 14, "Focus"); ring.Line = FlowStyle.LampLight; ring.enabled = false;
             var bg = Rect(root, 0, 0, w, h, FlowStyle.Cream, 5, 8, "Face"); bg.raycastTarget = true;
-            var t = Label(root, "", 22, 4, w - 44, h - 8, size, FlowStyle.Ink, align); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var t = Style(Box(root, "Text", 22, 4, w - 44, h - 8).gameObject.AddComponent<Text>(), "", size, FlowStyle.Ink, align, true); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow;
             var p = Label(root, hint, 22, 4, w - 44, h - 8, size, new Color(.35f, .29f, .33f, .62f), align, false); p.fontSize = size; p.resizeTextMaxSize = size;
             var f = root.gameObject.AddComponent<InputField>(); f.transition = Selectable.Transition.None; f.targetGraphic = bg; f.textComponent = t; f.placeholder = p; f.lineType = InputField.LineType.SingleLine; f.characterLimit = 64;
             f.customCaretColor = true; f.caretColor = FlowStyle.Brick; f.caretWidth = 4; f.selectionColor = new Color(.95f, .68f, .22f, .55f); f.text = value ?? "";

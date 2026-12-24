@@ -1,1 +1,1 @@
-{ "name": "Paws.Shared", "rootNamespace": "Paws.Shared", "references": ["Paws.Core"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }
+{ "name": "Paws.Shared", "rootNamespace": "Paws.Shared", "references": ["Paws.Core","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

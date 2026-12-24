@@ -40,7 +40,7 @@ namespace Paws.App
             foreach (int s in G.Seats)
             {
                 var l = lasts[s]; bool on = LastOf(s); Show(l.Box, on); if (!on) { l.Age = 0; continue; } l.Age += dt; bool still = GameSettings.Current.ReduceShake; l.Box.localScale = Vector3.one * (still ? 1 : 1 + .45f * Mathf.Pow(1 - Mathf.Clamp01(l.Age / LastPop), 2) + .035f * Mathf.Sin(beat * 4.2f)); if (s == dir.Me) continue;
-                var at = Above(s, out bool seen); l.Box.anchorMin = l.Box.anchorMax = at; l.Box.anchoredPosition = new Vector2(0, 10); float w = seen ? 150 : 236; if (l.Box.sizeDelta.x != w) l.Box.sizeDelta = new Vector2(w, 40); Put(l.Say, (seen ? "" : dir.Sheriff.ShortOf(s) + " ") + "只剩 1 张");
+                var at = Above(s, out bool seen); l.Box.anchorMin = l.Box.anchorMax = at; l.Box.anchoredPosition = new Vector2(0, 10); float w = seen ? 150 : 236; if (l.Box.sizeDelta.x != w) l.Box.sizeDelta = new Vector2(w, 40); Put(l.Say, seen ? Lang.T("只剩 1 张") : Lang.F("{0} 只剩 1 张", dir.Sheriff.ShortOf(s)));
             }
         }
         /// <summary>他头顶（光环、帽子的上面）在画面哪里。头不在画面里时，给靠他那一边的画面边上，seen 是 false。</summary>
@@ -59,7 +59,7 @@ namespace Paws.App
             // 只剩 1 张的红牌子，浮在他头顶；自己的在手牌上方
             foreach (int seat in d.Game.Seats)
             {
-                bool own = seat == d.Me; var l = new Last(); var b = Ui.Rect(canvas, 0, 0, own ? 190 : 150, 40, FlowStyle.Brick, 4, 8, "Last" + seat); b.Line = FlowStyle.Cream; l.Box = b.rectTransform; l.Box.pivot = new Vector2(.5f, 0); l.Say = Ui.Label(l.Box, own ? "你只剩 1 张" : "只剩 1 张", 6, 1, own ? 178 : 138, 37, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); var say = l.Say.rectTransform; say.anchorMin = Vector2.zero; say.anchorMax = Vector2.one; say.offsetMin = new Vector2(4, 2); say.offsetMax = new Vector2(-4, -1);
+                bool own = seat == d.Me; var l = new Last(); var b = Ui.Rect(canvas, 0, 0, own ? 190 : 150, 40, FlowStyle.Brick, 4, 8, "Last" + seat); b.Line = FlowStyle.Cream; l.Box = b.rectTransform; l.Box.pivot = new Vector2(.5f, 0); l.Say = Ui.Label(l.Box, own ? Lang.T("你只剩 1 张") : Lang.T("只剩 1 张"), 6, 1, own ? 178 : 138, 37, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); var say = l.Say.rectTransform; say.anchorMin = Vector2.zero; say.anchorMax = Vector2.one; say.offsetMin = new Vector2(4, 2); say.offsetMax = new Vector2(-4, -1);
                 if (own) { l.Box.anchorMin = l.Box.anchorMax = new Vector2(.5f, 0); l.Box.anchoredPosition = LastOwn; } lasts[seat] = l; Show(l.Box, false);
             }
 
@@ -79,7 +79,7 @@ namespace Paws.App
             // 该摸牌了，或者临时一句话
             askBack = Ui.Rect(stage, 560, 86, 560, 46, FlowStyle.Brick, 4, 8, "Ask"); ask = askBack.rectTransform; askText = Ui.Label(ask, "", 14, 2, 532, 42, 24, FlowStyle.Cream, TextAnchor.MiddleCenter);
 
-            call = Ui.Box(stage, "Call", 440, 132, 800, 130); callFade = call.gameObject.AddComponent<CanvasGroup>(); callFade.blocksRaycasts = false; Ui.Title(call, "轮到你了", 0, 0, 800, 80, 64, FlowStyle.LampLight, TextAnchor.MiddleCenter, 7); callNote = Ui.Title(call, "", 0, 76, 800, 44, 32, FlowStyle.Cream, TextAnchor.MiddleCenter, 4);
+            call = Ui.Box(stage, "Call", 440, 132, 800, 130); callFade = call.gameObject.AddComponent<CanvasGroup>(); callFade.blocksRaycasts = false; Ui.Title(call, Lang.T("轮到你了"), 0, 0, 800, 80, 64, FlowStyle.LampLight, TextAnchor.MiddleCenter, 7); callNote = Ui.Title(call, "", 0, 76, 800, 44, 32, FlowStyle.Cream, TextAnchor.MiddleCenter, 4);
 
             ribbonBack = Ui.Rect(stage, 440, 14, 720, 150, FlowStyle.Green, 6, 14, "Ribbon"); ribbonBack.Shadow = new Color(.04f, .03f, .06f, .8f); ribbon = ribbonBack.rectTransform; word = Ui.Title(ribbon, "", 0, 2, 720, 98, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 6); reason = Ui.Label(ribbon, "", 20, 98, 680, 42, 25, FlowStyle.Cream, TextAnchor.MiddleCenter);
             Bell = new BellView(d, canvas, stage); Trick = new TrickView(d, canvas, stage);
@@ -95,25 +95,25 @@ namespace Paws.App
         public void Changed(RoundPhase p)
         {
             nudgeLeft = callLeft = 0; var s = dir.Sheriff;
-            if (p == RoundPhase.Roles) Put(rolesNote, G.RoleCount + " 张牌：1 张警长，" + (G.RoleCount - 1) + " 张平民。抽到警长的先出牌。");
-            if (p == RoundPhase.Reveal) { bool mine = G.Sheriff == dir.Me; ribbonBack.color = mine ? FlowStyle.Night : FlowStyle.Green; Put(word, mine ? "你是警长" : "你是平民"); Put(reason, mine ? "你先出牌，然后往左手边一位一位轮" : s.NameOf(G.Sheriff) + "抽到警长，先出牌"); }
-            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? "你赢了！" : s.ShortOf(G.Winner) + "赢了"); Put(reason, (mine ? "你" : s.NameOf(G.Winner)) + "第一个把牌出完　点一下去结算"); }
+            if (p == RoundPhase.Roles) Put(rolesNote, Lang.F("{0} 张牌：1 张警长，{1} 张平民。抽到警长的先出牌。", G.RoleCount, G.RoleCount - 1));
+            if (p == RoundPhase.Reveal) { bool mine = G.Sheriff == dir.Me; ribbonBack.color = mine ? FlowStyle.Night : FlowStyle.Green; Put(word, mine ? Lang.T("你是警长") : Lang.T("你是平民")); Put(reason, mine ? Lang.T("你先出牌，然后往左手边一位一位轮") : Lang.F("{0}抽到警长，先出牌", s.NameOf(G.Sheriff))); }
+            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? Lang.T("你赢了！") : Lang.F("{0}赢了", s.ShortOf(G.Winner))); Put(reason, mine ? Lang.T("你第一个把牌出完　点一下去结算") : Lang.F("{0}第一个把牌出完　点一下去结算", s.NameOf(G.Winner))); }
         }
         public void TurnBegan(int seat)
         {
-            nudgeLeft = 0; bool mine = seat == dir.Me; callLeft = mine ? CallSeconds : 0; if (mine) Put(callNote, G.CanPlay(seat) ? G.Wanted : G.NeedsStamp(seat) ? "只剩私账，摸一张给它盖章" : "没有能接的，去牌堆摸一张"); Put(who, mine ? "轮到你" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(markText, mine ? "" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(want, G.Wanted);
+            nudgeLeft = 0; bool mine = seat == dir.Me; callLeft = mine ? CallSeconds : 0; if (mine) Put(callNote, G.CanPlay(seat) ? G.Wanted : G.NeedsStamp(seat) ? Lang.T("只剩私账，摸一张给它盖章") : Lang.T("没有能接的，去牌堆摸一张")); Put(who, mine ? Lang.T("轮到你") : Lang.F("轮到 {0}", dir.Sheriff.ShortOf(seat))); Put(markText, mine ? "" : Lang.F("轮到 {0}", dir.Sheriff.ShortOf(seat))); Put(want, G.Wanted);
             who.color = mine ? FlowStyle.LampLight : FlowStyle.Cream; stripBack.Paint(dark, mine ? FlowStyle.Lamp : FlowStyle.Ink);
-            if (G.Sticker >= 0) Nudge((G.Sticker == dir.Me ? "你" : dir.Sheriff.ShortOf(G.Sticker)) + "贴上了 " + G.Number + "，从" + (G.Sticker == dir.Me ? "你" : "他") + "的下家接着出");
+            if (G.Sticker >= 0) Nudge(G.Sticker == dir.Me ? Lang.F("你贴上了 {0}，从你的下家接着出", G.Number) : Lang.F("{0}贴上了 {1}，从他的下家接着出", dir.Sheriff.ShortOf(G.Sticker), G.Number));
             for (int i = 0; i < dots.Length; i++) { bool last = G.Number == i + 1, can = G.Fits(i + 1); dots[i].Paint(last ? FlowStyle.Brick : can ? FlowStyle.Lamp : FlowStyle.Dusk, last ? FlowStyle.Cream : FlowStyle.Ink); nums[i].color = last ? FlowStyle.Cream : can ? FlowStyle.Ink : FlowStyle.Grey; }
         }
 
         public void Refresh(float dt)
         {
             Show(canvas, !dir.InputBlocked); if (dir.InputBlocked) return; bool calm = !dir.Paused, play = G.Phase == RoundPhase.Play && calm && G.Busy == null; Bell.Refresh(dt); Trick.Refresh(dt, calm); beat += dt; nudgeLeft = Mathf.Max(0, nudgeLeft - dt); if (calm) callLeft = Mathf.Max(0, callLeft - dt);
-            Show(roles, G.Phase == RoundPhase.Roles); if (G.Phase == RoundPhase.Roles) { bool done = G.SlotOf(dir.Me) >= 0; Put(rolesTitle, dir.Waiting ? "等大家坐好…" : done ? "抽好了，等大家都抽完一起翻" : "先抽身份：点一张牌"); Fill(rolesTime, G.Left); }
+            Show(roles, G.Phase == RoundPhase.Roles); if (G.Phase == RoundPhase.Roles) { bool done = G.SlotOf(dir.Me) >= 0; Put(rolesTitle, dir.Waiting ? Lang.T("等大家坐好…") : done ? Lang.T("抽好了，等大家都抽完一起翻") : Lang.T("先抽身份：点一张牌")); Fill(rolesTime, G.Left); }
             Show(ribbon, G.Phase == RoundPhase.Reveal && G.Clock > .35f || G.Phase == RoundPhase.Over);
             Show(strip, play); if (play) Fill(time, G.Left);
-            bool must = play && dir.MyTurn && !G.CanPlay(dir.Me); Show(ask, play && (must || nudgeLeft > 0)); if (ask.gameObject.activeSelf) { bool say = nudgeLeft > 0; Put(askText, say ? nudge : G.NeedsStamp(dir.Me) ? "只剩私账　按 E 摸一张，顺便给它盖章，以后就能打" : "没有能接的牌　点牌堆，或按 E 摸一张"); askBack.color = say ? dark : FlowStyle.Brick; }
+            bool must = play && dir.MyTurn && !G.CanPlay(dir.Me); Show(ask, play && (must || nudgeLeft > 0)); if (ask.gameObject.activeSelf) { bool say = nudgeLeft > 0; Put(askText, say ? nudge : G.NeedsStamp(dir.Me) ? Lang.T("只剩私账　按 E 摸一张，顺便给它盖章，以后就能打") : Lang.T("没有能接的牌　点牌堆，或按 E 摸一张")); askBack.color = say ? dark : FlowStyle.Brick; }
             Show(call, play && callLeft > 0); if (call.gameObject.activeSelf) { float t = CallSeconds - callLeft; bool still = GameSettings.Current.ReduceShake; call.localScale = Vector3.one * (still ? 1 : 1 + .35f * Mathf.Pow(1 - Mathf.Clamp01(t / .16f), 2)); callFade.alpha = Mathf.Min(Mathf.Clamp01(t / .08f), Mathf.Clamp01(callLeft / CallFade)); }
 
             Lasts(dt); Vector2 mid = Vector2.zero, size = Vector2.zero; bool on = play && !dir.MyTurn && dir.Sheriff.View.OnScreen(G.Turn, out mid, out size) && mid.x > .03f && mid.x < .97f && mid.y + size.y < .985f; Show(mark, on);

@@ -30,7 +30,7 @@ namespace Paws.Flow
             var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); var ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
             // 启动场景里没有镜头，这里放一个只负责清屏
             bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
-            app = new FlowApp(c, new FlowStore(SaveFolder()), MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
+            app = new FlowApp(c, new FlowStore(SaveFolder()) { FirstLanguage = SystemLanguage(), OnlyLanguage = OnlyLanguage() }, MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
             SceneManager.sceneLoaded += (sc, _) => { if (bootCamera != null) bootCamera.gameObject.SetActive(sc.name == PawsScenes.Boot); };
             bootCamera.gameObject.SetActive(SceneManager.GetActiveScene().name == PawsScenes.Boot);
         }
@@ -45,6 +45,18 @@ namespace Paws.Flow
             return new NetRoomService();
         }
         void OnApplicationQuit() => app?.Rooms.Leave();   // 关掉游戏也跟大家说一声，别人不用干等
+
+        /// <summary>第一次打开：跟这台电脑的系统语言，不是中文也不是德语的就用英语。</summary>
+        static string SystemLanguage()
+        {
+            switch (Application.systemLanguage) { case UnityEngine.SystemLanguage.Chinese: case UnityEngine.SystemLanguage.ChineseSimplified: case UnityEngine.SystemLanguage.ChineseTraditional: return Lang.Chinese; case UnityEngine.SystemLanguage.German: return Lang.German; default: return Lang.English; }
+        }
+        /// <summary>自动检查固定用中文，不管玩家设的是什么；想看别的语言加 -lang en。平时是 null。</summary>
+        static string OnlyLanguage()
+        {
+            var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-lang"); if (i >= 0 && i + 1 < a.Length && Lang.Has(a[i + 1])) return a[i + 1];
+            return System.Array.Exists(a, x => x.EndsWith("SelfTest") || x == "-worldCheck" || x == "-pawsSmoke") ? Lang.Chinese : null;
+        }
 
         /// <summary>平时存在系统给的存档目录；自动走流程时存到别处，不碰玩家的存档。</summary>
         string SaveFolder()

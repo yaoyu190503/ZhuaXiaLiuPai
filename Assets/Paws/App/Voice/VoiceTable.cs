@@ -58,7 +58,7 @@ namespace Paws.App
         void Refresh()
         {
             if (text == null) return; int mode = GameSettings.Current.Voice; bool on = mode != 0 && voice != null && voice.Live && !voice.Muted, talk = on && voice.Talking;
-            string say = mode == 0 ? "语音关着　按 M 打开" : voice == null ? "语音不可用" : voice.Problem != null ? (voice.Problem.Length > 10 ? "麦克风没声音　看设置" : voice.Problem) : voice.Muted ? "已静音　按 M 恢复" : talk ? "正在说话" : mode == 2 ? "按住 T 说话　M 静音" : "麦克风开着　M 静音";
+            string say = mode == 0 ? Lang.T("语音关着　按 M 打开") : voice == null ? Lang.T("语音不可用") : voice.Problem != null ? (voice.Problem.Length > (Lang.Latin ? 26 : 10) ? Lang.T("麦克风没声音　看设置") : voice.Problem) : voice.Muted ? Lang.T("已静音　按 M 恢复") : talk ? Lang.T("正在说话") : mode == 2 ? Lang.T("按住 T 说话　M 静音") : Lang.T("麦克风开着　M 静音");
             if (text.text != say) text.text = say; var c = talk ? FlowStyle.LampLight : on ? FlowStyle.Lamp : FlowStyle.Brick; if (mode == 0) c = FlowStyle.CreamDim; if (lamp.color != c) lamp.color = c; bar.rectTransform.localScale = new Vector3(on ? Mathf.Max(.001f, voice.Loud) : .001f, 1, 1);
         }
         void OnDestroy() { Use(null); if (voice != null) { voice.Packed -= Out; voice.Want(this, false); } }

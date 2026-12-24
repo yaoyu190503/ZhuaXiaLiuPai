@@ -25,9 +25,9 @@ namespace Paws.App
         public bool Lost => clip != null && Time.realtimeSinceStartup - began > 1 && !Microphone.IsRecording(device);
         public string Open(string name)
         {
-            Close(); var all = Microphone.devices; if (all.Length == 0) return "没找到麦克风，插上再试"; device = Array.IndexOf(all, name) >= 0 ? name : null; // null 就是 Windows 里默认的那个
+            Close(); var all = Microphone.devices; if (all.Length == 0) return Lang.T("没找到麦克风，插上再试"); device = Array.IndexOf(all, name) >= 0 ? name : null; // null 就是 Windows 里默认的那个
             Microphone.GetDeviceCaps(device, out int lo, out int hi); rate = lo == 0 && hi == 0 ? 48000 : Mathf.Clamp(48000, lo, hi); clip = Microphone.Start(device, true, 1, rate); at = 0; began = Time.realtimeSinceStartup; block = new float[Mathf.RoundToInt(rate * VoiceFormat.FrameSeconds)];
-            return clip != null ? null : "麦克风打不开，可能正被别的程序占着";
+            return clip != null ? null : Lang.T("麦克风打不开，可能正被别的程序占着");
         }
         public void Close() { if (clip == null) return; Microphone.End(device); UnityEngine.Object.Destroy(clip); clip = null; }
         public bool Read(float[] frame)
@@ -42,7 +42,7 @@ namespace Paws.App
     public sealed class FakeMic : IMicSource
     {
         public static bool Speak = true; double clock, phase; float due; readonly System.Random rng = new System.Random(5);
-        public string[] Names => new[] { "测试用的假麦克风" };
+        public string[] Names => new[] { Lang.T("测试用的假麦克风") };
         public bool Lost => false;
         public string Open(string name) { clock = 0; due = Time.realtimeSinceStartup; return null; }
         public void Close() { }

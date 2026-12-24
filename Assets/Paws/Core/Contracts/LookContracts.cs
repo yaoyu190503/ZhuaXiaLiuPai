@@ -55,7 +55,7 @@ namespace Paws.Core
         static int[] Rgb(string hex) => new[] { Convert.ToInt32(hex.Substring(1, 2), 16), Convert.ToInt32(hex.Substring(3, 2), 16), Convert.ToInt32(hex.Substring(5, 2), 16) };
     }
 
-    public sealed class LookItem { public readonly string Id, Name; public LookItem(string id, string name) { Id = id; Name = name; } }
+    public sealed class LookItem { readonly string zh; public readonly string Id; public string Name => Lang.T(zh); public LookItem(string id, string name) { Id = id; zh = name; } }
     public sealed class LookRange { public readonly float Min, Max; public LookRange(float min, float max) { Min = min; Max = max; } }
 
     /// <summary>打扮能选的东西。加新的：这里加一行，再到 Characters/Wardrobe.cs 里把它做出来。编号存在玩家的存档里，定了就别改。</summary>

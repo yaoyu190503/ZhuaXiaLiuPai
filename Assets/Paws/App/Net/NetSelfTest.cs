@@ -36,7 +36,9 @@ namespace Paws.App
         void Expect(string what, bool ok) { if (!ok) errors++; Say((ok ? "通过 " : "失败 ") + what + (ok || T == null || T.Round == null ? "" : $"　现在：{G.Phase} 轮到 {G.Turn} 桌上 {G.Number} 警长 {T.Sheriff.Game.Sheriff} {T.Sheriff.Game.Phase}")); }
         IEnumerator Until(string what, Func<bool> done, float most) { for (float t = 0; !done() && t < most; t += Time.unscaledDeltaTime) yield return null; Expect(what, done()); }
         static WaitForSecondsRealtime Wait(float s) => new WaitForSecondsRealtime(s);
-        IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
+        /// <summary>加 -lang de 时用外语跑：屏幕上除了两位的名字，不许有中文。对方那边是中文，发来的话也要翻好。</summary>
+        void Foreign(string n) { if (!Lang.Latin) return; var zh = FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Where(t => t.isActiveAndEnabled).Select(t => t.text.Replace("房主老周", "").Replace("朋友阿珍", "").Replace("中文", "")).Where(t => t.Any(c => c >= 0x3001 && c <= 0x9FFF)).ToList(); Expect(Lang.Now + " " + n + " 没有漏翻的中文 " + string.Join(" / ", zh), zh.Count == 0); }
+        IEnumerator Shot(string n) { Foreign(n); yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
 
         // ---- 两个程序互相传话 ----
         void Tell(string name, string text) { string p = Path.Combine(share, name + ".txt"); File.WriteAllText(p + ".part", text); if (File.Exists(p)) File.Delete(p); File.Move(p + ".part", p); }
@@ -76,11 +78,11 @@ namespace Paws.App
             app.BootReady(); yield return Until("启动", () => app.Page != null, 15); app.Me.Name = host ? "房主老周" : "朋友阿珍"; app.Me.AnimalId = host ? "fox" : "cat"; app.Me.Look = host ? new AnimalLook { Hat = "fedora" } : new AnimalLook { Glasses = "round" }; app.SaveProfile(); GameSettings.Current.Voice = 1; GameSettings.Current.VoiceVolume = .2f; app.Show(new MenuPage()); FakeMic.Speak = false;
             if (host)
             {
-                yield return Click("Btn_创建房间"); yield return Shot("开桌"); yield return Click("Seats4"); yield return Click("Go"); yield return Until("开好了，在候场", () => app.Page is LobbyPage, 5); Tell("code", app.Rooms.Room.Code); yield return Shot("候场_等人"); yield return Until("朋友进来了", () => app.Rooms.Room.Players.Count == 2, 40);
+                yield return Click("Btn_" + Lang.T("创建房间")); yield return Shot("开桌"); yield return Click("Seats4"); yield return Click("Go"); yield return Until("开好了，在候场", () => app.Page is LobbyPage, 5); Tell("code", app.Rooms.Room.Code); yield return Shot("候场_等人"); yield return Until("朋友进来了", () => app.Rooms.Room.Players.Count == 2, 40);
             }
             else
             {
-                yield return Click("Btn_输入房间码"); yield return Shot("加入"); yield return Until("拿到房间码", () => Told("code") != null, 40); app.PageLayer.GetComponentInChildren<UnityEngine.UI.InputField>().text = Told("code"); yield return Click("Join"); yield return Until("填码就进来了", () => app.Page is LobbyPage, 10);
+                yield return Click("Btn_" + Lang.T("输入房间码")); yield return Shot("加入"); yield return Until("拿到房间码", () => Told("code") != null, 40); app.PageLayer.GetComponentInChildren<UnityEngine.UI.InputField>().text = Told("code"); yield return Click("Join"); yield return Until("填码就进来了", () => app.Page is LobbyPage, 10);
             }
             yield return Wait(1); yield return Shot("候场_两个人"); yield return EnterTable(""); T.Net.Wire.Voice += (_, __) => voices++; if (host) Tell("star", Enumerable.Range(0, 4).First(G.IsSheriffCard).ToString());
 
@@ -146,11 +148,11 @@ namespace Paws.App
             // 两边都加快打完
             Time.timeScale = 4; for (float t = 0; t < 130 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
             if (!host) { var leaked = T.Hands.Where(h => h.Setup.Seat != Me).SelectMany(h => M(h.Setup.Seat).Hand).Where(c => c.Known && !fair.Contains(c.Id)).Select(c => c.Id + ":" + c.Face.ArtName).ToArray(); Expect("除了亮出来过的 " + fair.Count + " 张，认不出别人手里的牌 " + string.Join(",", leaked), leaked.Length == 0); }
-            yield return Until("去结算", () => app.Page is ResultPage, 20); yield return Shot("结算"); yield return Click("Btn_再来一局"); yield return Until("回到候场", () => app.Page is LobbyPage && app.Rooms.Room.Phase == RoomPhase.Lobby, 15); yield return Shot("又在候场");
+            yield return Until("去结算", () => app.Page is ResultPage, 20); yield return Shot("结算"); yield return Click("Btn_" + Lang.T("再来一局")); yield return Until("回到候场", () => app.Page is LobbyPage && app.Rooms.Room.Phase == RoomPhase.Lobby, 15); yield return Shot("又在候场");
 
             // 第二局：房主中途走掉
             yield return EnterTable("（第二局）"); yield return Wait(1.5f);
-            if (host) { yield return Tap(Key.Escape); yield return Wait(.3f); yield return Shot("牌桌菜单"); yield return Click("Leave"); yield return Wait(.2f); yield return Click("Btn_离开"); yield return Until("回到主菜单", () => app.Page is MenuPage, 15); Expect("房间没了", app.Rooms.Room == null); }
+            if (host) { yield return Tap(Key.Escape); yield return Wait(.3f); yield return Shot("牌桌菜单"); yield return Click("Leave"); yield return Wait(.2f); yield return Click("Btn_" + Lang.T("离开")); yield return Until("回到主菜单", () => app.Page is MenuPage, 15); Expect("房间没了", app.Rooms.Room == null); }
             else { yield return Until("房主走了，平安回到主菜单", () => app.Page is MenuPage && app.DialogOpen, 30); yield return Shot("房主走了"); Expect("房间没了", app.Rooms.Room == null); }
             Say("走完，问题数 " + errors); yield return Wait(.5f); Application.Quit(errors == 0 ? 0 : 1);
         }

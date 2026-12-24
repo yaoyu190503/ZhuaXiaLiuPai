@@ -14,9 +14,9 @@ namespace Paws.Core
         const float ReadyMin = 1.2f, ReadyMax = 3.6f, HostStartDelay = 1.2f;
 
         /// <summary>演示用的固定房间码，列在加入页上。</summary>
-        public static readonly (string Code, string What)[] DemoCodes =
+        public static (string Code, string What)[] DemoCodes => new[]
         {
-            ("PAWS22", "可以加入"), ("FULL66", "已经坐满"), ("BUSY44", "正在对局"), ("MATE55", "仅限邀请"), ("NULL99", "不存在"), ("PAW", "太短"), ("PAWS2!", "格式不对")
+            ("PAWS22", Lang.T("可以加入")), ("FULL66", Lang.T("已经坐满")), ("BUSY44", Lang.T("正在对局")), ("MATE55", Lang.T("仅限邀请")), ("NULL99", Lang.T("不存在")), ("PAW", Lang.T("太短")), ("PAWS2!", Lang.T("格式不对"))
         };
 
         static readonly string[] Friends = { "阿珍", "老周", "小满", "柚子", "林十七", "阿凯", "豆豆", "Momo", "大胖", "南瓜粥", "晚风", "小雨", "Kiki", "三土", "阿黎" };
@@ -85,12 +85,12 @@ namespace Paws.Core
         {
             if (Room == null) return new RoomReply(RoomError.NotInRoom);
             bool counting = Room.Phase == RoomPhase.Countdown; var r = f(Room);
-            if (r.Ok) { if (notice != null) Notice?.Invoke(notice); if (counting && Room.Phase == RoomPhase.Lobby) Notice?.Invoke("倒计时停了"); Changed?.Invoke(); }
+            if (r.Ok) { if (notice != null) Notice?.Invoke(notice); if (counting && Room.Phase == RoomPhase.Lobby) Notice?.Invoke(Lang.T("倒计时停了")); Changed?.Invoke(); }
             return r;
         }
 
-        public RoomReply SetReady(bool ready) => Do(r => r.SetReady(r.Me, ready), ready ? "你准备好了" : "你取消了准备");
-        public RoomReply MoveTo(int seat) => Do(r => r.Move(r.Me, seat), "你换到了 " + (seat + 1) + " 号座");
+        public RoomReply SetReady(bool ready) => Do(r => r.SetReady(r.Me, ready), ready ? Lang.T("你准备好了") : Lang.T("你取消了准备"));
+        public RoomReply MoveTo(int seat) => Do(r => r.Move(r.Me, seat), Lang.F("你换到了 {0} 号座", seat + 1));
         public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do(r => r.ChangeProfile(r.Me, name, animalId, look));
         public RoomReply CancelCountdown() => Do(r => { if (!r.IAmHost) return new RoomReply(RoomError.NotHost); r.StopCountdown(); return RoomReply.Fine; });
         public RoomReply ReturnToLobby() => Do(r => { r.ResetForNextRound(); foreach (var p in r.Players) if (!p.IsLocal) ReadyLater(p); arrivalIn = SlowGap; return RoomReply.Fine; });
@@ -98,7 +98,7 @@ namespace Paws.Core
         public RoomReply Kick(int seat)
         {
             var p = Room?.At(seat); string name = p != null ? Room.DisplayName(p) : "";
-            return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { gone.Add(p.Name); readyIn.Remove(p); arrivalIn = RefillGap; } return a; }, name + " 被请出去了");
+            return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { gone.Add(p.Name); readyIn.Remove(p); arrivalIn = RefillGap; } return a; }, Lang.F("{0} 被请出去了", name));
         }
 
         public RoomReply StartCountdown() => Do(r => r.IAmHost ? Begin(r) : new RoomReply(RoomError.NotHost));
@@ -118,10 +118,10 @@ namespace Paws.Core
             if (Room.Players.Count < fillTo && (arrivalIn -= dt) <= 0)
             {
                 var p = AddFriend(Room.FirstEmptySeat(), false); arrivalIn = Room.Players.Count < RoomState.MinPlayers ? FastGap : SlowGap;
-                Notice?.Invoke(Room.DisplayName(p) + " 坐下了"); dirty = true;
+                Notice?.Invoke(Lang.F("{0} 坐下了", Room.DisplayName(p))); dirty = true;
             }
             foreach (var p in readyIn.Keys.ToList())
-                if ((readyIn[p] -= dt) <= 0) { readyIn.Remove(p); p.Ready = true; Notice?.Invoke(Room.DisplayName(p) + " 准备好了"); dirty = true; }
+                if ((readyIn[p] -= dt) <= 0) { readyIn.Remove(p); p.Ready = true; Notice?.Invoke(Lang.F("{0} 准备好了", Room.DisplayName(p))); dirty = true; }
             // 房主是虚拟玩家时，由他来开局
             if (!Room.IAmHost && Room.CanStart().Ok) { if ((hostStartIn -= dt) <= 0) { Begin(Room); dirty = true; } } else hostStartIn = HostStartDelay;
             if (dirty) Changed?.Invoke();

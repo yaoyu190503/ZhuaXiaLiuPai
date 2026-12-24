@@ -27,26 +27,26 @@ namespace Paws.Core
                 switch (Error)
                 {
                     case RoomError.None: return "";
-                    case RoomError.CodeEmpty: return "还没有输入房间码";
-                    case RoomError.CodeTooShort: return "房间码太短，应该是 " + RoomCode.Length + " 位";
-                    case RoomError.CodeTooLong: return "房间码太长，应该是 " + RoomCode.Length + " 位";
-                    case RoomError.CodeBadFormat: return "房间码只有字母和数字，没有 I、O、0、1";
-                    case RoomError.NotFound: return "没找到这张桌子";
-                    case RoomError.Full: return "这张桌子已经坐满了";
-                    case RoomError.AlreadyStarted: return "这桌正在对局";
-                    case RoomError.InviteOnly: return "这桌只接受房主邀请";
-                    case RoomError.Cancelled: return "已取消加入";
-                    case RoomError.NotInRoom: return "你已经不在房间里了";
-                    case RoomError.NotHost: return "只有房主可以这样做";
-                    case RoomError.SeatTaken: return "这个座位有人了";
-                    case RoomError.SeatInvalid: return "没有这个座位";
-                    case RoomError.CannotKickSelf: return "不能把自己请出去";
-                    case RoomError.NotEnoughPlayers: return "人还不够，开不了局";
-                    case RoomError.NotAllReady: return "还有人没准备好";
-                    case RoomError.PortBusy: return "开不了桌，网络端口被占了";
-                    case RoomError.Unreachable: return "连不上房主的电脑";
-                    case RoomError.VersionMismatch: return "你和房主的游戏版本不一样";
-                    default: return "现在不能这样做";
+                    case RoomError.CodeEmpty: return Lang.T("还没有输入房间码");
+                    case RoomError.CodeTooShort: return Lang.F("房间码太短，应该是 {0} 位", RoomCode.Length);
+                    case RoomError.CodeTooLong: return Lang.F("房间码太长，应该是 {0} 位", RoomCode.Length);
+                    case RoomError.CodeBadFormat: return Lang.T("房间码只有字母和数字，没有 I、O、0、1");
+                    case RoomError.NotFound: return Lang.T("没找到这张桌子");
+                    case RoomError.Full: return Lang.T("这张桌子已经坐满了");
+                    case RoomError.AlreadyStarted: return Lang.T("这桌正在对局");
+                    case RoomError.InviteOnly: return Lang.T("这桌只接受房主邀请");
+                    case RoomError.Cancelled: return Lang.T("已取消加入");
+                    case RoomError.NotInRoom: return Lang.T("你已经不在房间里了");
+                    case RoomError.NotHost: return Lang.T("只有房主可以这样做");
+                    case RoomError.SeatTaken: return Lang.T("这个座位有人了");
+                    case RoomError.SeatInvalid: return Lang.T("没有这个座位");
+                    case RoomError.CannotKickSelf: return Lang.T("不能把自己请出去");
+                    case RoomError.NotEnoughPlayers: return Lang.T("人还不够，开不了局");
+                    case RoomError.NotAllReady: return Lang.T("还有人没准备好");
+                    case RoomError.PortBusy: return Lang.T("开不了桌，网络端口被占了");
+                    case RoomError.Unreachable: return Lang.T("连不上房主的电脑");
+                    case RoomError.VersionMismatch: return Lang.T("你和房主的游戏版本不一样");
+                    default: return Lang.T("现在不能这样做");
                 }
             }
         }
@@ -57,16 +57,16 @@ namespace Paws.Core
             {
                 switch (Error)
                 {
-                    case RoomError.CodeEmpty: return "把朋友发来的房间码填进来，也可以直接粘贴。";
-                    case RoomError.CodeTooShort: case RoomError.CodeTooLong: case RoomError.CodeBadFormat: return "对照朋友发来的房间码，改好再试一次。";
-                    case RoomError.NotFound: return "可能输错了，也可能房主已经离开。检查一遍，或者自己开一桌。";
-                    case RoomError.Full: return "等有人离开再试，或者自己开一桌。";
-                    case RoomError.AlreadyStarted: return "等这一局结束再试，或者自己开一桌。";
-                    case RoomError.InviteOnly: return "请房主发邀请给你，或者自己开一桌。";
-                    case RoomError.Cancelled: return "房间码还留着，随时可以再加入。";
-                    case RoomError.PortBusy: return "把多开的游戏关掉，再开一次。";
-                    case RoomError.Unreachable: return "先对一遍房间码，再问问房主是不是还开着桌。同一个 Wi-Fi 也连不上，多半是房主的 Windows 防火墙没点“允许”；不在一起的话，两边要先连上同一个虚拟局域网。";
-                    case RoomError.VersionMismatch: return "请房主把最新的游戏发给你，换上再试。";
+                    case RoomError.CodeEmpty: return Lang.T("把朋友发来的房间码填进来，也可以直接粘贴。");
+                    case RoomError.CodeTooShort: case RoomError.CodeTooLong: case RoomError.CodeBadFormat: return Lang.T("对照朋友发来的房间码，改好再试一次。");
+                    case RoomError.NotFound: return Lang.T("可能输错了，也可能房主已经离开。检查一遍，或者自己开一桌。");
+                    case RoomError.Full: return Lang.T("等有人离开再试，或者自己开一桌。");
+                    case RoomError.AlreadyStarted: return Lang.T("等这一局结束再试，或者自己开一桌。");
+                    case RoomError.InviteOnly: return Lang.T("请房主发邀请给你，或者自己开一桌。");
+                    case RoomError.Cancelled: return Lang.T("房间码还留着，随时可以再加入。");
+                    case RoomError.PortBusy: return Lang.T("把多开的游戏关掉，再开一次。");
+                    case RoomError.Unreachable: return Lang.T("先对一遍房间码，再问问房主是不是还开着桌。同一个 Wi-Fi 也连不上，多半是房主的 Windows 防火墙没点“允许”；不在一起的话，两边要先连上同一个虚拟局域网。");
+                    case RoomError.VersionMismatch: return Lang.T("请房主把最新的游戏发给你，换上再试。");
                     default: return "";
                 }
             }
@@ -95,8 +95,8 @@ namespace Paws.Core
         public bool AllReady => Players.Count > 0 && Players.All(p => p.Ready);
         public int FirstEmptySeat() { for (int i = 0; i < SeatCount; i++) if (At(i) == null) return i; return -1; }
 
-        /// <summary>重名时加座号区分，例如“阿珍·3号”。</summary>
-        public string DisplayName(SeatPlayer p) => Players.Any(o => o != p && o.Name == p.Name) ? p.Name + "·" + (p.Seat + 1) + "号" : p.Name;
+        /// <summary>重名时加座号区分，例如“阿珍·3”。会发给别的电脑，所以不带文字。</summary>
+        public string DisplayName(SeatPlayer p) => Players.Any(o => o != p && o.Name == p.Name) ? p.Name + "·" + (p.Seat + 1) : p.Name;
 
         public RoomReply CanStart()
         {
@@ -166,7 +166,7 @@ namespace Paws.Core
             for (int i = 0; i < SeatCount; i++)
             {
                 var p = At(i)?.Clone(); if (p != null) { p.Name = DisplayName(At(i)); if (p.IsLocal) s.LocalSeat = i; }
-                else p = new SeatPlayer { Seat = i, Name = "陪练" + ++n, Bot = true, Ready = true, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
+                else p = new SeatPlayer { Seat = i, Name = Lang.F("陪练{0}", ++n), Bot = true, Ready = true, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
             }
             return s;
         }

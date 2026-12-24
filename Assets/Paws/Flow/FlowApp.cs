@@ -21,9 +21,9 @@ namespace Paws.Flow
         public virtual void Closed() { }
 
         protected void Scene(Color sky, float lampX, float lampY, float angle, float size = 1, float tableY = 720, bool lamp = true) => Back = new Backdrop(App.BackLayer, sky, lampX, lampY, angle, size, tableY, lamp);
-        protected void Header(string title, string seal, string back = "← 返回")
+        protected void Header(string title, string seal, string back = null)
         {
-            Ui.Button(Root, back, 48, 40, 160, 60, Look.Night, GoBack, 26, "Back"); Ui.Title(Root, title, 240, 28, 760, 84, 54, FlowStyle.Cream);
+            Ui.Button(Root, back ?? Lang.T("← 返回"), 48, 40, 160, 60, Look.Night, GoBack, 26, "Back"); Ui.Title(Root, title, 240, 28, 760, 84, 54, FlowStyle.Cream);
             Ui.Seal(Root, seal, 1500, 30, 50);
         }
     }
@@ -33,7 +33,7 @@ namespace Paws.Flow
     /// </summary>
     public sealed class FlowApp
     {
-        public const string DemoText = "本机演示，还没联机";
+        public static string DemoText => Lang.T("本机演示，还没联机");
 
         public readonly FlowStore Store; public readonly IRoomService Rooms; public readonly Canvas Canvas;
         public readonly RectTransform BackLayer, PageLayer, DialogLayer, TopLayer;
@@ -66,10 +66,10 @@ namespace Paws.Flow
         {
             lost = why; if (AtTable) LeaveTable(); else if (Page is LoadingPage) afterBoot = () => new MenuPage(); else { Show(new MenuPage()); Explain(); }
         }
-        void Explain() { if (lost == null) return; string why = lost; lost = null; Ask(why, "已经回到主菜单。可以再输入一次房间码，或者自己开一桌。", ("知道了", Look.Lamp, null)); }
+        void Explain() { if (lost == null) return; string why = lost; lost = null; Ask(why, Lang.T("已经回到主菜单。可以再输入一次房间码，或者自己开一桌。"), (Lang.T("知道了"), Look.Lamp, null)); }
 
         /// <summary>牌桌上左上角写的：和谁在玩。</summary>
-        string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? "和电脑练习" : TableSession.Current.Follows ? "联机　来回 " + TableSession.Current.Wire.Ping + " 毫秒" : "联机　你是房主";
+        string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? Lang.T("和电脑练习") : TableSession.Current.Follows ? Lang.F("联机　来回 {0} 毫秒", TableSession.Current.Wire.Ping) : Lang.T("联机　你是房主");
         Text demoText; float tagIn;
         RectTransform demoTag;
         /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给右手的按键面板。</summary>
@@ -147,13 +147,15 @@ namespace Paws.Flow
         }
         public void EnterFromSplash() { if (Me.Done) Show(new MenuPage()); else Show(new NamePage()); }
         public void SaveProfile() { Me.Done = true; Store.SaveProfile(); if (Store.Warning != "") Toast(Store.Warning, 6); }
+        /// <summary>换语言：存好，当前这一页和左下角的标记马上换过来。牌桌上不换，那边的字和牌面开局时就摆好了。</summary>
+        public void SetLanguage(string id) { if (AtTable || Lang.Now == id) return; GameSettings.Current.Language = id; SaveSettings(); PlaceDemoTag(false); toastLeft = 0; toastBox.gameObject.SetActive(false); Redraw(); }
         public void SaveSettings() { GameSettings.Apply(GameSettings.Current); Store.SaveSettings(); }
 
         // ---- 牌桌 ----
         public void Practice(int seats)
         {
             practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue), FullRound = true };
-            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? Lang.F("陪练{0}", i) : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }
         void EnterTable(TableSession s)
@@ -168,7 +170,7 @@ namespace Paws.Flow
             if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); }
             DetachTable(); tableResult = result ?? (() => new TableResult()); tableBlock = block; TableSession.Finished = FinishTable; Show(null); PlaceDemoTag(true);
             if (lost != null) { LeaveTable(); return; }   // 牌桌还没摆好，房主就走了
-            var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, "Esc 菜单", 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
+            var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, Lang.T("Esc 菜单"), 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
         }
         void DetachTable() { tableResult = null; tableBlock = null; PlaceDemoTag(false); if (hint != null) { Ui.Remove(hint); hint = null; } }
 

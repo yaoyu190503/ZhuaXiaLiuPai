@@ -123,7 +123,7 @@ namespace Paws.App
             else if (Game.Phase == RoundPhase.Play && !Paused)
             {
                 bool draw = k != null && k.eKey.wasPressedThisFrame; if (!draw && click) draw = OnPile(RayAt(m.position.ReadValue()));
-                if (draw && !TryDraw()) View.Nudge(Game.WhyNotDraw(Me) ?? "先把手里的牌放好");
+                if (draw && !TryDraw()) View.Nudge(Game.WhyNotDraw(Me) ?? Lang.T("先把手里的牌放好"));
             }
             else if (Game.Phase == RoundPhase.Over && over > SkipAfter && (click || (k != null && k.spaceKey.wasPressedThisFrame))) Finish();
         }

@@ -15,7 +15,7 @@ namespace Paws.Core
         public CardFace(CardKind kind, int number, char art = 'A') { Kind = kind; Number = number; Art = art; }
         /// <summary>牌面图片的资源名，例如 Normal_3_A。美术组导出的 PNG 就叫这个名字。</summary>
         public string ArtName => Kind + "_" + Number + "_" + Art;
-        public string DisplayName => CardCatalog.KindName(Kind) + Number;
+        public string DisplayName => Lang.F("{0}{1}|牌名和数字", CardCatalog.KindName(Kind), Number);
         public override string ToString() => ArtName;
     }
 
@@ -42,8 +42,8 @@ namespace Paws.Core
         {
             switch (k)
             {
-                case CardKind.Normal: return "常规"; case CardKind.Ledger: return "私账"; case CardKind.Bell: return "响铃";
-                case CardKind.Extra: return "加单"; case CardKind.Stick: return "贴牌"; default: return "抽牌";
+                case CardKind.Normal: return Lang.T("常规"); case CardKind.Ledger: return Lang.T("私账"); case CardKind.Bell: return Lang.T("响铃");
+                case CardKind.Extra: return Lang.T("加单"); case CardKind.Stick: return Lang.T("贴牌"); default: return Lang.T("抽牌");
             }
         }
 
@@ -52,8 +52,8 @@ namespace Paws.Core
         {
             switch (k)
             {
-                case CardKind.Ledger: return "只有警长能打，别人只能藏掉"; case CardKind.Bell: return "大家抢按空格，最慢的多摸 1 张";
-                case CardKind.Extra: return "其他人每人摸 1 张"; case CardKind.Draw: return "选一个人，让他从你手里抽走 1 张"; case CardKind.Stick: return "谁有同数字的，马上可以再贴 1 张"; default: return "";
+                case CardKind.Ledger: return Lang.T("只有警长能打，别人只能藏掉"); case CardKind.Bell: return Lang.T("大家抢按空格，最慢的多摸 1 张");
+                case CardKind.Extra: return Lang.T("其他人每人摸 1 张"); case CardKind.Draw: return Lang.T("选一个人，让他从你手里抽走 1 张"); case CardKind.Stick: return Lang.T("谁有同数字的，马上可以再贴 1 张"); default: return "";
             }
         }
 

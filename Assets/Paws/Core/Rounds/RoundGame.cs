@@ -93,7 +93,7 @@ namespace Paws.Core
         public Func<int> SheriffNow;
         int Boss => SheriffNow != null ? SheriffNow() : Sheriff;
         /// <summary>特殊牌的效果还没走完，这时候谁都不能出牌、摸牌。没有就是 null。</summary>
-        public string Busy => Bell.On ? "先抢铃" : Sticking ? "先等贴牌" : Trick.Phase == TrickPhase.Extra ? "先等大家摸完" : Trick.On ? "先等抽牌抽完" : null;
+        public string Busy => Bell.On ? Lang.T("先抢铃") : Sticking ? Lang.T("先等贴牌") : Trick.Phase == TrickPhase.Extra ? Lang.T("先等大家摸完") : Trick.On ? Lang.T("先等抽牌抽完") : null;
 
         public RoundGame(IDictionary<int, HandsModel> seats, DrawPile stock, int seed, bool follows = false)
         {
@@ -140,23 +140,23 @@ namespace Paws.Core
         /// <summary>只剩 1 张打不出去的私账：摸 1 张，顺便给它盖章。</summary>
         public bool NeedsStamp(int seat) { var h = hands[seat].Hand; return h.Count == 1 && !MayPlay(seat, h[0]); }
         /// <summary>现在能接哪几个数字，说给人听。</summary>
-        public string Wanted => Sticking ? "贴 " + Number : Number == 0 ? "随便出一张" : "接 " + string.Join(" 或 ", Enumerable.Range(Lowest, Highest).Where(n => Beside(Number, n)));
+        public string Wanted => Sticking ? Lang.F("贴 {0}", Number) : Number == 0 ? Lang.T("随便出一张") : Lang.F("接 {0}", string.Join(Lang.T(" 或 "), Enumerable.Range(Lowest, Highest).Where(n => Beside(Number, n))));
 
         /// <summary>这个座位现在为什么不能打这张牌，能打就是 null。</summary>
         public string WhyNot(int seat, CardItem card)
         {
-            if (Phase == RoundPhase.Over) return "这一局已经打完了"; if (Phase != RoundPhase.Play) return "还没开始出牌";
-            const string ledger = "私账只有警长能打，找机会藏掉它"; if (Sticking) return !Fits(card.Face.Number) ? "现在只能贴 " + Number : MayPlay(seat, card) ? null : ledger;
-            if (Busy != null) return Busy; if (seat != Turn) return "还没轮到你出牌"; if (!MayPlay(seat, card)) return ledger;
-            return Fits(card.Face.Number) ? null : "桌上是 " + Number + "，只能" + Wanted;
+            if (Phase == RoundPhase.Over) return Lang.T("这一局已经打完了"); if (Phase != RoundPhase.Play) return Lang.T("还没开始出牌");
+            string ledger = Lang.T("私账只有警长能打，找机会藏掉它"); if (Sticking) return !Fits(card.Face.Number) ? Lang.F("现在只能贴 {0}", Number) : MayPlay(seat, card) ? null : ledger;
+            if (Busy != null) return Busy; if (seat != Turn) return Lang.T("还没轮到你出牌"); if (!MayPlay(seat, card)) return ledger;
+            return Fits(card.Face.Number) ? null : Lang.F("桌上是 {0}，只能{1}", Number, Wanted);
         }
         public bool CanPlay(int seat) => Phase == RoundPhase.Play && (Sticking || Busy == null && seat == Turn) && hands[seat].Hand.Any(c => Fits(seat, c));
 
         /// <summary>现在为什么不能摸牌，能摸就是 null。</summary>
         public string WhyNotDraw(int seat)
         {
-            if (Phase != RoundPhase.Play) return "还没开始出牌"; if (Busy != null) return Busy; if (seat != Turn) return "还没轮到你"; if (hands[seat].Frozen) return "先等警长指完";
-            return CanPlay(seat) ? "手里有能出的牌，先出一张" : null;
+            if (Phase != RoundPhase.Play) return Lang.T("还没开始出牌"); if (Busy != null) return Busy; if (seat != Turn) return Lang.T("还没轮到你"); if (hands[seat].Frozen) return Lang.T("先等警长指完");
+            return CanPlay(seat) ? Lang.T("手里有能出的牌，先出一张") : null;
         }
         /// <summary>没有能接的，摸一张，轮到下一位。刚摸的这张要等下次轮到自己才能打。</summary>
         public bool Draw(int seat)
