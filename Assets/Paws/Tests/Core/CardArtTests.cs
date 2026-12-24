@@ -9,7 +9,7 @@ namespace Paws.Tests.Core
         [Test] public void EveryFaceAndBack_HasArt()
         {
             Assert.IsNotNull(CardArt.Back(), "牌背");
-            foreach (var f in CardCatalog.AllFaces()) { var t = CardArt.Front(f); Assert.IsNotNull(t, f.DisplayName); Assert.AreEqual(510f / 740f, (float)t.width / t.height, .002f, f.DisplayName); }
+            foreach (var f in CardCatalog.AllFaces()) { var t = CardArt.Front(f); Assert.IsNotNull(t, f.DisplayName); Assert.IsTrue(UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsCompressedFormat(t.format), f.DisplayName + " 没压缩：" + t.format); }
         }
     }
 }
