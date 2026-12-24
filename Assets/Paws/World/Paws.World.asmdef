@@ -1,0 +1,1 @@
+{ "name": "Paws.World", "rootNamespace": "Paws.World", "references": ["Paws.Core","Paws.Shared","Unity.InputSystem","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

@@ -1,0 +1,1 @@
+{ "name": "Paws.Flow.Editor", "rootNamespace": "Paws.Flow.Editor", "references": ["Paws.Core","Paws.Shared","Paws.Flow","Paws.App.Shots","UnityEngine.UI"], "includePlatforms": ["Editor"], "noEngineReferences": false, "autoReferenced": true }

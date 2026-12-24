@@ -1,0 +1,1 @@
+{ "name": "Paws.Hands", "rootNamespace": "Paws.Hands", "references": ["Paws.Core","Paws.Shared","Unity.InputSystem"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

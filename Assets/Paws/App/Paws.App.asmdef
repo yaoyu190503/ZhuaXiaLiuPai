@@ -1,0 +1,1 @@
+{ "name": "Paws.App", "rootNamespace": "Paws.App", "references": ["Paws.Core","Paws.Shared","Paws.World","Paws.Characters","Paws.Hands","Paws.Flow","Unity.InputSystem","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

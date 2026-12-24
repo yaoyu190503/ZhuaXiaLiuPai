@@ -1,0 +1,1 @@
+{ "name": "Paws.Tests.Flow", "rootNamespace": "Paws.Tests.Flow", "references": ["Paws.Core","Paws.Shared","UnityEngine.TestRunner","UnityEditor.TestRunner","Paws.Flow"], "includePlatforms": ["Editor"], "noEngineReferences": false, "autoReferenced": true, "overrideReferences": true, "precompiledReferences": ["nunit.framework.dll"], "defineConstraints": ["UNITY_INCLUDE_TESTS"] }

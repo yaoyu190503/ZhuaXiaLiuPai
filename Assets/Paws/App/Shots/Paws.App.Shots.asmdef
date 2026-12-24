@@ -1,0 +1,1 @@
+{ "name": "Paws.App.Shots", "rootNamespace": "Paws.App.Shots", "references": [], "includePlatforms": ["Editor"], "noEngineReferences": false, "autoReferenced": true }

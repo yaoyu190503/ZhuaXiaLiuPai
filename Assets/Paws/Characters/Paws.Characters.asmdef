@@ -1,0 +1,1 @@
+{ "name": "Paws.Characters", "rootNamespace": "Paws.Characters", "references": ["Paws.Core","Paws.Shared"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

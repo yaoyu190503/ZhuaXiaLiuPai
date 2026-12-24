@@ -1,0 +1,1 @@
+{ "name": "Paws.Characters.Editor", "rootNamespace": "Paws.Characters.Editor", "references": ["Paws.Core","Paws.Shared","Paws.Characters","Paws.App.Shots","UnityEngine.UI"], "includePlatforms": ["Editor"], "noEngineReferences": false, "autoReferenced": true }

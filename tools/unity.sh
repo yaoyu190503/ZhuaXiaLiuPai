@@ -1,0 +1,26 @@
+#!/bin/bash
+# 用法：tools/unity.sh <工程目录> <动作:setup,test,shots,build> [截图前缀，多个用 + 连]
+# 自动排队（全机最多 2 个）、检查内存和磁盘，最长 10 分钟。只打印错误和 PAWS 开头的结果行。
+P=$(cd "$1" && pwd -W) || exit 9; WHAT=$2; FILTER=$3; PU=$(cygpath -u "$P")
+LOCKS=/c/Users/yaoyu/AppData/Local/Temp/claude/s/915379932007/scratchpad/locks; mkdir -p "$LOCKS"
+UNITY=/d/Unity/6000.3.31f1/Editor/Unity.exe; ME=""
+trap '[ -n "$ME" ] && rm -rf "$ME"' EXIT
+free_gb(){ awk '/MemFree/{printf "%d",$2/1048576}' /proc/meminfo; }
+disk_gb(){ df -BG "$1" | awk 'NR==2{gsub("G","",$4);print $4}'; }
+W=0
+while :; do
+  for n in 1 2; do L="$LOCKS/u$n"
+    [ -d "$L" ] && { o=$(cat "$L/pid" 2>/dev/null); [ -n "$o" ] && ! kill -0 "$o" 2>/dev/null && rm -rf "$L"; }
+    if mkdir "$L" 2>/dev/null; then echo $$ > "$L/pid"; ME="$L"; break; fi
+  done
+  if [ -n "$ME" ]; then
+    m=$(free_gb); if [ "$m" -ge 5 ] && [ "$(disk_gb /d)" -ge 6 ] && [ "$(disk_gb /c)" -ge 15 ]; then break; fi
+    [ $((W%60)) -eq 0 ] && echo "资源不够，等一下：空闲内存 ${m}GB D $(disk_gb /d)GB C $(disk_gb /c)GB"; rm -rf "$ME"; ME=""
+  fi
+  sleep 3; W=$((W+3)); [ $W -gt 900 ] && { echo "等了 15 分钟还没轮到"; exit 8; }
+done
+[ -e "$PU/Temp/UnityLockfile" ] && tasklist //FI "IMAGENAME eq Unity.exe" //V 2>/dev/null | grep -q "$(basename "$PU")" && { echo "这个工程已被打开"; exit 7; }
+S=$(date +%s); mkdir -p "$PU/Logs"; LOG="$PU/Logs/paws.log"; A=(-batchmode -projectPath "$P" -executeMethod Paws.App.Editor.PawsCli.Run -paws "$WHAT" -logFile "$P/Logs/paws.log"); [ -n "$FILTER" ] && A+=(-shotFilter "$FILTER")
+timeout 600 "$UNITY" "${A[@]}"; R=$?
+grep -E "error CS[0-9]+|^PAWS|Scripts have compiler errors|No valid Unity Editor license|Crash!!!" "$LOG" | sort -u | head -60
+echo "排队 ${W}s，运行 $(( $(date +%s)-S ))s，退出码 $R，完整日志 $LOG"; exit $R

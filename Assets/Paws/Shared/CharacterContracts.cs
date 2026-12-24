@@ -1,0 +1,49 @@
+using UnityEngine;
+using Paws.Core;
+
+namespace Paws.Shared
+{
+    public enum RigAnchor { Eye, Mouth, Chin, NapeLeft, NapeRight, ChestPocket, Fan }
+
+    /// <summary>
+    /// 一条手臂。动作组只转动 Shoulder、Elbow、Wrist 和手指，不改长度。
+    /// 约定：手臂各骨骼的 +Z 指向下一节（肘、腕、指尖）；手掌的 +Y 是手背，-Y 是掌心。
+    /// </summary>
+    public sealed class ArmRig
+    {
+        public Transform Shoulder, Elbow, Wrist, Palm;
+        /// <summary>牌夹在指间的位置：牌面中心放在这里，牌的 +Y 朝牌顶，+Z 朝牌背。</summary>
+        public Transform CardGrip;
+        /// <summary>烟夹在指间的位置：+Z 指向烟头。</summary>
+        public Transform CigaretteGrip;
+        /// <summary>每根手指一节根骨，绕自身 X 轴正转是弯曲握拢。</summary>
+        public Transform[] Fingers = new Transform[0];
+        public float UpperLength = SeatMetrics.UpperArm, ForeLength = SeatMetrics.ForeArm;
+    }
+
+    public interface ICharacterRig
+    {
+        string AnimalId { get; }
+        Transform Root { get; }
+        /// <summary>头部骨骼，可以转动看人。本人视角下外壳隐藏，但骨骼还在。</summary>
+        Transform Head { get; }
+        ArmRig Arm(HandSide side);
+        Transform Anchor(RigAnchor anchor);
+        /// <summary>true：隐藏会挡镜头的头壳，保留身体、手臂和手。</summary>
+        void SetFirstPerson(bool on);
+    }
+
+    public interface ICharacterFactory { ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex); }
+
+    /// <summary>环境组实现。换人数时重新排座位，座位物体沿用 SeatMetrics.Seat 的位置。</summary>
+    public interface ITableView
+    {
+        Transform Root { get; }
+        int SeatCount { get; }
+        void SetSeatCount(int count);
+        Transform SeatRoot(int index);
+        /// <summary>出牌堆的位置，牌平放在桌面，+Y 朝上。</summary>
+        Transform PlayPile { get; }
+        void SetNamePlate(int seat, string text);
+    }
+}
