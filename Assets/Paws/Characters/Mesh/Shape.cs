@@ -74,7 +74,7 @@ namespace Paws.Characters
         public static Shape Blob(Ink ink, Sdf d, float cell, float behind = -10)
         {
             var b = d.Bounds; b.Expand(cell * 5); var o = b.min; int nx = Mathf.CeilToInt(b.size.x / cell) + 1, ny = Mathf.CeilToInt(b.size.y / cell) + 1;
-            var zs = new List<float>(); for (float z = b.max.z; z > b.min.z - cell * 2; z -= z < behind ? cell * 1.9f : cell) zs.Add(z); zs.Reverse(); int nz = zs.Count;
+            var zs = new List<float>(); for (float z = b.max.z; z > b.min.z - cell * 2; z -= z < behind ? cell * 2.1f : cell) zs.Add(z); zs.Reverse(); int nz = zs.Count;
             var g = new float[nx * ny * nz]; int I(int x, int y, int z) => (z * ny + y) * nx + x;
             for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx;)
             {

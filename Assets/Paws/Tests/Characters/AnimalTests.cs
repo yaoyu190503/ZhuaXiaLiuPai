@@ -63,6 +63,12 @@ namespace Paws.Tests.Characters
             }
             UnityEngine.Object.DestroyImmediate(skin);
         }
+        /// <summary>开局现算六只动物的网格要多久。只打印，不设上限，换电脑会变。</summary>
+        [Test] public void MeshBuildTime_IsLogged()
+        {
+            var w = System.Diagnostics.Stopwatch.StartNew(); foreach (var a in AnimalCatalog.All.Take(6)) HeadModel.For(a).Build(); long heads = w.ElapsedMilliseconds; w.Restart();
+            BodyShapes.BuildTorso(); BodyShapes.BuildScarf(); BodyShapes.BuildUpper(); BodyShapes.BuildFore(); BodyShapes.BuildPalm(1); BodyShapes.BuildPalm(-1); Debug.Log("PAWS build ms: 6 heads " + heads + ", shared body " + w.ElapsedMilliseconds); Assert.Pass();
+        }
         [Test] public void FirstPerson_HidesHead_KeepsArms()
         {
             var r = Make("fox"); r.SetFirstPerson(true); var on = r.Root.GetComponentsInChildren<MeshRenderer>(false);

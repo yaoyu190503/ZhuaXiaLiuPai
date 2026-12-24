@@ -7,7 +7,7 @@ namespace Paws.Characters
     /// <summary>照 HeadPlan 把头拼出来，并算出嘴、下巴、后颈在表面上的位置。</summary>
     public sealed class HeadModel
     {
-        public const float Cell = .0142f, Behind = -.03f; // 头壳网格粗细；后脑勺更粗
+        public const float Cell = .0150f, Behind = .015f; // 头壳网格粗细；后脑勺更粗
         public readonly HeadPlan Plan; public readonly Sdf Field;
         /// <summary>锚点，头部坐标，已经贴在表面外侧一点点。</summary>
         public readonly Vector3 Mouth, Chin, NapeRight, NapeLeft;
@@ -37,7 +37,7 @@ namespace Paws.Characters
                 for (int i = 0; i < 3; i++)
                 {
                     var a = k.TuftFrom + new Vector3(0, -.024f * i + .016f, -.006f * i); var d = (k.TuftDir.normalized + Vector3.up * (.22f - .30f * i)).normalized; float len = k.Tuft * (i == 1 ? 1 : .80f);
-                    var t = Shape.Tube(Ink.Fur, new[] { a - d * .02f, a + d * len * .45f + Vector3.up * .003f, a + d * len }, x => Mathf.Lerp(.034f, .001f, Mathf.Pow(x, .85f)) * Mathf.Min(1, x * 6), 7, 5, .62f, Vector3.forward); s.Add(t).Add(t.Mirrored());
+                    var t = Shape.Tube(Ink.Fur, new[] { a - d * .02f, a + d * len * .45f + Vector3.up * .003f, a + d * len }, x => Mathf.Lerp(.040f, .001f, Mathf.Pow(x, .85f)) * Mathf.Min(1, x * 6), 7, 5, .62f, Vector3.forward); s.Add(t).Add(t.Mirrored());
                 }
             foreach (var mark in Plan.Marks) s.Paint(mark.Key, mark.Value, Ink.Fur, Ink.Light, Ink.Accent);
             Muzzle(s, m); var ear = Ear(Plan.Ear); s.Add(ear).Add(ear.Mirrored());
@@ -76,7 +76,7 @@ namespace Paws.Characters
             float D(float t) => e.Depth * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 4))) * Mathf.Lerp(1, .75f, t);
             float Mid(float x, float w) => w < 1e-5f ? 0 : -e.Cup * w * (1 - x * x / (w * w));
             float drop = .20f; // 根部埋进头壳的长度
-            var s = Shape.Sheet(Ink.Fur, 14, 9, true, (u, v) =>
+            var s = Shape.Sheet(Ink.Fur, 12, 8, true, (u, v) =>
             {
                 float t = Mathf.Lerp(-drop, 1, 1 - Mathf.Pow(1 - v, 1.25f)), a = u * Mathf.PI * 2, w = W(Mathf.Max(0, t)), x = Mathf.Cos(a) * w, z = Mid(x, w) + Mathf.Sin(a) * D(Mathf.Max(0, t)) * (Mathf.Sin(a) > 0 ? .55f : 1);
                 return new Vector3(x, t * e.Height, z + w * e.Cup * .5f);

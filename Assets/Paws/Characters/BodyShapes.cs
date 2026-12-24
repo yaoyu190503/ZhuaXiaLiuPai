@@ -21,7 +21,7 @@ namespace Paws.Characters
             .Ball(new Vector3(0, .560f, -.015f), new Vector3(.185f, .145f, .160f), 0)
             .Ball(new Vector3(0, .715f, .004f), new Vector3(.188f, .180f, .160f), .05f)
             .Ball(new Vector3(0, .895f, -.008f), new Vector3(.165f, .145f, .122f), .07f)
-            .Cone(new Vector3(0, 1.012f, .002f), new Vector3(.172f, .968f, .008f), .066f, .050f, .05f, true)
+            .Cone(new Vector3(0, .992f, .002f), new Vector3(.172f, .966f, .008f), .060f, .050f, .05f, true)
             .Cone(new Vector3(0, .98f, -.005f), new Vector3(0, 1.10f, .005f), .070f, .066f, .05f);
 
         static float Tri(float x) { x -= Mathf.Floor(x); return Mathf.Abs(x * 2 - 1) * 2 - 1; }
@@ -31,14 +31,17 @@ namespace Paws.Characters
         const float BibTop = .925f, BibHalf = .090f;
         public static Shape BuildTorso()
         {
-            var s = Shape.Wrap(Ink.Shirt, Torso, 28, new[] { .425f, .46f, .53f, .60f, .66f, .72f, .78f, .84f, .89f, .93f, .96f, .985f, 1.01f, 1.04f, 1.12f });
+            var s = Shape.Wrap(Ink.Shirt, Torso, 26, new[] { .425f, .46f, .53f, .60f, .66f, .72f, .78f, .84f, .89f, .93f, .96f, .985f, 1.01f, 1.04f, 1.12f });
             s.Paint(Ink.Trousers, p => .60f - p.y).Paint(Ink.Fur, p => Mathf.Min(p.y - 1.02f, .092f - new Vector2(p.x, p.z).magnitude));
             // 围裙：先涂一整片，再把两侧多出来的改回衬衫，这样转角是利落的
             float Half(float y) => y > .72f ? Mathf.Lerp(.152f, BibHalf, Mathf.InverseLerp(.72f, BibTop, y)) : .152f + (.72f - y) * .9f;
             s.Paint(Ink.Apron, p => p.z < -.02f ? -.05f : BibTop - p.y, Ink.Shirt, Ink.Trousers).Paint(Ink.Shirt, p => Mathf.Abs(p.x) - Half(p.y), Ink.Apron).Paint(Ink.Trousers, p => .60f - p.y, Ink.Shirt).Raise(Ink.Apron, ApronLift);
-            // 肩带：贴着胸口绕过肩膀到背后
-            var strap = Shape.Tube(Ink.Apron, new[] { new Vector3(BibHalf - .014f, BibTop - .012f, .2f), new Vector3(BibHalf - .010f, .965f, .2f), new Vector3(BibHalf - .006f, 1.03f, .09f), new Vector3(BibHalf - .008f, 1.05f, 0), new Vector3(BibHalf - .014f, .98f, -.2f), new Vector3(.060f, .86f, -.2f) }.Select(q => Torso.Snap(q, .003f)).ToArray(), t => .0135f, 6, 9, .34f, new Vector3(0, .5f, .3f));
-            s.Add(strap).Add(strap.Mirrored());
+            // 肩带：胸前和背后各一小段，上头塞进围巾里
+            foreach (float z in new[] { .2f, -.2f })
+            {
+                var strap = Shape.Tube(Ink.Apron, new[] { new Vector3(BibHalf - .0145f, BibTop - .022f, z), new Vector3(BibHalf - .012f, .960f, z), new Vector3(BibHalf - .010f, 1.006f, z) }.Select(q => Torso.Snap(q, .003f)).ToArray(), t => .0140f, 6, 4, .36f, Vector3.forward);
+                s.Add(strap).Add(strap.Mirrored());
+            }
             // 腿和脚平时在桌子下面，只求不缺
             var leg = Shape.Tube(Ink.Apron, new[] { new Vector3(.090f, .535f, -.02f), new Vector3(.108f, .53f, .18f), new Vector3(.120f, .51f, .345f) }, t => .088f * Mathf.Min(1, Mathf.Sqrt(Mathf.Max(0, 1 - t)) * 2) * Mathf.Lerp(1, .82f, t), 8, 4).Paint(Ink.Trousers, p => .53f - p.y);
             leg.Add(Shape.Tube(Ink.Trousers, new[] { new Vector3(.120f, .56f, .30f), new Vector3(.122f, .30f, .33f), new Vector3(.124f, .08f, .32f) }, t => Mathf.Lerp(.062f, .050f, t), 7, 3));
@@ -64,8 +67,8 @@ namespace Paws.Characters
                 float r = thick * (1 + .13f * Mathf.Sin(3 * b + 4 * a + phase) + .06f * Mathf.Sin(5 * a + phase));
                 return new Vector3(dir.x * rx, y - tilt * dir.z, dir.z * rz) + dir * (Mathf.Cos(b) * r * .85f) + Vector3.up * (Mathf.Sin(b) * r);
             }
-            s.Add(Loop(Ink.Scarf, (u, v) => Ring(u, v, 1.012f, .100f, .094f, .020f, .031f, 0)));
-            s.Add(Loop(Ink.Scarf, (u, v) => Ring(u, v, 1.050f, .092f, .086f, .012f, .025f, 2)));
+            s.Add(Loop(Ink.Scarf, (u, v) => Ring(u, v, 1.012f, .102f, .096f, .020f, .032f, 0)));
+            s.Add(Loop(Ink.Scarf, (u, v) => Ring(u, v, 1.054f, .090f, .084f, .012f, .027f, 2)));
             // 结和两条垂下来的尾巴，放在旁边，不挡口袋
             s.Add(Shape.Ball(Ink.ScarfDark, new Vector3(-.062f, .985f, .118f), new Vector3(.028f, .025f, .024f), 9, 6));
             Shape Tail(float x0, float x1, float y1, float w)
@@ -81,7 +84,7 @@ namespace Paws.Characters
         static Shape Loop(Ink ink, System.Func<float, float, Vector3> f)
         {
             // 环形不能用“原点在内侧”来判断朝向，所以体积按闭合曲面算，结果一样可靠
-            return Shape.Sheet(ink, 20, 7, true, (u, v) => f(u, v));
+            return Shape.Sheet(ink, 22, 6, true, (u, v) => f(u, v));
         }
 
         // ---------- 手臂。+Z 指向下一节，+Y 是手背一侧；s 是右 1 左 -1 ----------
@@ -117,24 +120,19 @@ namespace Paws.Characters
             });
             // 毛和手掌的交界：锯齿边，毛比手掌厚一点，像版画里的爪子
             arm.Paint(Ink.Paw, p => p.z - (L - .050f) - Zigzag(p, .015f, 8)).Raise(Ink.Fur, .0030f); s.Add(arm);
-            for (int i = 0; i < 3; i++) // 前臂上翘起来的几撮毛，尖朝手
-            {
-                float a = new[] { 14, 166, 95 }[i] * Mathf.Deg2Rad, z = new[] { .098f, .112f, .084f }[i]; var o = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0); float r = R(z) + .003f;
-                s.Add(Shape.Tube(Ink.Fur, new[] { o * (r - .014f) + Vector3.forward * (z - .012f), o * (r - .006f) + Vector3.forward * (z + .024f), o * (r + .009f) + Vector3.forward * (z + .056f) }, t => .017f * (1 - t) + .0005f, 6, 3, .7f, o));
-            }
             return s;
         }
 
-        /// <summary>手掌：手背饱满有指节，掌心有一块三瓣大肉垫。</summary>
+        /// <summary>手掌：手背饱满，掌心有一块三瓣大肉垫。</summary>
         public static Shape BuildPalm(float s)
         {
             float th = -s; var d = new Sdf()
-                .Ball(new Vector3(0, .001f, .000f), new Vector3(.050f, .0205f, .044f), 0)
+                .Ball(new Vector3(0, .000f, -.002f), new Vector3(.051f, .0205f, .045f), 0)
+                .Cone(new Vector3(-.036f, -.002f, .024f), new Vector3(.036f, -.002f, .024f), .0115f, .0115f, .018f)
                 .Cone(new Vector3(0, .000f, -.047f), new Vector3(0, .000f, -.012f), .0365f, .036f, .034f, false, new Vector3(1, .86f, 1))
                 .Ball(new Vector3(th * .034f, -.008f, -.010f), new Vector3(.022f, .015f, .026f), .016f)
                 .Ball(new Vector3(th * -.034f, -.007f, -.016f), new Vector3(.017f, .013f, .026f), .016f);
-            for (int i = 0; i < 4; i++) d.Ball(new Vector3((i - 1.5f) * FingerGap, .0035f, FingerRootZ - .006f), new Vector3(.0150f, .0145f, .019f), .010f);
-            var m = Shape.Wrap(Ink.Paw, d, 26, new[] { -.079f, -.070f, -.056f, -.043f, -.031f, -.020f, -.010f, -.001f, .008f, .017f, .026f, .034f, .040f, .044f }, true, .55f);
+            var m = Shape.Wrap(Ink.Paw, d, 26, new[] { -.079f, -.070f, -.056f, -.043f, -.031f, -.020f, -.010f, -.001f, .008f, .016f, .023f, .029f, .033f, .0355f }, true, .55f);
             float Pad(Vector3 p)
             {
                 if (p.y > -.002f) return -.01f; float D(float x, float z, float r) => r - new Vector2(p.x - x, p.z - z).magnitude;
@@ -146,13 +144,14 @@ namespace Paws.Characters
         /// <summary>一根手指：根部在原点，沿 +Z 伸出，自然下弯，指尖圆鼓，下面有肉垫，前端一枚短爪。</summary>
         public static Shape BuildFinger(float length, float radius)
         {
-            const float bend = .0105f; Vector3 C(float z) => new Vector3(0, -bend * Mathf.Pow(Mathf.Max(0, z) / length, 2), z);
+            const float bend = .0105f; float Root = radius * 1.35f; // 根部的圆球就是指节，弯曲时不会露缝
+            Vector3 C(float z) => new Vector3(0, -bend * Mathf.Pow(Mathf.Max(0, z) / length, 2), z);
             float R(float z)
             {
-                float k = z / length, r = radius * (1 + .15f * Mathf.Exp(-Mathf.Pow((k - .80f) / .26f, 2)) - .05f * Mathf.Exp(-Mathf.Pow((k - .32f) / .18f, 2)));
-                float tip = length + radius * .55f, cap = radius * 1.05f; if (z > tip - cap) r *= Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow((z - tip + cap) / cap, 2))); if (z < 0) r *= Mathf.Sqrt(Mathf.Max(0, 1 - z * z / (radius * radius))); return r;
+                float k = z / length, r = radius * (1 + .17f * Mathf.Exp(-Mathf.Pow((k - .78f) / .28f, 2)) + .12f * Mathf.Exp(-Mathf.Pow(k / .22f, 2)));
+                float tip = length + radius * .55f, cap = radius * 1.05f; if (z > tip - cap) r *= Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow((z - tip + cap) / cap, 2))); if (z < 0) r *= Mathf.Sqrt(Mathf.Max(0, 1 - z * z / (Root * Root))); return r;
             }
-            float z0 = -radius, z1 = length + radius * .55f;
+            float z0 = -Root, z1 = length + radius * .55f;
             var f = Shape.Sheet(Ink.Paw, 12, 9, true, (u, v) => { float a = u * Mathf.PI * 2, e = v < .5f ? v : 1 - Mathf.Pow(1 - v, 1.35f) * 1.2746f, z = Mathf.Lerp(z0, z1, e), r = R(z); return C(z) + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * .93f, 0); });
             float Pad(Vector3 p) => p.y > C(p.z).y - radius * .15f ? -.01f : radius * .74f - new Vector2(p.x, (p.z - length * .86f) * .80f).magnitude;
             f.Paint(Ink.Pad, Pad).Puff(Ink.Pad, p => .0030f * Mathf.Sqrt(Mathf.Clamp01(Pad(p) / .006f)));

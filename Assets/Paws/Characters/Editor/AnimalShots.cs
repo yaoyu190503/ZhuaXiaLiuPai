@@ -27,7 +27,7 @@ namespace Paws.Characters.Editor
         static Camera Side(string id) { Sit(id, new Vector3(0, 1.05f, 0)); return Cam(new Vector3(1.9f, 1.22f, .55f), new Vector3(0, 1.13f, .06f), 18); }
         static Camera Hand(string id, bool palmSide)
         {
-            var r = Sit(id, new Vector3(.21f, 1.0f, .5f)); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
+            var r = Sit(id, new Vector3(.21f, 1.0f, .5f)); r.SetFirstPerson(true); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
             var p = arm.Palm.TransformPoint(new Vector3(0, 0, .01f)); var n = arm.Palm.up * (palmSide ? -1 : 1); var from = p + n * .42f + arm.Palm.forward * .10f + arm.Palm.right * (palmSide ? .10f : -.12f);
             Lamp(p + n * .8f + Vector3.up * .5f + Vector3.right * .4f, p, new Color(1, .95f, .88f), 1.6f, 60); var c = Cam(from, p, 30); c.transform.rotation = Quaternion.LookRotation(p - from, arm.Palm.forward); return c;
         }
@@ -52,7 +52,16 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_fox_self")] static Camera Self()
         {
             var t = StubTable.Create(new GameObject("Table").transform, 5); var o = PawsFactories.Characters.Create("otter", t.SeatRoot(3), 3); Rest(o); var r = PawsFactories.Characters.Create("fox", t.SeatRoot(0), 0); Rest(r); r.SetFirstPerson(true);
-            var e = r.Anchor(RigAnchor.Eye).position; var c = Cam(e, e + new Vector3(0, -.42f, .9f), 62); c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+            var e = r.Anchor(RigAnchor.Eye).position; var c = Cam(e, e + new Vector3(0, -.62f, .9f), 62); c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+        }
+
+        /// <summary>二十只排成两排，比配色。没做头形的先用最接近的头。</summary>
+        [PawsShot("animal_lineup", Width = 1920, Height = 1080)] static Camera Lineup()
+        {
+            Studio(new Vector3(0, 1.1f, 0)); foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) { l.type = LightType.Directional; l.intensity *= .11f; l.shadows = LightShadows.None; }
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .52f, i < 10 ? .78f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .78f + .60f, .24f), new Vector3(6, .28f, .6f), PawsMat.Lit("#3A3440"));
+            var c = Cam(new Vector3(0, 1.5f, 6.5f), new Vector3(0, 1.45f, 0), 23.5f); return c;
         }
 
         /// <summary>坐在 0 号位看对面两只，用占位桌。</summary>

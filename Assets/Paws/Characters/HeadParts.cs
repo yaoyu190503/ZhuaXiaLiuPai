@@ -67,7 +67,7 @@ namespace Paws.Characters
         {
             ["round"] = () => new SkullPart { Size = new Vector3(.156f, .120f, .132f), At = new Vector3(0, .022f, -.012f), Cheek = new Vector3(.086f, .068f, .082f), CheekAt = new Vector3(.076f, -.046f, .012f), Jaw = new Vector3(.085f, .050f, .080f), JawAt = new Vector3(0, -.075f, .030f) },
             ["wide"] = () => new SkullPart { Size = new Vector3(.160f, .098f, .130f), At = new Vector3(0, .024f, -.012f), Cheek = new Vector3(.092f, .066f, .084f), CheekAt = new Vector3(.082f, -.046f, .012f), Jaw = new Vector3(.090f, .048f, .080f), JawAt = new Vector3(0, -.080f, .030f) },
-            ["wedge"] = () => new SkullPart { Size = new Vector3(.134f, .112f, .124f), At = new Vector3(0, .034f, -.016f), Cheek = new Vector3(.080f, .056f, .078f), CheekAt = new Vector3(.080f, -.034f, .012f), Tuft = .088f },
+            ["wedge"] = () => new SkullPart { Size = new Vector3(.134f, .112f, .124f), At = new Vector3(0, .034f, -.016f), Cheek = new Vector3(.080f, .056f, .078f), CheekAt = new Vector3(.080f, -.034f, .012f), Tuft = .080f },
         };
         static readonly Dictionary<string, Func<MuzzlePart>> muzzles = new Dictionary<string, Func<MuzzlePart>>
         {
@@ -76,7 +76,7 @@ namespace Paws.Characters
                 Root = new Vector3(0, -.030f, .085f), Tip = new Vector3(0, -.032f, .122f), RootR = .056f, TipR = .040f, Puff = new Vector3(.043f, .034f, .036f), PuffAt = new Vector3(.032f, -.046f, .134f),
                 Chin = new Vector3(.036f, .024f, .032f), ChinAt = new Vector3(0, -.084f, .112f), Nose = new Vector3(.031f, .021f, .017f), NoseY = -.012f, MouthY = -.066f, ChinZ = .115f,
                 Mouth = new[] { new Vector3(0, -.054f, .170f), new Vector3(.012f, -.070f, .165f), new Vector3(.036f, -.079f, .150f), new Vector3(.062f, -.072f, .128f), new Vector3(.080f, -.054f, .108f) },
-                Whiskers = 3, WhiskerAt = new Vector3(.052f, -.042f, .150f), WhiskerLength = .062f, WhiskerThick = .0026f, WhiskerDroop = .016f,
+                Whiskers = 3, WhiskerAt = new Vector3(.052f, -.042f, .150f), WhiskerLength = .062f, WhiskerThick = .0030f, WhiskerDroop = .016f,
             },
             ["long"] = () => new MuzzlePart
             {
@@ -90,15 +90,15 @@ namespace Paws.Characters
             ["round"] = () => new EarPart { At = new Vector3(.143f, .052f, -.030f), Euler = new Vector3(0, 12, -60), Height = .046f, Width = .034f, Depth = .011f, Cup = .34f },
             ["pointed"] = () => new EarPart { At = new Vector3(.082f, .112f, -.022f), Euler = new Vector3(-4, 14, -15), Height = .148f, Width = .055f, Depth = .012f, Cup = .36f, Point = 1, DarkTip = .30f, InnerFluff = true },
         };
-        // 第一轮还没做的零件，先用最接近的顶上
-        static string Nearest(string key, string fallback, params string[] sharp) => Array.IndexOf(sharp, key) >= 0 ? sharp[0] : fallback;
-        static T Pick<T>(Dictionary<string, Func<T>> lib, string key, string fallback) => (lib.TryGetValue(key, out var f) ? f : lib[fallback])();
+        /// <summary>库里还没有的零件先用哪个顶上；这里也没写的用圆头、圆耳、短口鼻。</summary>
+        static readonly Dictionary<string, string> standIn = new Dictionary<string, string> { ["slim"] = "wedge", ["cat"] = "pointed", ["tufted"] = "pointed" };
+        static T Pick<T>(Dictionary<string, Func<T>> lib, string key, string fallback) => (lib.TryGetValue(key, out var f) || standIn.TryGetValue(key, out var k) && lib.TryGetValue(k, out f) ? f : lib[fallback])();
 
         public static HeadPlan For(AnimalRecord a)
         {
             var p = new HeadPlan
             {
-                Skull = Pick(skulls, a.Head, Nearest(a.Head, "round", "wedge", "slim")), Muzzle = Pick(muzzles, a.Muzzle, Nearest(a.Muzzle, "short", "long")), Ear = Pick(ears, a.Ears, Nearest(a.Ears, "round", "pointed", "cat", "tufted")),
+                Skull = Pick(skulls, a.Head, "round"), Muzzle = Pick(muzzles, a.Muzzle, "short"), Ear = Pick(ears, a.Ears, "round"),
                 Eye = new EyePart { At = new Vector2(.064f, .030f) }, Brow = new BrowPart { In = new Vector2(.040f, .076f), Out = new Vector2(.092f, .080f) }
             };
             Dress(a.Id, p); if (p.Marks.Count == 0) p.Mark(Ink.Light, LowFace); return p;
