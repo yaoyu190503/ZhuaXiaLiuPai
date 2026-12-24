@@ -49,16 +49,18 @@ namespace Paws.Flow
     public sealed class SettingsPage : Page
     {
         readonly Action back; public SettingsPage(Action onBack) { back = onBack; }
-        GameSettings S => GameSettings.Current; const string Later = "稍后接入"; bool dirty;
+        GameSettings S => GameSettings.Current; bool dirty;
+        static string Later(string field, string text = "稍后接入") => GameSettings.IsConnected(field) ? null : text;
         public override void Build()
         {
+            bool pending = false; foreach (string f in new[] { nameof(GameSettings.LookSpeed), nameof(GameSettings.FieldOfView), nameof(GameSettings.ReduceShake), nameof(GameSettings.Smoke) }) pending |= !GameSettings.IsConnected(f);
             Scene(FlowStyle.Dusk, 1380, 110, -20, .95f, 806); Header("设置", "调灯");
             var l = Ui.Card(Root, 60, 142, 730, 640, FlowStyle.NightDeep, "Left"); var r = Ui.Card(Root, 810, 142, 730, 640, FlowStyle.NightDeep, "Right"); Ui.Label(l, "画面", 34, 14, 400, 50, 31, FlowStyle.LampLight); Ui.Label(r, "手感", 34, 14, 400, 50, 31, FlowStyle.LampLight);
             Choice(l, 0, "画质", null, new[] { "低", "中", "高" }, S.Quality, i => S.Quality = i); Choice(l, 1, "窗口", null, new[] { "窗口", "全屏" }, S.Fullscreen ? 1 : 0, i => S.Fullscreen = i == 1);
             var sizes = FlowRunner.Resolutions(); int at = sizes.FindIndex(v => v.x == S.Width && v.y == S.Height); Name(l, 2, "分辨率", null); Ui.Button(l, "◀", 246, 296, 70, 60, Look.Cream, () => Res(sizes, at - 1), 24, "ResPrev").interactable = at > 0; Ui.Rect(l, 328, 296, 254, 60, FlowStyle.Dusk, 4, 7); Ui.Label(l, S.Width + " × " + S.Height, 332, 298, 246, 56, 26, FlowStyle.Cream, TextAnchor.MiddleCenter); Ui.Button(l, "▶", 594, 296, 70, 60, Look.Cream, () => Res(sizes, at + 1), 24, "ResNext").interactable = at < sizes.Count - 1;
-            Choice(l, 3, "文字大小", null, new[] { "小", "标准", "大" }, S.TextSize, i => { S.TextSize = i; App.Redraw(); }); Range(l, 4, "烟雾浓度", Later, 0, 1, S.Smoke, v => S.Smoke = v, v => Mathf.RoundToInt(v * 100) + "%");
-            Range(r, 0, "镜头速度", Later, GameSettings.LookMin, GameSettings.LookMax, S.LookSpeed, v => S.LookSpeed = v, v => v.ToString("0.0") + " 倍"); Range(r, 1, "视野角", Later, GameSettings.FovMin, GameSettings.FovMax, S.FieldOfView, v => S.FieldOfView = Mathf.Round(v), v => Mathf.RoundToInt(v) + "°"); Choice(r, 2, "减少晃动", "牌桌上" + Later, new[] { "关", "开" }, S.ReduceShake ? 1 : 0, i => S.ReduceShake = i == 1);
-            Ui.Rect(r, 34, 404, 638, 112, FlowStyle.Dusk, 3, 7); Ui.Para(r, "改动马上保存，不用点确定。\n标着“稍后接入”的几项先存下来，等牌桌那边接上才有效果。", 54, 408, 600, 104, 22, FlowStyle.CreamDim, TextAnchor.MiddleLeft);
+            Choice(l, 3, "文字大小", null, new[] { "小", "标准", "大" }, S.TextSize, i => { S.TextSize = i; App.Redraw(); }); Range(l, 4, "烟雾浓度", Later(nameof(GameSettings.Smoke)), 0, 1, S.Smoke, v => S.Smoke = v, v => Mathf.RoundToInt(v * 100) + "%");
+            Range(r, 0, "镜头速度", Later(nameof(GameSettings.LookSpeed)), GameSettings.LookMin, GameSettings.LookMax, S.LookSpeed, v => S.LookSpeed = v, v => v.ToString("0.0") + " 倍"); Range(r, 1, "视野角", Later(nameof(GameSettings.FieldOfView)), GameSettings.FovMin, GameSettings.FovMax, S.FieldOfView, v => S.FieldOfView = Mathf.Round(v), v => Mathf.RoundToInt(v) + "°"); Choice(r, 2, "减少晃动", Later(nameof(GameSettings.ReduceShake), "牌桌上稍后接入"), new[] { "关", "开" }, S.ReduceShake ? 1 : 0, i => S.ReduceShake = i == 1);
+            Ui.Rect(r, 34, 404, 638, 112, FlowStyle.Dusk, 3, 7); Ui.Para(r, "改动马上保存，不用点确定。" + (pending ? "\n标着“稍后接入”的几项先存下来，等牌桌那边接上才有效果。" : "\n在牌桌上按 Esc 也能改。"), 54, 408, 600, 104, 22, FlowStyle.CreamDim, TextAnchor.MiddleLeft);
             Ui.Button(r, "恢复默认", 34, 536, 240, 56, Look.Night, () => App.Ask("恢复默认设置？", "名字和动物不受影响。", ("恢复", Look.Brick, () => { GameSettings.Current = new GameSettings(); Commit(); App.Redraw(); }), ("算了", Look.Night, null)), 23);
         }
         void Commit() { App.SaveSettings(); App.ApplyScreen(S); }
