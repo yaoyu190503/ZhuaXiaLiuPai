@@ -62,6 +62,19 @@ namespace Paws.Tests.App
             Tap(Key.Space); Wait(1.3f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
         }
 
+        [Test] public void Wrong_FliesACardFromThePile([Values(4, 5, 6)] int seats, [Values(false, true)] bool mine)
+        {
+            Sit(seats, mine ? -1 : 2); int s = d.Game.Sheriff, left = 80 - seats * 7; string All() => string.Join("|", d.GetComponentsInChildren<UnityEngine.UI.Text>().Select(x => x.text)); Assert.AreEqual(left, t.Pile.Count); float high = t.PileView.Top.position.y;
+            d.Game.Blow(s); Wait(1.2f); d.Game.Accuse(mine ? d.Others[0] : 0); t.PileView.Refresh(); Frame(); Assert.AreEqual(8, H(s).Model.Hand.Count); Assert.AreEqual(left - 1, t.Pile.Count); Assert.Less(t.PileView.Top.position.y, high); StringAssert.Contains(mine ? "罚你摸 1 张牌" : "警长罚摸 1 张牌", All());
+            var card = H(s).Model.Hand[7]; Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, t.PileView.Top.position), .002f, "先停在牌堆上"); Wait(1.75f); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "判完之前就到手"); Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, H(s).Fan.PoseOf(H(s).Model.Hand[6]).position), .04f);
+            Assert.AreEqual(mine, H(s).Fan.Root.GetComponentsInChildren<Transform>().Any(x => x.name == "Card_" + card.Face.ArtName), "别人的牌连名字都不带牌面"); H(s).ResetHands(); Wait(.1f); Assert.AreEqual(7, H(s).Model.Hand.Count); Assert.AreEqual(left, t.Pile.Count); Assert.AreEqual(7, H(s).Fan.Root.Cast<Transform>().Count(x => x.gameObject.activeSelf), "还回去的牌不留在手上");
+        }
+        [Test] public void DrawPile_StandsClear([Values(4, 5, 6)] int seats)
+        {
+            Sit(seats); var mine = t.PileView.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }); Assert.That(mine.min.y, Is.InRange(.7199f, .7215f), "落在桌面上"); Assert.Less(mine.size.y, .035f);
+            for (int i = 0; i < seats; i++) foreach (var r in t.Table.SeatRoot(i).GetComponentsInChildren<Renderer>().Where(r => r.transform.IsChildOf(t.Table.SeatRoot(i).Find("NamePlate")) || r.name.StartsWith("Star") || r.name == "Rim")) Assert.IsFalse(r.bounds.Intersects(mine), "挡住了铭牌：" + r.name);
+        }
+
         [Test] public void Menu_StopsTheClock_AndKeysDoNothing()
         {
             Sit(4); Tap(Key.Space); Wait(1.3f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);

@@ -12,6 +12,8 @@ namespace Paws.Shared
         public List<CardItem> Cards = new List<CardItem>();
         /// <summary>本人的镜头。其他座位为 null。</summary>
         public Camera Camera;
+        /// <summary>牌堆最上面那张的位置，摸的牌从这里飞过来。没有就从桌子中央来。</summary>
+        public Transform DrawPile;
     }
 
     public interface IHandsDriver

@@ -13,6 +13,8 @@ namespace Paws.Core
         public const float PointSeconds = 10f;
         /// <summary>对错亮多久，然后大家恢复行动。</summary>
         public const float VerdictSeconds = 2.4f;
+        /// <summary>指错以后多久把指人的手放下，好两手托牌，接罚摸的那张。</summary>
+        public const float WrongHandDown = 0.45f;
         /// <summary>没抓对，恢复行动后多久才能再吹哨。</summary>
         public const float CooldownSeconds = 2f;
     }
@@ -46,6 +48,12 @@ namespace Paws.Core
         public float Cooldown { get; private set; }
         /// <summary>抓对以后警徽交给被抓的人，制作人 2026-12-24 定的。指错和没指人都不换。</summary>
         public bool PassBadge = true;
+        /// <summary>指错以后罚警长摸几张，制作人 2026-12-24 定的 1 张。没指人不罚。0 是不罚。</summary>
+        public int FineCards = 1;
+        /// <summary>罚的牌从这里摸。没有牌堆就不罚。</summary>
+        public readonly DrawPile Pile;
+        /// <summary>这一次真的罚摸了几张。牌堆空了是 0。</summary>
+        public int Fined { get; private set; }
         /// <summary>这一步还剩多少，1 到 0。</summary>
         public float Left => Phase == SheriffPhase.Watching ? 1 : Math.Max(0, 1 - clock / Length(Phase));
         /// <summary>进入这一步多久了。</summary>
@@ -53,8 +61,9 @@ namespace Paws.Core
         public IEnumerable<int> Seats => seats.Keys;
         public event Action<SheriffPhase> Changed;
 
-        public SheriffGame(IDictionary<int, HandsModel> hands, int sheriff)
+        public SheriffGame(IDictionary<int, HandsModel> hands, int sheriff, DrawPile pile = null)
         {
+            Pile = pile;
             seats = new SortedDictionary<int, HandsModel>(hands); if (!seats.ContainsKey(sheriff)) throw new ArgumentException("没有这个座位：" + sheriff); Sheriff = sheriff;
         }
 
@@ -66,7 +75,7 @@ namespace Paws.Core
         /// <summary>吹哨。先取证，再让所有人收手，顺序不能反。</summary>
         public bool Blow(int seat)
         {
-            if (!CanBlow(seat)) return false; hiding.Clear();
+            if (!CanBlow(seat)) return false; hiding.Clear(); Fined = 0;
             foreach (var s in seats) if (s.Key != Sheriff && (s.Value.IsCatchable(HandSide.Left) || s.Value.IsCatchable(HandSide.Right))) hiding.Add(s.Key);
             foreach (var h in seats.Values) h.Freeze(h.Now);
             Go(SheriffPhase.Shout); return true;
@@ -79,7 +88,9 @@ namespace Paws.Core
         public bool Accuse(int seat)
         {
             if (Phase != SheriffPhase.Pointing || !CanAccuse(seat)) return false;
-            Aim = Target = seat; Verdict = hiding.Contains(seat) ? SheriffVerdict.Right : SheriffVerdict.Wrong; Go(SheriffPhase.Verdict); return true;
+            Aim = Target = seat; Verdict = hiding.Contains(seat) ? SheriffVerdict.Right : SheriffVerdict.Wrong;
+            if (Verdict == SheriffVerdict.Wrong && Pile != null) while (Fined < FineCards && seats[Sheriff].Draw(Pile) != null) Fined++;
+            Go(SheriffPhase.Verdict); return true;
         }
 
         /// <summary>换人当警长，只能在平时换。</summary>

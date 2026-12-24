@@ -15,9 +15,9 @@ namespace Paws.Tests.Hands
         const HandSide L = HandSide.Left, R = HandSide.Right;
         sealed class Worst { public float Most; string where = "没有"; public void Take(float d, Func<string> at) { if (d > Most) { Most = d; where = at(); } } public string Text => $"{Most * 1000:F1} 毫米（{where}）"; }
 
-        [Test] public void TwoHands_NeverPassThroughAnything()
+        [Test] public void TwoHands_NeverPassThroughAnything([Values(7, 10)] int count)   // 10 张：连着罚摸 3 张以后
         {
-            using (var b = new HandsBench("fox", 6))
+            using (var b = new HandsBench("fox", 6, count))
             {
                 Worst hands = new Worst(), fan = new Worst(), pocket = new Worst(), hold = new Worst(), fore = new Worst(); int plays = 0, looks = 0;
                 foreach (var p in Play.All())
@@ -34,7 +34,7 @@ namespace Paws.Tests.Hands
                             }
                     });
                 }
-                Debug.Log($"PAWS 穿插 {plays} 段 {looks} 次：两手两臂 {hands.Text}，离开的手和牌扇 {fan.Text}，和胸袋的牌 {pocket.Text}，托牌的手 {hold.Text}，小臂和牌 {fore.Text}");
+                Debug.Log($"PAWS 穿插 {count} 张牌 {plays} 段 {looks} 次：两手两臂 {hands.Text}，离开的手和牌扇 {fan.Text}，和胸袋的牌 {pocket.Text}，托牌的手 {hold.Text}，小臂和牌 {fore.Text}");
                 Assert.Less(hands.Most, .002f, "两只手撞在一起：" + hands.Text); Assert.Less(fan.Most, .005f, "手穿过牌扇：" + fan.Text); Assert.Less(pocket.Most, .004f, "手穿过胸袋里的牌：" + pocket.Text); Assert.Less(hold.Most, .004f, "托牌的手穿过牌：" + hold.Text);
                 Assert.Less(fore.Most, .009f, "小臂穿过牌：" + fore.Text);   // 只有一只手刚到位、另一只手立刻起手的那一瞬会轻擦最外侧的牌
             }
@@ -58,6 +58,29 @@ namespace Paws.Tests.Hands
                     }
             }
             Debug.Log("PAWS 指人 " + seats + " 人桌 最深 " + hit.Text); Assert.Less(hit.Most, .007f, hit.Text);
+        }
+
+        /// <summary>指错以后罚摸一张：指人的手放下，牌从牌堆飞过来，不碰手臂，别人也看不到牌面。每个座位都当一次警长。</summary>
+        [Test] public void FinedCard_FliesInWithoutTouchingTheArm([Values(4, 5, 6)] int seats)
+        {
+            Worst arm = new Worst(); int flights = 0; string leak = null;
+            for (int me = 0; me < seats; me++) using (var b = new HandsBench("fox", seats))
+                {
+                    var spin = Quaternion.Inverse(SeatMetrics.Seat(me, seats).rotation) * SeatMetrics.Seat(0, seats).rotation; b.Pile.position = spin * SeatMetrics.DrawPile;
+                    for (int who = 1; who < seats; who++)
+                    {
+                        var deck = new DrawPile(CardCatalog.BuildDeck().Skip(20)); b.C.ResetHands(); b.C.PointAt = b.C.Setup.Table.SeatRoot(who).TransformPoint(new Vector3(0, 1.10f, .06f)); for (int i = 0; i < 60; i++) b.Go(1f / 120);
+                        var card = b.M.Draw(deck); b.Go(0); Assert.Less(Vector3.Distance(b.C.Fan.PoseOf(card).position, b.Pile.position), .001f, "从牌堆出发"); flights++;
+                        for (int i = 0; i < 216; i++)
+                        {
+                            if (i > SheriffTiming.WrongHandDown * 120) b.C.PointAt = null; b.Go(1f / 120); if (i % 3 != 0) continue; b.Sync(); int m = me, w = who, k = i;
+                            for (int s = 0; s < 2; s++) { int h = s; arm.Take(Mathf.Max(HandsBench.Depth(b.Hand[s], new[] { b.Slab(card) }), HandsBench.Depth(b.Fore[s], b.Slab(card))), () => $"警长 {m + 1} 指 {w} {(HandSide)h} 第 {k} 帧"); }
+                            for (int v = 1; v < seats; v++) { int n = b.Seen(card, b.EyeOf(v), .02f, out bool face); if (face && n > 0 && leak == null) leak = $"警长 {m + 1} 指 {w} 第 {k} 帧，座位差 {v} 看到 {n}/15"; }
+                        }
+                        Assert.AreEqual(8, b.M.Hand.Count); float gap = Vector3.Distance(b.C.Fan.PoseOf(card).position, b.C.Fan.PoseOf(b.M.Hand[6]).position); Assert.Less(gap, .04f, "落进牌扇，挨着原来最右边那张"); b.C.PointAt = null; for (int i = 0; i < 40; i++) b.Go(1f / 120);
+                    }
+                }
+            Debug.Log($"PAWS 罚摸 {seats} 人桌 飞了 {flights} 次：碰手臂 {arm.Text}，露脸 {leak ?? "没有"}"); Assert.Less(arm.Most, .004f, arm.Text); Assert.IsNull(leak);
         }
 
         [Test] public void Others_NeverSeeAFace([Values(4, 5, 6)] int seats)

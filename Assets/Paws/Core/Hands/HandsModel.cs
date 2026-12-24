@@ -31,7 +31,7 @@ namespace Paws.Core
     /// <summary>
     /// 一位玩家的双手和手牌。纯逻辑：不碰画面，时间（秒）由外面传进来。
     /// 规则照《双手操作试玩》网页 0.10。左右手各记各的时间，互不影响。
-    /// 任何操作之后，手里 + 藏好 + 打出 的张数都不变。
+    /// 任何操作之后，手里 + 藏好 + 打出 的张数都不变，只有摸牌会多一张。
     /// </summary>
     public sealed class HandsModel
     {
@@ -44,7 +44,7 @@ namespace Paws.Core
         public const float PocketInSeconds = 0.160f, PocketOutSeconds = 0.085f;
         const float NoticeSeconds = 1.7f, FirstNoticeSeconds = 5f, Slice = 1f / 60f;
 
-        readonly CardItem[] dealt;
+        readonly CardItem[] dealt; readonly List<CardItem> drawn = new List<CardItem>(); DrawPile source;
         readonly List<CardItem> hand = new List<CardItem>(), hidden = new List<CardItem>(), played = new List<CardItem>();
         readonly HandState[] hands = { new HandState(HandSide.Left), new HandState(HandSide.Right) };
         string notice = ""; double noticeUntil;
@@ -55,7 +55,7 @@ namespace Paws.Core
         public IReadOnlyList<CardItem> Hand => hand;
         public IReadOnlyList<CardItem> Hidden => hidden;
         public IReadOnlyList<CardItem> Played => played;
-        public int Total => dealt.Length;
+        public int Total => dealt.Length + drawn.Count;
         /// <summary>选中的牌，只有本人知道。</summary>
         public CardItem Selected { get; private set; }
         /// <summary>哪只手正夹着牌。没有是 null。</summary>
@@ -93,11 +93,15 @@ namespace Paws.Core
         public void Reset(double now)
         {
             Now = Math.Max(Now, now);
+            foreach (var c in drawn) source.Return(c); drawn.Clear();   // 摸来的还给牌堆，不然牌会越来越多
             hand.Clear(); hand.AddRange(dealt); hidden.Clear(); played.Clear();
             foreach (var h in hands) h.Clear();
             Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = 0; Generation++;
             Notify("点击手牌选中，拖到桌面出牌。按住 Shift 加动作键带牌", FirstNoticeSeconds);
         }
+
+        /// <summary>从牌堆摸一张，放在牌扇最右边。被警长叫停时也能摸。牌堆空了返回 null。</summary>
+        public CardItem Draw(DrawPile pile) { var c = pile.Take(); if (c == null) return null; source = pile; drawn.Add(c); hand.Add(c); return c; }
 
         // ================= 随时能问的状态 =================
 

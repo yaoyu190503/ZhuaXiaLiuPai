@@ -144,7 +144,7 @@ namespace Paws.Tests.Hands
 
         [Test] public void RandomMash_KeepsEveryCard([Values(1, 2, 3, 4)] int seed)
         {
-            var r = new Random(seed); var m = New(); double t = 0; var sides = new[] { L, R };
+            var r = new Random(seed); var m = New(); var pile = new DrawPile(CardCatalog.BuildDeck().Skip(7)); double t = 0; var sides = new[] { L, R };
             for (int i = 0; i < 6000; i++)
             {
                 t += r.NextDouble() * r.NextDouble() * 1.6; var s = sides[r.Next(2)]; var a = (HandAction)r.Next(1, 5);
@@ -156,9 +156,9 @@ namespace Paws.Tests.Hands
                     case 6: m.BeginDrag(t); break;
                     case 7: m.EndTouch(r.Next(2) == 0, t, r.Next(5) == 0); break;
                     case 8: if (r.Next(4) == 0) m.ReleaseShift(t); else m.Step(t); break;
-                    default: if (r.Next(60) == 0) m.Reset(t); else if (r.Next(12) == 0) m.CancelAll(t); break;
+                    default: if (r.Next(60) == 0) { m.Reset(t); Assert.AreEqual(7, m.Hand.Count); Assert.AreEqual(73, pile.Count, "摸来的都还回去"); } else if (r.Next(25) == 0) { int n = m.Hand.Count; Assert.AreSame(m.Draw(pile), m.Hand[n]); } else if (r.Next(12) == 0) m.CancelAll(t); break;
                 }
-                Check(m); foreach (var x in sides) { Assert.That(m.Progress(x), Is.InRange(0f, 1f)); m.PhaseText(x); m.TipText(x); m.Meter(x); } m.TopText();
+                Check(m); Assert.AreEqual(80, m.Total + pile.Count); foreach (var x in sides) { Assert.That(m.Progress(x), Is.InRange(0f, 1f)); m.PhaseText(x); m.TipText(x); m.Meter(x); } m.TopText();
                 if (m.Hand.Count == 0 && m.Hidden.Count > 0 && m.Played.Count == 0) Assert.Fail("把最后一张也藏了");
             }
         }

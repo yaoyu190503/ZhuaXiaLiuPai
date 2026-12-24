@@ -18,20 +18,21 @@ namespace Paws.Tests.Hands
     {
         const int RayLayer = 29, HullLayer = 30;
         public readonly HandsController C; public readonly int Seats; readonly GameObject host;
+        /// <summary>牌堆的位置，可以挪，好模拟坐在别的座位上。</summary>
+        public readonly Transform Pile;
         /// <summary>每只手的凸包：手掌、四指、拇指；小臂和上臂各一个。</summary>
         public readonly MeshCollider[][] Hand = new MeshCollider[2][]; public readonly MeshCollider[] Fore = new MeshCollider[2], Upper = new MeshCollider[2];
         readonly List<MeshCollider> skull = new List<MeshCollider>();
         readonly Dictionary<int, BoxCollider> cards = new Dictionary<int, BoxCollider>(), slabs = new Dictionary<int, BoxCollider>();
         public HandsModel M => C.Model;
 
-        public HandsBench(string animal, int seats)
+        public HandsBench(string animal, int seats, int count = 7)
         {
             Seats = seats; host = new GameObject("Bench"); var table = StubTable.Create(host.transform, seats); var rig = new AnimalFactory().Create(animal, table.SeatRoot(0), 0);
-            C = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = false, Cards = CardCatalog.BuildDeck().Take(7).ToList() }); C.AutoPerform = false;
+            C = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = false, Cards = CardCatalog.BuildDeck().Take(count).ToList(), DrawPile = Pile = Prim.Node("DrawPile", table.Root, SeatMetrics.DrawPile) }); C.AutoPerform = false;
             foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head)) skull.Add(m); }
             for (int s = 0; s < 2; s++) { var a = rig.Arm((HandSide)s); Hand[s] = a.Palm.GetComponentsInChildren<MeshFilter>().Where(f => f.gameObject.layer != HullLayer).Select(f => Add(f, true)).ToArray(); Fore[s] = Add(Own(a.Elbow), true); Upper[s] = Add(Own(a.Shoulder), true); }
             var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Object.DestroyImmediate(top.GetComponent<Collider>()); top.transform.SetParent(host.transform, false); top.transform.localPosition = Vector3.up * (SeatMetrics.TableTop - SeatMetrics.TableThickness / 2); top.transform.localScale = new Vector3(SeatMetrics.TableRadius * 2, SeatMetrics.TableThickness / 2, SeatMetrics.TableRadius * 2); Add(top.GetComponent<MeshFilter>(), false);
-            foreach (var c in C.Setup.Cards) { cards[c.Id] = Box(RayLayer, .0002f); slabs[c.Id] = Box(HullLayer, SeatMetrics.CardThickness); }
             C.Advance(0); Sync();
         }
         static MeshFilter Own(Transform bone) => bone.Cast<Transform>().Select(t => t.GetComponent<MeshFilter>()).First(f => f != null);
@@ -43,7 +44,9 @@ namespace Paws.Tests.Hands
         /// <summary>把牌的碰撞盒挪到牌现在的位置。量之前调用。</summary>
         public void Sync()
         {
-            foreach (var c in C.Setup.Cards) { bool on = M.Hand.Contains(c); var p = C.Fan.PoseOf(c); foreach (var b in new[] { cards[c.Id], slabs[c.Id] }) { b.gameObject.SetActive(on); b.transform.SetPositionAndRotation(p.position, p.rotation); } }
+            foreach (var x in cards.Values.Concat(slabs.Values)) x.gameObject.SetActive(false);
+            foreach (var c in M.Hand) if (!cards.ContainsKey(c.Id)) { cards[c.Id] = Box(RayLayer, .0002f); slabs[c.Id] = Box(HullLayer, SeatMetrics.CardThickness); }
+            foreach (var c in M.Hand) {  var p = C.Fan.PoseOf(c); foreach (var b in new[] { cards[c.Id], slabs[c.Id] }) { b.gameObject.SetActive(true); b.transform.SetPositionAndRotation(p.position, p.rotation); } }
             Physics.SyncTransforms();
         }
 
@@ -111,7 +114,7 @@ namespace Paws.Tests.Hands
             for (int i = 0; i <= frames; i++)
             {
                 float t = i * dt; Key(b, HandSide.Left, Left, ref l, t, LeftOn, LeftOff); Key(b, HandSide.Right, Right, ref r, t, RightOn, RightOff); b.Go(dt);
-                if (m.Hand.Count + m.Hidden.Count + m.Played.Count != 7) throw new Exception("牌数不守恒：" + this + " " + t);
+                if (m.Hand.Count + m.Hidden.Count + m.Played.Count != m.Total) throw new Exception("牌数不守恒：" + this + " " + t);
                 bool fast = m[HandSide.Left].Stop.HasValue || m[HandSide.Right].Stop.HasValue || (m.Pocket > 0 && m.Pocket < 1); if (i % every == 0 || fast && i % 2 == 0) { b.Sync(); look(t); }
             }
         }

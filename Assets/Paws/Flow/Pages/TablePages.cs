@@ -35,7 +35,7 @@ namespace Paws.Flow
             Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header("怎么操作", "手法");
             Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
             Say(60, "怎么藏牌", FlowStyle.BrickDeep, "Hide", "点一张牌，按住 Shift 加动作键。\n按满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏。\n最后一张不能藏，只能打出。");
-            Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 空格。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n按空格时它正在藏，才算指对。\n指对了，警徽交给被抓的那位。");
+            Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 空格。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n按空格时它正在藏，才算指对。\n指对交出警徽，指错罚摸 1 张。");
             var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "右键", "拖动转头"); Tip(rest, 3, "C", "镜头回正"); Tip(rest, 4, "Esc", "菜单"); Tip(rest, 5, "F1", "开发面板"); Tip(rest, 6, "F2", "要回警徽");
         }
         void Say(float x, string title, Color color, string name, string text) { var c = Ui.Card(Root, x, 538, 480, 244, color, name); Ui.Label(c, title, 26, 8, 400, 46, 30, FlowStyle.LampLight); Ui.Para(c, text, 26, 58, 420, 156, 24, FlowStyle.Cream); }

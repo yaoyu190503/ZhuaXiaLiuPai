@@ -21,6 +21,8 @@ namespace Paws.Core
         public int SheriffSeat = -1;
         /// <summary>抓对以后警徽交给被抓的人。</summary>
         public bool PassBadge = true;
+        /// <summary>警长指错罚摸几张，0 是不罚。</summary>
+        public int FineCards = 1;
 
         public static TableSession Current;   // 流程组在进入牌桌前赋值
         /// <summary>牌桌结束一局时触发，流程组接住后切到结算页。</summary>

@@ -30,17 +30,17 @@ namespace Paws.App
         static readonly Key[] digits = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 }, pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
 
         /// <summary>双手没接上（占位版）时没有东西可抓，返回 null。</summary>
-        public static SheriffDirector Create(Transform parent, ITableView table, TableSession session, IEnumerable<IHandsDriver> drivers, ISeatCamera cam)
+        public static SheriffDirector Create(Transform parent, ITableView table, TableSession session, IEnumerable<IHandsDriver> drivers, ISeatCamera cam, DrawPile pile = null)
         {
             var all = drivers.OfType<HandsController>().ToList(); if (cam == null || all.Count < 2 || all.All(h => h.Setup.Seat != session.LocalSeat)) return null;
-            var g = new GameObject("Sheriff"); g.transform.SetParent(parent, false); var d = g.AddComponent<SheriffDirector>(); d.Init(table, session, all, cam); return d;
+            var g = new GameObject("Sheriff"); g.transform.SetParent(parent, false); var d = g.AddComponent<SheriffDirector>(); d.Init(table, session, all, cam, pile); return d;
         }
 
-        void Init(ITableView table, TableSession s, List<HandsController> all, ISeatCamera cam)
+        void Init(ITableView table, TableSession s, List<HandsController> all, ISeatCamera cam, DrawPile pile)
         {
             me = s.LocalSeat; foreach (var h in all) hands[h.Setup.Seat] = h; foreach (var p in s.Players) people[p.Seat] = p;
             for (int i = 1; i < s.SeatCount; i++) { int seat = (me + i) % s.SeatCount; if (hands.ContainsKey(seat)) Others.Add(seat); }   // 座位顺时针排，下一位在自己左手边
-            Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me) { PassBadge = s.PassBadge }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
+            Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me, pile) { PassBadge = s.PassBadge, FineCards = s.FineCards }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
             Speaker = gameObject.AddComponent<AudioSource>(); Speaker.playOnAwake = false; Speaker.spatialBlend = 0; if (Application.isPlaying) _ = Whistle.Clip;   // 先算好，吹的时候不卡
             badge = new SheriffBadge(table, cam.Camera.transform); View = new SheriffView(this, cam.Camera); Game.Changed += Changed; ShowBadge();
         }
@@ -86,7 +86,7 @@ namespace Paws.App
         public void Advance(float dt)
         {
             if (blocked) return; if (!IsMe(Game.Sheriff)) bot.Tick(dt); Game.Step(dt);
-            bool down = Game.Phase == SheriffPhase.Verdict && Game.Left * SheriffTiming.VerdictSeconds < .30f;   // 恢复行动之前先把手放下
+            bool down = Game.Phase == SheriffPhase.Verdict && (Game.Left * SheriffTiming.VerdictSeconds < .30f || (Game.Fined > 0 && Game.Clock > SheriffTiming.WrongHandDown));   // 恢复行动之前先把手放下；罚摸时早点放下，两手接牌
             foreach (var h in hands) h.Value.PointAt = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? RootOf(Game.Aim).TransformPoint(new Vector3(0, 1.10f, .06f)) : (Vector3?)null;
         }
     }

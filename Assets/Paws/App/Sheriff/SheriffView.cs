@@ -72,8 +72,10 @@ namespace Paws.App
             if (p == SheriffPhase.Pointing) { atMe = false; tip.color = FlowStyle.LampLight; Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.AnimalOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
             if (p != SheriffPhase.Verdict) return;
             bool right = G.Verdict == SheriffVerdict.Right; wordBack.color = right ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, right ? "指对了" : G.Verdict == SheriffVerdict.Wrong ? "指错了" : "没指人"); string who = G.Target < 0 ? "" : dir.IsMe(G.Target) ? "你" : dir.NameOf(G.Target);
-            Put(reason, right ? who + (G.PassBadge ? dir.IsMe(G.Target) ? "被抓了现行，警徽归你了" : "被抓了现行，接过警徽" : "被抓了现行，牌退回手里") : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" : "时间到了，这次不算");
+            Put(reason, right ? who + (G.PassBadge ? dir.IsMe(G.Target) ? "被抓了现行，警徽归你了" : "被抓了现行，接过警徽" : "被抓了现行，牌退回手里") : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" + Fine : "时间到了，这次不算");
         }
+
+        string Fine => G.Fined > 0 ? (dir.IsMe(G.Sheriff) ? "，罚你摸 " : "，警长罚摸 ") + G.Fined + " 张牌" : G.Pile != null && G.FineCards > 0 ? "，牌堆空了，这次不罚" : "";
 
         public void Refresh(float dt)
         {

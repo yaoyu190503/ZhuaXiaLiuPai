@@ -14,6 +14,9 @@ namespace Paws.App
         public readonly List<ICharacterRig> Rigs = new List<ICharacterRig>();
         public readonly List<IHandsDriver> Hands = new List<IHandsDriver>();
         public ISeatCamera Cam { get; private set; }
+        /// <summary>发完手牌剩下的牌，和它在桌上的样子。</summary>
+        public DrawPile Pile { get; private set; }
+        public DrawPileView PileView { get; private set; }
         /// <summary>警长抓人。双手没接上时是 null。</summary>
         public SheriffDirector Sheriff { get; private set; }
         TableSession session; float began;
@@ -36,12 +39,13 @@ namespace Paws.App
                 if (me) Cam = PawsFactories.SeatCamera != null ? PawsFactories.SeatCamera(rig) : FallbackCamera.Create(rig);
             }
             var players = session.Players.OrderBy(x => x.Seat).ToList();   // 和 Rigs 同序；座位号可以不连续（空椅子）
+            Pile = new DrawPile(deck.Skip(Rigs.Count * HandTiming.StartingCards)); if (PawsFactories.Hands != null) PileView = DrawPileView.Create(Table.Root, Pile);
             for (int i = 0; i < Rigs.Count; i++)
             {
                 var cards = deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards); bool me = players[i].Seat == session.LocalSeat;
-                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null }));
+                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null, DrawPile = PileView.Top }));
             }
-            Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam);
+            Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam, Pile);
         }
 
         static List<CardItem> Shuffled(int seed)

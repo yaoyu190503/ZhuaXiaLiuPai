@@ -28,6 +28,14 @@ namespace Paws.App.Editor
         [PawsShot("sheriff_c_left5")] static Camera Left5() => Aimed(5, 1, 1).Cam.Camera;
         [PawsShot("sheriff_d_right")] static Camera Right() => Done(Aimed(4, 2, 2), 2);
         [PawsShot("sheriff_d_wrong")] static Camera Wrong() => Done(Aimed(6, 2, 4), 4);
+        static Camera Fined(TableScene t, int who, float wait) { t.Sheriff.Game.Accuse(who); Run(t, wait); t.PileView.Refresh(); return t.Cam.Camera; }
+        [PawsShot("sheriff_g_fly")] static Camera FineFly() => Fined(Aimed(4, 2, 1), 1, 1.22f);
+        [PawsShot("sheriff_g_got")] static Camera FineGot() => Fined(Aimed(4, 2, 3), 3, 1.8f);
+        [PawsShot("sheriff_g_got6")] static Camera FineGot6() => Fined(Aimed(6, 2, 2), 3, 1.40f);
+        [PawsShot("sheriff_g_other")] static Camera FineOther() => Fined(Aimed(4, 1, 0, 2), 0, 1.30f);
+        [PawsShot("sheriff_g_ten")] static Camera Ten() => Many(3);
+        [PawsShot("sheriff_g_fourteen")] static Camera Fourteen() => Many(7);
+        static Camera Many(int more) { var t = Make(4); Run(t, .1f); for (int i = 0; i < more; i++) ((HandsController)t.Hands[0]).Model.Draw(t.Pile); Run(t, 1.5f); t.PileView.Refresh(); return t.Cam.Camera; }
         [PawsShot("sheriff_e_other")] static Camera Other() { var t = Blown(4, 0, 2); Run(t, 1.3f); t.Sheriff.Game.AimAt(1); for (int i = 0; i < 30; i++) { t.Sheriff.Game.AimAt(1); foreach (HandsController h in t.Hands) { if (h.Setup.Seat == 2) h.PointAt = t.Sheriff.RootOf(1).TransformPoint(new Vector3(0, 1.1f, .06f)); h.Advance(Dt); } } t.Sheriff.View.Refresh(Dt); return t.Cam.Camera; }
         [PawsShot("sheriff_f_side")] static Camera Side() => From(Aimed(5, 2, 2), new Vector3(1.15f, 1.45f, -.15f), new Vector3(0, .98f, -.85f), 42);
         [PawsShot("sheriff_f_hand1")] static Camera Hand1() => From(Aimed(4, 2, 2), new Vector3(.75f, 1.15f, -.45f), new Vector3(.18f, 1.0f, -.58f), 26);

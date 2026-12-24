@@ -28,6 +28,9 @@ namespace Paws.Shared
         public static readonly Vector3 Ashtray = new Vector3(0.30f, 0.735f, 0.40f);
         public static readonly Vector3 PalmRest = new Vector3(0.20f, 0.735f, 0.42f);
 
+        /// <summary>牌堆放在桌上哪里，从桌心算，在桌铃旁边的空位。</summary>
+        public static readonly Vector3 DrawPile = new Vector3(0.158f, TableTop, 0.172f);
+
         /// <summary>牌的实际大小（为了看得清，比真牌大）。宽高比和牌面图 510×740 一致。</summary>
         public const float CardWidth = 0.090f, CardHeight = CardWidth * 740f / 510f, CardThickness = 0.0012f;
 

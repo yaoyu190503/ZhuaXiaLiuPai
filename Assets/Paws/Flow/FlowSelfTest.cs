@@ -17,29 +17,31 @@ namespace Paws.Flow
     /// </summary>
     public sealed class FlowSelfTest : MonoBehaviour
     {
-        public string Out; FlowApp app; int errors; string log = "";
+        public string Out; FlowApp app; Keyboard keys; Mouse mouse; int errors; string log = "";
         public static string Folder() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-flowSelfTest"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         void Start()
         {
             Directory.CreateDirectory(Out); app = FlowRunner.Ensure(); InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            // 用自己的虚拟键盘和鼠标：真键盘在窗口失去焦点时会被停用，别的窗口一抢焦点，模拟按键就全没反应
+            foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d); keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse"); keys.MakeCurrent(); mouse.MakeCurrent();
             Application.logMessageReceived += (m, st, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + st); } }; StartCoroutine(Guard());
         }
         void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(Out, "result.txt"), log); }
         IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(150); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
 
         IEnumerator Shot(string n) { yield return new WaitForSecondsRealtime(.35f); ScreenCapture.CaptureScreenshot(Path.Combine(Out, n + ".png")); yield return new WaitForSecondsRealtime(.25f); }
-        IEnumerator Key(Key k) { InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(k)); yield return null; yield return null; InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState()); yield return null; yield return null; }
+        IEnumerator Key(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return null; yield return null; InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return null; yield return null; }
         IEnumerator Click(string n)
         {
             PawsButton b = null; float t = 0; while ((b = app.Reachable().OfType<PawsButton>().FirstOrDefault(x => x.name == n)) == null && (t += Time.unscaledDeltaTime) < 45) yield return null;
             if (b == null) { Say("失败：找不到能点的按钮 " + n); errors++; yield break; }
-            Vector2 p = b.transform.position; void Put(bool down) { var m = new MouseState { position = p }; if (down) m = m.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(Mouse.current, m); }
+            Vector2 p = b.transform.position; void Put(bool down) { var m = new MouseState { position = p }; if (down) m = m.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(mouse, m); }
             Put(false); yield return null; yield return null; Put(true); yield return null; yield return null; Put(false); yield return null; yield return null; yield return null;
         }
         IEnumerator Drag(Vector2 from, float dx)
         {
-            void Put(float x, bool down) { var m = new MouseState { position = from + new Vector2(x, 0) }; if (down) m = m.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(Mouse.current, m); }
+            void Put(float x, bool down) { var m = new MouseState { position = from + new Vector2(x, 0) }; if (down) m = m.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(mouse, m); }
             Put(0, false); yield return null; yield return null; Put(0, true); yield return null; for (int i = 1; i <= 13; i++) { Put(dx * i / 13, true); yield return null; } Put(dx, false); yield return null; yield return null;
         }
         void Expect(string what, bool ok) { if (!ok) errors++; Say((ok ? "通过 " : "失败 ") + what); }
@@ -50,7 +52,6 @@ namespace Paws.Flow
         static UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset Rp() => (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
         IEnumerator Walk()
         {
-            if (Mouse.current == null) InputSystem.AddDevice<Mouse>(); if (Keyboard.current == null) InputSystem.AddDevice<Keyboard>();
             yield return WaitFor("启动页", On<SplashPage>, 10); yield return Shot("01_启动"); yield return Click("Btn_进店"); Expect("鼠标点进昵称页", On<NamePage>()); Expect("昵称框自动得到焦点", Focus != null && Focus.GetComponent<InputField>() != null);
             if (Environment.GetCommandLineArgs().Contains("-flowTyping")) { Say("等待窗口消息打字"); var f = app.PageLayer.GetComponentInChildren<InputField>(); yield return WaitFor("收到打字", () => f.text.Length >= 4, 25); yield return new WaitForSecondsRealtime(.5f); Say("打出来的是 " + f.text); yield return WaitFor("输入框里按回车进下一页", On<AnimalPage>, 10); yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Esc 返回昵称页", On<NamePage>()); }
             app.PageLayer.GetComponentInChildren<InputField>().text = "夜猫🐾子"; yield return Shot("02_昵称"); yield return Click("Next"); Expect("选动物页", On<AnimalPage>());
