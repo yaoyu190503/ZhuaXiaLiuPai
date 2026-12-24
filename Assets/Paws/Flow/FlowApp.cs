@@ -139,8 +139,8 @@ namespace Paws.Flow
         // ---- 牌桌 ----
         public void Practice(int seats)
         {
-            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var pool = AnimalCatalog.All.Where(a => a.ModelReady).ToList(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
-            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : pool[rng.Next(pool.Count)].Id, IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }
         void EnterTable(TableSession s) { TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table); }

@@ -129,9 +129,15 @@ namespace Paws.Core
         SeatPlayer AddFriend(int seat, bool host)
         {
             var free = Friends.Where(n => !gone.Contains(n) && !Room.Players.Any(p => !p.IsLocal && p.Name == n)).ToList(); if (free.Count == 0) free.AddRange(Friends);
-            var animals = AnimalCatalog.All.Where(a => a.ModelReady).ToList();
-            var f = new SeatPlayer { Seat = seat, Name = free[rng.Next(free.Count)], AnimalId = animals[rng.Next(animals.Count)].Id, IsHost = host };
+            var f = new SeatPlayer { Seat = seat, Name = free[rng.Next(free.Count)], AnimalId = PickAnimal(Room.Players.Select(p => p.AnimalId), rng), IsHost = host };
             Room.Players.Add(f); ReadyLater(f); return f;
+        }
+        /// <summary>给陪练挑一只桌上还没有的动物；全都有人用了才会重复。真人想和别人选同一只不受影响。</summary>
+        public static string PickAnimal(IEnumerable<string> taken, Random rng)
+        {
+            var used = new HashSet<string>(taken); var ready = AnimalCatalog.All.Where(a => a.ModelReady).ToList();
+            var free = ready.Where(a => !used.Contains(a.Id)).ToList(); if (free.Count == 0) free = ready;
+            return free[rng.Next(free.Count)].Id;
         }
         void ReadyLater(SeatPlayer p) => readyIn[p] = ReadyMin + (float)rng.NextDouble() * (ReadyMax - ReadyMin);
     }
