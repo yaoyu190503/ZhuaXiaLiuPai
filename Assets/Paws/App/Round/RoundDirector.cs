@@ -129,7 +129,7 @@ namespace Paws.App
         Ray RayAt(Vector2 screen) => Cam.ViewportPointToRay(Cam.ScreenToViewportPoint(screen));
         /// <summary>鼠标点着牌堆，而且没被自己的牌挡住。</summary>
         public bool OnPile(Ray ray) { var to = PileAt - ray.origin; return Vector3.Cross(ray.direction, to).magnitude < PileReach && Vector3.Dot(ray.direction, to) > 0 && hands[Me].Fan.Hit(ray) == null; }
-        public bool TryDraw() { var h = hands[Me].Model; return h.Touch == null && !h.Carrying.HasValue && Game.Draw(Me); }
+        public bool TryDraw() { var h = hands[Me].Model; return h.Touch == null && h.Hiding == null && Game.Draw(Me); }
 
         public void Advance(float dt)
         {

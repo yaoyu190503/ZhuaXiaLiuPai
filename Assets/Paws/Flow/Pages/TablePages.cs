@@ -29,28 +29,30 @@ namespace Paws.Flow
         public override void GoBack() => App.CloseTableMenu();
     }
 
-    /// <summary>怎么操作。牌桌菜单和练习弹窗都能打开。按键以试玩网页 0.10 为准。</summary>
+    /// <summary>怎么操作。牌桌菜单和练习弹窗都能打开。左手只管拿牌，按键全归右手。</summary>
     public sealed class HelpPage : Page
     {
         readonly Action back; public HelpPage(Action onBack) { back = onBack; }
-        static readonly string[] acts = { "抽烟", "摸下巴", "垂手", "摸后颈" };
         public override void Build()
         {
             Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header("怎么操作", "手法"); Ui.Button(Root, "出牌规则", 1230, 40, 230, 60, Look.Lamp, () => App.Show(new RulesPage(back)), 26, "Rules");
-            Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
-            Say(60, "怎么藏牌", FlowStyle.BrickDeep, "Hide", "点一张牌，按住 Shift 加动作键。\n按满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏。\n最后一张不能藏，只能打出。");
+            var c = Ui.Card(Root, 60, 142, 730, 380, FlowStyle.NightDeep, "Keys"); Ui.Label(c, "右手做动作", 30, 12, 220, 50, 31, FlowStyle.LampLight); Ui.Label(c, "左手一直拿着牌，不用管", 256, 20, 330, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); Ui.Paw(c, 634, 8, 60, FlowStyle.Lamp, 3);
+            Cap(c, 0, 0, "W", "抽烟", "空手，做样子"); Cap(c, 1, 0, "A", "摸下巴", "空手，做样子"); Cap(c, 0, 1, "S", "抽烟藏牌", "夹着一张牌"); Cap(c, 1, 1, "D", "摸下巴藏牌", "夹着一张牌");
+            var s = Ui.Card(Root, 810, 142, 730, 380, FlowStyle.BrickDeep, "Hide"); Ui.Label(s, "怎么藏牌", 30, 12, 400, 50, 31, FlowStyle.LampLight);
+            Step(s, 0, "点一张牌", "点了才知道\n你要藏哪张"); Step(s, 1, "按住 S 或 D", "手里露出一截，\n别人看得见"); Step(s, 2, "1.5 秒脱手", "再过半秒\n掉到桌下就藏好"); Ui.Para(s, "1.5 秒以前松开，牌就拿回来。警长在牌藏好以前吹哨，都算抓到。\n警长自己不能藏牌。最后一张也不能藏，只能打出。", 30, 262, 670, 100, 23, FlowStyle.Cream);
+            Say(60, "揍人", FlowStyle.Wood, "Punch", "鼠标对着一位玩家按右键，\n你的右手就伸过去揍他一拳。\n他脸上青一块，3 秒后消失。\n只是好玩，不影响输赢。");
             Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 F 吹哨。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n指对了，牌收回他手里，警徽给他。\n指错罚摸 1 张。");
             var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "空格", "响铃时抢拍"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "E", "摸牌"); if (App.AtTable && TableSession.Current != null && TableSession.Current.Online) Tip(rest, 5, "1–5", "指人"); else Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
         }
         void Say(float x, string title, Color color, string name, string text) { var c = Ui.Card(Root, x, 538, 480, 244, color, name); Ui.Label(c, title, 26, 8, 400, 46, 30, FlowStyle.LampLight); Ui.Para(c, text, 26, 58, 420, 156, 24, FlowStyle.Cream); }
-        void Hand(float x, string title, string note, string[] keys)
+        static void Cap(Transform p, int col, int row, string key, string act, string note)
         {
-            var c = Ui.Card(Root, x, 142, 730, 380, FlowStyle.NightDeep, title); Ui.Label(c, title, 30, 12, 200, 50, 31, FlowStyle.LampLight); Ui.Label(c, note, 30, 60, 230, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); Ui.Paw(c, 606, 20, 74, title == "左手" ? FlowStyle.Lamp : FlowStyle.Cream, 3);
-            for (int i = 0; i < 4; i++)
-            {
-                float w = 206, kx = i == 0 ? 250 : 32 + (i - 1) * 218, ky = i == 0 ? 24 : 190; bool can = i >= 2; var cap = Ui.Rect(c, kx, ky, w, 148, can ? FlowStyle.Lamp : FlowStyle.Cream, 5, 10); cap.Shadow = new Color(.04f, .03f, .06f, .8f);
-                Ui.Label(cap.transform, keys[i], 0, 6, w, 66, 44, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(cap.transform, acts[i], 8, 70, w - 16, 40, 28, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(cap.transform, can ? "能藏牌" : "只能演", 8, 108, w - 16, 30, 19, FlowStyle.BrickDeep, TextAnchor.MiddleCenter);
-            }
+            const float w = 325, h = 138; bool hide = row == 1; var cap = Ui.Rect(p, 32 + col * (w + 16), 74 + row * (h + 12), w, h, hide ? FlowStyle.Lamp : FlowStyle.Cream, 5, 10, "Key" + key); cap.Shadow = new Color(.04f, .03f, .06f, .8f);
+            Ui.Label(cap.transform, key, 14, 0, 80, h, 60, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(cap.transform, act, 100, 26, w - 110, 46, 30, FlowStyle.Ink, TextAnchor.MiddleLeft); Ui.Label(cap.transform, note, 100, 72, w - 110, 34, 21, FlowStyle.BrickDeep, TextAnchor.MiddleLeft);
+        }
+        static void Step(Transform p, int i, string title, string text)
+        {
+            var b = Ui.Rect(p, 28 + i * 228, 74, 216, 172, FlowStyle.Cream, 4, 10, "Step" + i); Ui.Label(b.transform, title, 8, 12, 200, 46, 28, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Para(b.transform, text, 10, 66, 196, 90, 22, FlowStyle.BrickDeep, TextAnchor.MiddleCenter);
         }
         static void Tip(Transform p, int i, string key, string what)
         {

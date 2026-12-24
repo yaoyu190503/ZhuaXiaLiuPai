@@ -22,7 +22,7 @@ namespace Paws.Tests.Hands
         public readonly Transform Pile;
         /// <summary>每只手的凸包：手掌、四指、拇指；小臂和上臂各一个。</summary>
         public readonly MeshCollider[][] Hand = new MeshCollider[2][]; public readonly MeshCollider[] Fore = new MeshCollider[2], Upper = new MeshCollider[2];
-        readonly List<MeshCollider> skull = new List<MeshCollider>();
+        readonly List<MeshCollider> skull = new List<MeshCollider>(), belly = new List<MeshCollider>();
         readonly Dictionary<int, BoxCollider> cards = new Dictionary<int, BoxCollider>(), slabs = new Dictionary<int, BoxCollider>();
         public HandsModel M => C.Model;
 
@@ -30,7 +30,7 @@ namespace Paws.Tests.Hands
         {
             Seats = seats; host = new GameObject("Bench"); var table = StubTable.Create(host.transform, seats); var rig = new AnimalFactory().Create(animal, table.SeatRoot(0), 0);
             C = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = false, Cards = CardCatalog.BuildDeck().Take(count).ToList(), DrawPile = Pile = Prim.Node("DrawPile", table.Root, SeatMetrics.DrawPile) }); C.AutoPerform = false;
-            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head) && f.name != "Fur") skull.Add(m); /* 手会陷进毛里，只量头壳；别人看不看得到牌仍然算上毛 */ }
+            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head) && f.name != "Fur") skull.Add(m); if (!f.transform.IsChildOf(rig.Head) && !f.transform.IsChildOf(rig.Arm(HandSide.Left).Shoulder) && !f.transform.IsChildOf(rig.Arm(HandSide.Right).Shoulder)) belly.Add(m); /* 手会陷进毛里，只量头壳；别人看不看得到牌仍然算上毛 */ }
             for (int s = 0; s < 2; s++) { var a = rig.Arm((HandSide)s); Hand[s] = a.Palm.GetComponentsInChildren<MeshFilter>().Where(f => f.gameObject.layer != HullLayer && f.name != "Fur").Select(f => Add(f, true)).ToArray(); Fore[s] = Add(Own(a.Elbow), true); Upper[s] = Add(Own(a.Shoulder), true); }
             var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Object.DestroyImmediate(top.GetComponent<Collider>()); top.transform.SetParent(host.transform, false); top.transform.localPosition = Vector3.up * (SeatMetrics.TableTop - SeatMetrics.TableThickness / 2); top.transform.localScale = new Vector3(SeatMetrics.TableRadius * 2, SeatMetrics.TableThickness / 2, SeatMetrics.TableRadius * 2); Add(top.GetComponent<MeshFilter>(), false);
             C.Advance(0); Sync();
@@ -48,6 +48,12 @@ namespace Paws.Tests.Hands
             foreach (var c in M.Hand) if (!cards.ContainsKey(c.Id)) { cards[c.Id] = Box(RayLayer, .0002f); slabs[c.Id] = Box(HullLayer, SeatMetrics.CardThickness); }
             foreach (var c in M.Hand) {  var p = C.Fan.PoseOf(c); foreach (var b in new[] { cards[c.Id], slabs[c.Id] }) { b.gameObject.SetActive(true); b.transform.SetPositionAndRotation(p.position, p.rotation); } }
             Physics.SyncTransforms();
+        }
+
+        /// <summary>身体正面在这一点有多靠前（座位坐标系的 Z），没有身体是 -9。</summary>
+        public float Front(float x, float y)
+        {
+            var root = C.Setup.Rig.Root; float z = -9; foreach (var m in belly) if (m.Raycast(new Ray(root.TransformPoint(new Vector3(x, y, .6f)), -root.forward), out var hit, 1)) z = Mathf.Max(z, .6f - hit.distance); return z;
         }
 
         // ---- 头 ----
@@ -85,42 +91,25 @@ namespace Paws.Tests.Hands
         }
     }
 
-    /// <summary>一段双手的戏：什么时候按、什么时候松。</summary>
+    /// <summary>右手的一段戏：哪个动作、夹不夹牌、什么时候松。</summary>
     sealed class Play
     {
-        public static readonly HandAction[] Acts = { HandAction.Smoke, HandAction.TouchChin, HandAction.LowerHand, HandAction.TouchNape };
-        public HandAction Left, Right; public int Carry = -1; public float LeftOn, LeftOff, RightOn, RightOff; public string Beat;
-        public float Length => Mathf.Max(LeftOff, RightOff) + .5f;
-        public override string ToString() => $"左{HandsModel.ActionName(Left)}{(Carry == 0 ? "带牌" : "")}+右{HandsModel.ActionName(Right)}{(Carry == 1 ? "带牌" : "")} {Beat}";
+        public static readonly HandAction[] Acts = { HandAction.Smoke, HandAction.TouchChin };
+        public HandAction Act; public bool Carry; public float Off;
+        public override string ToString() => $"{(Carry ? "藏牌" : "空手")}{HandsModel.ActionName(Act)} {Off:F1} 秒松手";
 
-        /// <summary>左右 4×4，再配上谁带牌、几种先后。</summary>
-        public static IEnumerable<Play> All()
-        {
-            foreach (var l in Acts) foreach (var r in Acts) for (int carry = -1; carry < 2; carry++)
-                    {
-                        if (carry == 0 && l == HandAction.Smoke || carry == 1 && r == HandAction.Smoke) continue; bool swap = l == HandAction.Smoke && r == HandAction.Smoke;
-                        if (!swap) { yield return new Play { Left = l, Right = r, Carry = carry, LeftOff = 2.5f, RightOff = 2.5f, Beat = "同时" }; yield return new Play { Left = l, Right = r, Carry = carry, LeftOff = 2.4f, RightOn = .45f, RightOff = 2.9f, Beat = "左先" }; yield return new Play { Left = l, Right = r, Carry = carry, LeftOn = .45f, LeftOff = 2.9f, RightOff = 2.4f, Beat = "右先" }; }
-                        yield return new Play { Left = l, Right = r, Carry = carry, LeftOff = 2.4f, RightOn = 2.43f, RightOff = 4.6f, Beat = "左收右起" }; yield return new Play { Left = l, Right = r, Carry = carry, LeftOn = 2.43f, LeftOff = 4.6f, RightOff = 2.4f, Beat = "右收左起" };
-                        yield return new Play { Left = l, Right = r, Carry = carry, LeftOff = 1.3f, RightOn = swap ? 1.31f : .9f, RightOff = 2.2f, Beat = "左半途收" }; yield return new Play { Left = l, Right = r, Carry = carry, LeftOn = swap ? 1.31f : .9f, LeftOff = 2.2f, RightOff = 1.3f, Beat = "右半途收" };
-                    }
-        }
+        /// <summary>两个动作，空手和藏牌，几种松手的时候：刚起手、半路、快脱手、牌正在掉、做满。</summary>
+        public static IEnumerable<Play> All() { foreach (var a in Acts) foreach (bool carry in new[] { false, true }) foreach (float off in new[] { .3f, .8f, 1.4f, 1.65f, 3f }) yield return new Play { Act = a, Carry = carry, Off = off }; }
 
-        /// <summary>演一遍。look 在每个取样点被叫到；收手很快，那时每一帧都取样。</summary>
-        public void Run(HandsBench b, int every, Action<float> look)
+        /// <summary>演一遍。look 在每个取样点被叫到；收手和掉牌很快，那时取样更密。</summary>
+        public void Run(HandsBench b, int every, Action<float> look, int which = 4)
         {
-            const float dt = 1f / 120; var m = b.M; b.C.ResetHands(); for (int i = 0; i < 40; i++) b.Go(dt);
-            if (Carry >= 0) { m.BeginTouch(m.Hand[Carry == 0 ? 2 : 4].Id, (HandSide)Carry, m.Now); m.EndTouch(false, m.Now); }
-            bool l = false, r = false; int frames = Mathf.CeilToInt(Length / dt);
-            for (int i = 0; i <= frames; i++)
+            const float dt = 1f / 120; var m = b.M; b.C.ResetHands(); for (int i = 0; i < 40; i++) b.Go(dt); m.BeginTouch(m.Hand[which].Id, m.Now); m.EndTouch(false, m.Now); if (!m.Press(Act, Carry, m.Now)) throw new Exception(m.TopText()); bool let = false;
+            for (int i = 0; i <= (Off + .9f) / dt; i++)
             {
-                float t = i * dt; Key(b, HandSide.Left, Left, ref l, t, LeftOn, LeftOff); Key(b, HandSide.Right, Right, ref r, t, RightOn, RightOff); b.Go(dt);
-                if (m.Hand.Count + m.Hidden.Count + m.Played.Count != m.Total) throw new Exception("牌数不守恒：" + this + " " + t);
-                bool fast = m[HandSide.Left].Stop.HasValue || m[HandSide.Right].Stop.HasValue || (m.Pocket > 0 && m.Pocket < 1); if (i % every == 0 || fast && i % 2 == 0) { b.Sync(); look(t); }
+                float t = i * dt; if (!let && t >= Off) { let = true; m.Release(Act, Carry, m.Now); } b.Go(dt); if (m.Hand.Count + m.Hidden.Count + m.Played.Count != m.Total) throw new Exception("牌数不守恒：" + this + " " + t);
+                if (i % every == 0 || (m.Paw.Stop.HasValue || m.Falling != null) && i % 2 == 0) { b.Sync(); look(t); }
             }
-        }
-        void Key(HandsBench b, HandSide s, HandAction a, ref bool down, float t, float on, float off)
-        {
-            var m = b.M; if (!down && t >= on && t < off && m.Press(s, a, Carry == (int)s, m.Now)) down = true; if (down && t >= off && !m[s].Stop.HasValue) m.Release(s, a, m.Now);
         }
     }
 

@@ -1,25 +1,27 @@
 namespace Paws.Core
 {
-    /// <summary>动物自己的左右手，不是屏幕上的左右。</summary>
+    /// <summary>动物自己的左右手，不是屏幕上的左右。左手一直拿着牌扇，会动的只有右手。</summary>
     public enum HandSide { Left = 0, Right = 1 }
 
-    /// <summary>四种动作。左手 W/A/S/D、右手 ↑/←/↓/→ 依次对应。</summary>
-    public enum HandAction { None = 0, Smoke = 1, TouchChin = 2, LowerHand = 3, TouchNape = 4 }
+    /// <summary>右手的两种动作。空手做是演给人看，夹着一张牌做就是藏牌。键位见 HandsModel.Key。</summary>
+    public enum HandAction { None = 0, Smoke = 1, TouchChin = 2 }
 
-    /// <summary>一只手现在处于哪一步。只给本人界面和开发面板看，不能让别的玩家看到。</summary>
+    /// <summary>右手现在处于哪一步。只给本人界面和陪练警长看，不能让别的玩家看到。</summary>
     public enum HandPhase
     {
-        Holding,    // 托着牌扇
-        Exposed,    // 0–2 秒，手正往目标走。带着要藏的牌时，一按下就算在藏牌，警长吹哨就抓得到
-        Settled,    // 满 2 秒，已到位；带牌且能藏的话，牌已藏好
-        Returning,  // 松开后 0.12 秒收手
-        Smoking     // 夹着烟
+        Holding,    // 闲着，扶着牌扇
+        Exposed,    // 0–2 秒，手往嘴边或下巴走；夹着牌的话，这段时间警长吹哨就抓得到
+        Settled,    // 满 2 秒；夹着的牌已经滑下去藏好
+        Returning   // 松开后 0.12 秒收手，或者刚出完牌
     }
 
     public static class HandTiming
     {
-        public const float ActionSeconds = 2.0f;
+        /// <summary>藏一张牌一共多久，所有人、两种动作都一样。前面是手的动作，最后 DropSeconds 是牌往下掉。</summary>
+        public const float ActionSeconds = 2.0f, DropSeconds = 0.5f, DropAt = ActionSeconds - DropSeconds;
         public const float ReturnSeconds = 0.12f;
         public const int StartingCards = 7;
+        /// <summary>揍人：整个动作多久，出手后多久打到脸上，淤青留多久。</summary>
+        public const float PunchSeconds = 0.95f, PunchHit = 0.26f, BruiseSeconds = 3f;
     }
 }

@@ -72,7 +72,7 @@ namespace Paws.Flow
         string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? "和电脑练习" : TableSession.Current.Follows ? "联机　来回 " + TableSession.Current.Wire.Ping + " 毫秒" : "联机　你是房主";
         Text demoText; float tagIn;
         RectTransform demoTag;
-        /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给双手的按键面板。</summary>
+        /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给右手的按键面板。</summary>
         void PlaceDemoTag(bool table)
         {
             if (demoTag == null) return; if (Rooms.IsOnline) demoTag.gameObject.SetActive(table); demoText.text = TagText;

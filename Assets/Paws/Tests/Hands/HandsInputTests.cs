@@ -9,7 +9,7 @@ using Paws.Shared;
 
 namespace Paws.Tests.Hands
 {
-    /// <summary>用虚拟键盘和鼠标真的按一遍，确认键位、Shift 带牌、点选、拖牌和菜单打开时的屏蔽。</summary>
+    /// <summary>用虚拟键盘和鼠标真的按一遍，确认键位、藏牌、点选、拖牌和菜单打开时的屏蔽。</summary>
     public class HandsInputTests
     {
         const string EditModeKeys = "RUN_PLAYER_UPDATES_IN_EDIT_MODE";
@@ -32,22 +32,26 @@ namespace Paws.Tests.Hands
         Vector2 Spot(CardItem card) { var p = c.Fan.PoseOf(card); return cam.WorldToScreenPoint(p.position + p.rotation * new Vector3(-.030f, .050f, 0)); }
         void Click(int i) { var p = Spot(c.Model.Hand[i]); At(p, true); At(p, false); }
 
-        [Test] public void AllEightKeys_StartTheRightAction()
+        [Test] public void FourKeys_StartTheRightAction()
         {
-            var left = new[] { Key.W, Key.A, Key.S, Key.D }; var right = new[] { Key.UpArrow, Key.LeftArrow, Key.DownArrow, Key.RightArrow };
-            for (int i = 0; i < 4; i++) foreach (var s in new[] { HandSide.Left, HandSide.Right }) { Hold(s == HandSide.Left ? left[i] : right[i]); Assert.AreEqual((HandAction)(i + 1), c.Model[s].Action); Hold(); Assert.IsNotNull(c.Model[s].Stop); Wait(.3f); Assert.AreEqual(HandAction.None, c.Model[s].Action); }
+            foreach (var (key, act, carry) in new[] { (Key.W, HandAction.Smoke, false), (Key.A, HandAction.TouchChin, false), (Key.S, HandAction.Smoke, true), (Key.D, HandAction.TouchChin, true) })
+            {
+                Click(3); Hold(key); var p = c.Model.Paw; Assert.AreEqual(act, p.Action); Assert.AreEqual(carry, p.Carry); Assert.AreEqual(carry, p.Card != null); Wait(.4f); Hold(); Assert.IsNotNull(p.Stop); Wait(.3f); Assert.AreEqual(HandAction.None, p.Action); Assert.AreEqual(7, c.Model.Hand.Count);
+            }
+            foreach (var k in new[] { Key.UpArrow, Key.LeftArrow, Key.DownArrow, Key.RightArrow }) { Hold(k); Assert.AreEqual(HandAction.None, c.Model.Paw.Action, "方向键不再用了"); Hold(); }
         }
-        [Test] public void ClickSelects_ShiftCarries_LettingGoOfShiftReturns()
-        {
-            Click(2); Assert.AreSame(c.Model.Hand[2], c.Model.Selected); Hold(Key.LeftShift); Hold(Key.LeftShift, Key.RightArrow); Assert.IsTrue(c.Model[HandSide.Right].Hides); Wait(1); Hold(Key.RightArrow); Assert.IsNotNull(c.Model[HandSide.Right].Stop); Wait(.3f); Assert.AreEqual(7, c.Model.Hand.Count);
-            Hold(); Hold(Key.LeftShift); Hold(Key.LeftShift, Key.S); Wait(2.1f); Assert.AreEqual(1, c.Model.Hidden.Count);
-        }
+        [Test] public void HoldingS_HidesTheSelectedCard() { Click(2); var card = c.Model.Selected; Hold(Key.S); Wait(1.4f); Assert.AreEqual(7, c.Model.Hand.Count); Wait(.7f); Assert.AreSame(card, c.Model.Hidden.Single()); Hold(); At(new Vector2(5, cam.pixelHeight - 5), false); Wait(.3f); Hold(Key.S); Assert.IsNull(c.Model.Hiding); StringAssert.Contains("先点一张牌", c.Model.TopText()); }
+        /// <summary>没点选时，鼠标指着哪张就拿哪张。</summary>
+        [Test] public void PointingAtACard_IsEnough() { var card = c.Model.Hand[4]; At(Spot(card), false); Hold(Key.D); Assert.AreSame(card, c.Model.Paw.Card); }
+        /// <summary>松开 W 马上按住 S：手还在回来的路上，回来就接着做，不用再按一次。</summary>
+        [Test] public void QuickSwitch_IsNotLost() { Click(1); Hold(Key.W); Wait(1); Hold(); Hold(Key.S); Assert.IsNull(c.Model.Paw.Card); Wait(.25f); Assert.IsNotNull(c.Model.Paw.Card); Hold(); Wait(.3f); Hold(Key.W); Wait(.5f); Hold(); Hold(Key.S); Hold(); Wait(.4f); Assert.AreEqual(HandAction.None, c.Model.Paw.Action, "已经松开的键不算"); }
+        [Test] public void DraggingWhileSmoking_PutsItDown() { Hold(Key.W); Wait(2); var card = c.Model.Hand[5]; var p = Spot(card); void At2(Vector2 q, bool down) { InputSystem.QueueStateEvent(kb, new KeyboardState(Key.W)); At(q, down); } At2(p, true); At2(p + new Vector2(0, cam.pixelHeight * .3f), true); for (int i = 0; i < 20; i++) At2(new Vector2(p.x, cam.pixelHeight * .6f), true); Assert.IsTrue(c.Model.Dragging); At2(new Vector2(p.x, cam.pixelHeight * .6f), false); Assert.AreSame(card, c.Model.Played.Single()); }
         [Test] public void DragUp_Plays_AndShortDrag_Returns()
         {
             var card = c.Model.Hand[5]; var p = Spot(card); At(p, true); At(p + new Vector2(0, cam.pixelHeight * .08f), true); Wait(.2f); Assert.IsTrue(c.Model.Dragging); At(p + new Vector2(0, cam.pixelHeight * .08f), false); Assert.AreEqual(7, c.Model.Hand.Count); Wait(.5f);
             p = Spot(card); At(p, true); At(p + new Vector2(0, cam.pixelHeight * .3f), true); Wait(.2f); At(new Vector2(p.x, cam.pixelHeight * .6f), true); At(new Vector2(p.x, cam.pixelHeight * .6f), false); Assert.AreSame(card, c.Model.Played.Single()); Wait(2);
         }
-        [Test] public void MenuOpen_LetsGoAndIgnoresKeys() { Hold(Key.W); Wait(1); c.InputBlocked = true; Wait(.3f); Assert.AreEqual(HandAction.None, c.Model[HandSide.Left].Action); Hold(); Hold(Key.S); Assert.AreEqual(HandAction.None, c.Model[HandSide.Left].Action); c.InputBlocked = false; Hold(); Hold(Key.S); Assert.AreEqual(HandAction.LowerHand, c.Model[HandSide.Left].Action); }
+        [Test] public void MenuOpen_LetsGoAndIgnoresKeys() { var p = c.Model.Paw; Hold(Key.W); Wait(1); c.InputBlocked = true; Wait(.3f); Assert.AreEqual(HandAction.None, p.Action); Hold(); Hold(Key.A); Assert.AreEqual(HandAction.None, p.Action); c.InputBlocked = false; Hold(); Hold(Key.A); Assert.AreEqual(HandAction.TouchChin, p.Action); }
         [Test] public void DevKeys_Work() { Click(0); Hold(Key.R); Assert.IsNull(c.Model.Selected); Hold(); Hold(Key.L); Assert.AreEqual(HandsTuning.SlowMotion, HandsClock.Scale); Hold(); Hold(Key.L); Assert.AreEqual(1, HandsClock.Scale); Hold(); Hold(Key.F1); Hold(); Hold(Key.V); Assert.AreEqual(2, root.GetComponentsInChildren<Camera>().Length); Hold(); Hold(Key.V); Hold(); Hold(Key.V); Assert.AreEqual(1, root.GetComponentsInChildren<Camera>().Count(x => x.enabled)); }
     }
 }

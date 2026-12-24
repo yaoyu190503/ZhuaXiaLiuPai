@@ -29,3 +29,7 @@ save('PawSlap', (.55 * norm(pat) + .22 * norm(skin) + .80 * norm(wood)) * np.cli
 n = int(.11 * SR); t = np.arange(n) / SR; rise = 400 * 2 ** (1.35 * np.clip(t / .042, 0, 1)); ph = 2 * np.pi * np.cumsum(rise) / SR
 pop = (np.sin(ph) + .16 * np.sin(2 * ph)) * np.exp(-t / .021); lips = band(rng.standard_normal(n), 500, 2400) * np.exp(-t / .0035)
 save('ButtonPop', (norm(pop) + .22 * norm(lips)) * np.clip(t / .0015, 0, 1), .60)
+# 揍一拳：胳膊甩过去的一点风声，“嘭”地打在软乎乎的脸上，低音往下一沉
+n = int(.34 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); hit = .030; s = np.clip(t - hit, 0, None); after = (t >= hit)
+wind = band(nz, 500, 2200) * np.sin(np.pi * np.clip(t / hit, 0, 1)); low = np.sin(2 * np.pi * (165 * s - 210 * s * s)) * np.exp(-s / .060) * after; fat = band(rng.standard_normal(n), 180, 900) * np.exp(-s / .026) * after; snap = band(rng.standard_normal(n), 1200, 3800) * np.exp(-s / .006) * after
+save('PawPunch', .10 * norm(wind) + .85 * norm(low) + .55 * norm(fat) + .22 * norm(snap), .85)

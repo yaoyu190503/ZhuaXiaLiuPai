@@ -80,7 +80,7 @@ namespace Paws.Core
             switch (what)
             {
                 case (int)RoundGame.Wish.Take: if (begun) round?.TakeRole(seat, arg); break;
-                case (int)RoundGame.Wish.Draw: if (sheriff.Phase == SheriffPhase.Watching && m.Touch == null && !m.Carrying.HasValue) round?.Draw(seat); break;
+                case (int)RoundGame.Wish.Draw: if (sheriff.Phase == SheriffPhase.Watching && m.Touch == null && m.Hiding == null) round?.Draw(seat); break;
                 case (int)RoundGame.Wish.Slap: round?.Bell.Report(seat, arg); break;
                 case (int)RoundGame.Wish.Choose: round?.Choose(seat, arg); break;
                 case (int)RoundGame.Wish.Pick: round?.Pick(seat, arg); break;

@@ -29,10 +29,10 @@ namespace Paws.App
         }
         void Start()
         {
-            Directory.CreateDirectory(dir); Application.runInBackground = true; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse");
+            Directory.CreateDirectory(dir); Application.runInBackground = true; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d); HandsPerformer.Peace = true; keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse");
             Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + s); } }; StartCoroutine(Guard());
         }
-        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(200); Say("超时"); Application.Quit(3); }
+        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(300); Say("超时"); Application.Quit(3); }
         void Update() { AudioListener.GetOutputData(heard, 0); foreach (float v in heard) loud = Mathf.Max(loud, Mathf.Abs(v)); }
 
         void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(dir, "result.txt"), log); }
@@ -85,7 +85,7 @@ namespace Paws.App
 
             // 加快打完：自己有能出的就出，没有就按 E
             foreach (var h in HandsController.All) h.AutoPerform = true; Time.timeScale = 5; int mine = 0, drew = 0, turns = G.Turns; float worst = 0, asked = 0; bool drawShot = false;
-            for (float t = 0; G.Phase != RoundPhase.Over && t < 100; t += Time.unscaledDeltaTime)
+            for (float t = 0; G.Phase != RoundPhase.Over && t < 200; t += Time.unscaledDeltaTime)
             {
                 worst = Mathf.Max(worst, Time.unscaledDeltaTime); if (D.Sheriff.Game.Phase == SheriffPhase.Pointing && D.Sheriff.IsMe(D.Sheriff.Game.Sheriff)) D.Sheriff.Game.Accuse(D.Sheriff.Others[0]);
                 AutoSlap();

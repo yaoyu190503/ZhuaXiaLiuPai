@@ -46,7 +46,7 @@ namespace Paws.App.Editor
                 else { f(m); EditorUtility.SetDirty(m); } return m;
             }
             M("BaseLit", m => m.SetFloat("_Smoothness", .15f));
-            M("BaseFur", _ => { }, "Paws/Fur"); M("BaseEye", _ => { }, "Paws/Eye");
+            M("BaseFur", _ => { }, "Paws/Fur"); M("BaseEye", _ => { }, "Paws/Eye"); M("BaseBruise", _ => { }, "Paws/Bruise");
             M("BaseGlow", m => { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.SetColor("_EmissionColor", Color.white); });
             M("BaseCard", m => { m.SetTexture("_BaseMap", Texture2D.whiteTexture); m.SetFloat("_Smoothness", .1f); });
             M("BaseClear", m =>

@@ -9,6 +9,8 @@ Shader "Paws/Fur"
         _TipShade ("毛尖多亮", Range(.8,1.6)) = 1.16
         _Sheen ("顺光的光泽", Range(0,1)) = .16
         _Cell ("短毛一根多粗（米）", Float) = .0025
+        [HideInInspector] _BruiseA ("淤青 A：世界坐标，w 是多浓", Vector) = (0,0,0,0)
+        [HideInInspector] _BruiseB ("淤青 B", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -30,8 +32,9 @@ Shader "Paws/Fur"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor; half _RootShade, _TipShade, _Sheen; float _Cell;
+                half4 _BaseColor; half _RootShade, _TipShade, _Sheen; float _Cell; float4 _BruiseA, _BruiseB;
             CBUFFER_END
+            #include "PawsBruise.hlsl"
 
             // root：毛根的位置（物体坐标），w 是从根到尖的 0..1。
             // info：x 是哪一种（>=0 薄壳，数值是毛长；-1 毛片；-2 小卷），y 每根的随机数，z 毛片横向 -1..1 或小卷绕圈的角度，w 额外的暗。
@@ -78,7 +81,7 @@ Shader "Paws/Fur"
                     // 小卷：顺着卷有细细的丝，绕到底下的一侧暗
                     half fibre = sin(i.info.z * 9 + h * 5) * .5 + sin(i.info.z * 17 - h * 11 + rnd * 40) * .3; shade = lerp(low - .08, _TipShade, i.info.w) * (1 + .07 * fibre);
                 }
-                half3 n = normalize(i.n), t = normalize(i.t), v = GetWorldSpaceNormalizeViewDir(i.ws); half3 albedo = _BaseColor.rgb * shade * lerp(.88, 1.12, rnd);
+                half3 n = normalize(i.n), t = normalize(i.t), v = GetWorldSpaceNormalizeViewDir(i.ws); half3 albedo = _BaseColor.rgb; if (_BruiseA.w + _BruiseB.w > 0) { half4 b = Bruise(i.ws, _BruiseA, _BruiseB); albedo = lerp(albedo, b.rgb, b.a); } albedo *= shade * lerp(.88, 1.12, rnd);
 
                 InputData inputData = (InputData)0; inputData.positionWS = i.ws; inputData.normalWS = n; inputData.viewDirectionWS = v; inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.pos);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)

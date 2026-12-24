@@ -31,7 +31,8 @@ namespace Paws.Core
     /// <summary>
     /// 警长抓人的规则，不含画面。
     /// 吹哨那一刻先记下谁正在藏牌，再让所有人收手；警长随后指人，拿当时记下的来判。
-    /// 正在藏牌：带着牌垂手或摸后颈，从按下那一刻起，到牌藏好或退回手里为止。空手演、摸下巴、抽烟都不算。
+    /// 正在藏牌：夹着牌抽烟或摸下巴，从按下那一刻起，到牌掉下去藏好或退回手里为止。空手做同样的动作不算。
+    /// 警长自己不能藏牌，轮到他时照常出牌，制作人 2026-12-24 定的。
     /// </summary>
     public sealed class SheriffGame
     {
@@ -74,7 +75,7 @@ namespace Paws.Core
         {
             Follows = follows;
             Pile = pile;
-            seats = new SortedDictionary<int, HandsModel>(hands); if (!seats.ContainsKey(sheriff)) throw new ArgumentException("没有这个座位：" + sheriff); Sheriff = sheriff;
+            seats = new SortedDictionary<int, HandsModel>(hands); if (!seats.ContainsKey(sheriff)) throw new ArgumentException("没有这个座位：" + sheriff); Sheriff = sheriff; foreach (var s in seats) { int seat = s.Key; s.Value.MayHide = () => seat != Sheriff; }
         }
 
         static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : float.MaxValue;
@@ -173,12 +174,8 @@ namespace Paws.Core
             foreach (int s in game.Seats)
             {
                 if (s == game.Sheriff) continue; var m = game.Hands(s);
-                for (int i = 0; i < 2; i++)
-                {
-                    var h = m[(HandSide)i]; if (m.Phase((HandSide)i) != HandPhase.Exposed || m.HeldSeconds((HandSide)i) < SeeAfter) continue;
-                    int key = s * 2 + i; if (seen.TryGetValue(key, out var at) && at == h.Start) continue; seen[key] = h.Start;   // 每个动作只判断一次
-                    if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable((HandSide)i) ? Notice : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
-                }
+                if (m.Phase != HandPhase.Exposed || m.HeldSeconds < SeeAfter || seen.TryGetValue(s, out var at) && at == m.Paw.Start) continue; seen[s] = m.Paw.Start;   // 每个动作只判断一次
+                if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable ? Notice : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
             }
             if (blowAt >= 0 && now >= blowAt) { blowAt = -1; game.Blow(game.Sheriff); }
         }

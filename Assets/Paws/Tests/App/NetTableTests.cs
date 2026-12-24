@@ -26,11 +26,11 @@ namespace Paws.Tests.App
             a = new GameObject("HostTable").AddComponent<TableScene>(); a.Build(s); b = new GameObject("GuestTable").AddComponent<TableScene>(); b.transform.position = new Vector3(30, 0, 0); b.Build(c); foreach (var t in new[] { a, b }) t.Cam.Camera.aspect = 16f / 9;
         }
         static HandsController H(TableScene t, int seat) => t.Hands.OfType<HandsController>().First(h => h.Setup.Seat == seat);
-        void Frame() { net.Now += Dt; net.Poll(); foreach (var t in new[] { a, b }) { if (t == null) continue; t.Sheriff.Advance(Dt); t.Round.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Sheriff.View.Refresh(Dt); t.Round.Refresh(Dt); t.PileView.Refresh(); t.Net.Step(Dt); } }
+        void Frame() { net.Now += Dt; net.Poll(); foreach (var t in new[] { a, b }) { if (t == null) continue; t.Sheriff.Advance(Dt); t.Round.Advance(Dt); t.Punches.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Sheriff.View.Refresh(Dt); t.Round.Refresh(Dt); t.PileView.Refresh(); t.Net.Step(Dt); } }
         void Wait(float s, System.Action each = null) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { Frame(); each?.Invoke(); } }
         /// <summary>抽身份、发牌，开始打。两位真人都马上抽。</summary>
         void Open() { Wait(.5f); Assert.IsTrue(b.Round.Game.TakeRole(b.Round.Me, 1)); a.Round.Game.TakeRole(0, 0); for (int i = 0; i < 600 && b.Round.Game.Phase != RoundPhase.Play; i++) Frame(); Assert.AreEqual(RoundPhase.Play, b.Round.Game.Phase); }
-        void PlayMyTurn(TableScene t) { var g = t.Round.Game; int me = t.Round.Me; if (g.Phase != RoundPhase.Play || g.Turn != me || t.Round.Paused) return; var m = g.Hands(me); if (m.Frozen || m.Touch != null || m.Flight != null) return; if (g.CanPlay(me)) { var c = m.Hand.First(x => g.Fits(x.Face.Number)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } } else g.Draw(me); }
+        void PlayMyTurn(TableScene t) { var g = t.Round.Game; int me = t.Round.Me; if (g.Phase != RoundPhase.Play || g.Turn != me || t.Round.Paused) return; var m = g.Hands(me); if (m.Frozen || m.Touch != null || m.Flight != null) return; if (g.CanPlay(me)) { var c = m.Hand.First(x => g.Fits(me, x)); if (m.BeginTouch(c.Id, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } } else g.Draw(me); }
 
         [Test] public void Guest_SeesTheSameRound_AndNoFaces()
         {
@@ -41,12 +41,12 @@ namespace Paws.Tests.App
         [Test] public void Guest_HeadAndDraggedCard_AreShownToTheHost()
         {
             Sit(4, 1); Open(); var look = ((Paws.World.SeatCameraView)b.Cam); look.LookNow(.9f, 0); Wait(1); var there = H(a, 1).Setup.Rig.Head; float turn = Mathf.DeltaAngle(0, there.localEulerAngles.y); look.LookNow(-.9f, 0); Wait(1); float back = Mathf.DeltaAngle(0, there.localEulerAngles.y); Assert.Greater(turn - back, 35, "他转头，房主看得到");
-            look.LookNow(0, 0); var m = H(b, 1).Model; m.BeginTouch(m.Hand[3].Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); var root = H(b, 1).Setup.Rig.Root; H(b, 1).DragTarget = new Pose(root.TransformPoint(new Vector3(.1f, 1.15f, .45f)), root.rotation); Wait(1); var hm = H(a, 1); Assert.IsTrue(hm.Model.Dragging); var at = hm.Setup.Rig.Root.InverseTransformPoint(hm.Fan.PoseOf(hm.Model.Touch).position); Assert.Less((at - new Vector3(.1f, 1.15f, .45f)).magnitude, .03f, "牌举在同一个地方：" + at); m.EndTouch(false, m.Now); Wait(1); Assert.IsFalse(hm.Model.Dragging); Assert.AreEqual(m.Hand.Count, hm.Model.Hand.Count);
+            look.LookNow(0, 0); var m = H(b, 1).Model; m.BeginTouch(m.Hand[3].Id, m.Now); m.BeginDrag(m.Now); var root = H(b, 1).Setup.Rig.Root; H(b, 1).DragTarget = new Pose(root.TransformPoint(new Vector3(.1f, 1.15f, .45f)), root.rotation); Wait(1); var hm = H(a, 1); Assert.IsTrue(hm.Model.Dragging); var at = hm.Setup.Rig.Root.InverseTransformPoint(hm.Fan.PoseOf(hm.Model.Touch).position); Assert.Less((at - new Vector3(.1f, 1.15f, .45f)).magnitude, .03f, "牌举在同一个地方：" + at); m.EndTouch(false, m.Now); Wait(1); Assert.IsFalse(hm.Model.Dragging); Assert.AreEqual(m.Hand.Count, hm.Model.Hand.Count);
         }
         [Test] public void Guest_WrongGuess_IsPutRight()
         {
-            Sit(4, 1, .12); Open(); var g = b.Round.Game; for (int i = 0; i < 4000 && !(g.Turn == 1 && g.CanPlay(1) && !b.Round.Paused); i++) { PlayMyTurn(a); Frame(); } Assert.AreEqual(1, g.Turn); var m = H(b, 1).Model; int had = m.Hand.Count; var c = m.Hand.First(x => g.Fits(x.Face.Number)); a.Sheriff.Game.Appoint(0);
-            a.Sheriff.Game.Blow(0); m.BeginTouch(c.Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); Frame(); Assert.AreEqual(had - 1, m.Hand.Count, "自己这边先打出去"); Wait(1); Assert.AreEqual(had, m.Hand.Count, "房主那边先吹了哨，牌回到手里"); Assert.IsTrue(m.Frozen); Assert.IsTrue(b.GetComponentsInChildren<Transform>().First(t => t.name == "Card_" + c.Face.ArtName).IsChildOf(H(b, 1).Fan.Root)); Wait(9); Assert.IsFalse(m.Frozen);
+            Sit(4, 1, .12); Open(); var g = b.Round.Game; for (int i = 0; i < 4000 && !(g.Turn == 1 && H(b, 1).Model.Hand.Any(x => g.Fits(1, x) && x.Face.Kind != CardKind.Ledger) && !b.Round.Paused); i++) { PlayMyTurn(a); Frame(); } Assert.AreEqual(1, g.Turn); var m = H(b, 1).Model; int had = m.Hand.Count; var c = m.Hand.First(x => g.Fits(1, x) && x.Face.Kind != CardKind.Ledger); a.Sheriff.Game.Appoint(0);
+            a.Sheriff.Game.Blow(0); m.BeginTouch(c.Id, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); Frame(); Assert.AreEqual(had - 1, m.Hand.Count, "自己这边先打出去"); Wait(1); Assert.AreEqual(had, m.Hand.Count, "房主那边先吹了哨，牌回到手里"); Assert.IsTrue(m.Frozen); Assert.IsTrue(b.GetComponentsInChildren<Transform>().First(t => t.name == "Card_" + c.Face.ArtName).IsChildOf(H(b, 1).Fan.Root)); Wait(9); Assert.IsFalse(m.Frozen);
         }
         /// <summary>客人的窗口卡住（拖窗口、切出去、电脑忙），攒下的消息一帧里全到：有的牌摸到和打出是一起来的。</summary>
         [Test] public void Guest_WindowFreezes_ThenCatchesUp()
@@ -56,6 +56,13 @@ namespace Paws.Tests.App
         [Test] public void DrawnAndPlayed_InTheSameFrame()
         {
             Sit(4, 1); Open(); foreach (var t in new[] { a, b }) foreach (int s in new[] { 0, 1, 2 }) { var m = H(t, s).Model; m.Rule = null; var c = m.Draw(new DrawPile(new[] { new CardItem(900 + s, CardCatalog.BuildDeck()[s].Face) })); Assert.IsTrue(m.PlayNow(c, m.Now)); H(t, s).Advance(Dt); Assert.IsTrue(t.Table.PlayPile.childCount > 0); }
+        }
+        [Test] public void Punch_IsSeenOnBothComputers([Values(.04, .15)] double lag)
+        {
+            Sit(4, 1, lag); Open(); float Blue(TableScene t, int seat) { var f = t.Rigs[seat].Head.GetComponentInChildren<IBruise>(true); return Mathf.Max(f.Left(-1), f.Left(1)); }
+            void Hit(TableScene from, int me, int to) { for (int i = 0; i < 120 && !H(from, me).Model.Punch(to, H(from, me).Model.Now); i++) Frame(); Assert.IsTrue(H(from, me).Model.Paw.Punching); }
+            foreach (var x in new[] { a, b }) foreach (HandsController h in x.Hands) if (h.Performer != null) h.AutoPerform = false; Wait(1.5f); int ha = a.Punches.Hits, hb = b.Punches.Hits; Hit(b, 1, 0); Wait(.9f); Assert.AreEqual(ha + 1, a.Punches.Hits); Assert.AreEqual(hb + 1, b.Punches.Hits, "对账重做也只算一拳"); Assert.Greater(Blue(a, 0), 1.5f); Assert.Greater(Blue(b, 0), 1.5f);
+            Hit(a, 0, 1); Wait(.9f); Assert.AreEqual(ha + 2, a.Punches.Hits); Assert.AreEqual(hb + 2, b.Punches.Hits); Assert.Greater(Blue(b, 1), 1.5f); Wait(3.2f); foreach (var x in new[] { a, b }) for (int s = 0; s < 4; s++) Assert.AreEqual(0, Blue(x, s)); Assert.AreEqual(H(a, 1).Model.Hand.Count, H(b, 1).Model.Hand.Count);
         }
         [Test] public void MenuOpen_DoesNotStopTheTable() { Sit(4, 1); Open(); b.Round.InputBlocked = b.Sheriff.InputBlocked = a.Round.InputBlocked = a.Sheriff.InputBlocked = true; int turns = b.Round.Game.Turns; Wait(45); Assert.Greater(b.Round.Game.Turns, turns + 1); }
         [Test] public void FriendLeaves_BotPlays() { Sit(4, 1); Open(); Object.DestroyImmediate(b.gameObject); b = null; net.Host.Go(1); Assert.IsNotNull(H(a, 1).Performer); int turns = a.Round.Game.Turns; Wait(60, () => PlayMyTurn(a)); Assert.Greater(a.Round.Game.Turns, turns + 6); }

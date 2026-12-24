@@ -248,7 +248,7 @@ namespace Paws.Core
         /// <summary>时间到了：手上的动作先停，替他打一张能打的，没有就摸一张。手收回来要一小会儿，下一帧会再试。</summary>
         void Overtime()
         {
-            var h = hands[Turn]; if (h.Frozen) return; h.CancelAll(h.Now); if (h.Carrying.HasValue) return;
+            var h = hands[Turn]; if (h.Frozen) return; h.CancelAll(h.Now); if (h.Hiding != null) return;
             var c = h.Hand.FirstOrDefault(x => Fits(Turn, x)); if (c != null) h.PlayNow(c, h.Now); else Draw(Turn);
         }
         void Go(RoundPhase p) { Phase = p; clock = 0; Changed?.Invoke(p); }
@@ -283,7 +283,7 @@ namespace Paws.Core
         const double CarryOdds = 0.15;
         /// <summary>听到铃响多久才拍下去；走神没拍的机会。</summary>
         const double SlapMin = .30, SlapMax = .82, Doze = .03;
-        /// <summary>手里有打不出去的私账时，带牌的机会大一些。</summary>
+        /// <summary>手里有打不出去的私账时，藏牌的机会大一些。</summary>
         const double StuckOdds = 0.30;
         /// <summary>抽牌：选人想多久，挑牌想多久；选牌最少的那位的机会，其余时候随便选。</summary>
         const double ChooseMin = 1.1, ChooseMax = 2.4, PickMin = 1.2, PickMax = 2.6, Leader = .7;
@@ -301,7 +301,7 @@ namespace Paws.Core
             if (game.Trick.On) { Trick(); return; }
             if (game.Phase != RoundPhase.Play || game.Turn != seat) { hands.ToPlay = null; return; }
             if (turn != game.Turns) { turn = game.Turns; actAt = now + Range(ThinkMin, ThinkMax); }
-            var m = game.Hands(seat); if (now < actAt || hands.ToPlay != null || m.Frozen || m.Carrying.HasValue) return;   // 正夹着牌就等手回来
+            var m = game.Hands(seat); if (now < actAt || hands.ToPlay != null || m.Frozen || m.Hiding != null) return;   // 正藏着一张就等它藏好
             var can = m.Hand.Where(c => game.Fits(seat, c)).ToList(); if (can.Count > 0) hands.ToPlay = can[random.Next(can.Count)]; else game.Draw(seat);
         }
         /// <summary>打出抽牌时选谁、被选中时抽哪张。</summary>
@@ -309,7 +309,7 @@ namespace Paws.Core
         {
             hands.ToPlay = null; var t = game.Trick; bool choose = t.Phase == TrickPhase.Choose && t.From == seat, pick = t.Phase == TrickPhase.Pick && t.Target == seat; if (!choose && !pick) return;
             if (trick != (t.Count, t.Phase)) { trick = (t.Count, t.Phase); trickAt = choose ? Range(ChooseMin, ChooseMax) : Range(PickMin, PickMax); } if (t.Clock < trickAt) return;
-            if (pick) { var his = game.Hands(t.From).Hand; game.Pick(seat, his[random.Next(his.Count)].Id); return; }
+            if (pick) { var his = game.Hands(t.From).Hand; if (his.Count > 0) game.Pick(seat, his[random.Next(his.Count)].Id); return; }
             var others = game.Seats.Where(s => s != seat).ToList(); int least = others.Min(s => game.Hands(s).Hand.Count); if (random.NextDouble() < Leader) others.RemoveAll(s => game.Hands(s).Hand.Count > least); game.Choose(seat, others[random.Next(others.Count)]);
         }
         void Slap()

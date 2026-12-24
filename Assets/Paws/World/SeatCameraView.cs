@@ -42,12 +42,15 @@ namespace Paws.World
     /// 这只发生在自己的画面里；别人看到的身体一直正对桌子（见 HandsController.ShowPublic），不会因为你转头而露牌。
     /// 眼睛的位置不动，头骨在做动作时画面也不会跟着晃。
     /// </summary>
-    public sealed class SeatCameraView : MonoBehaviour, ISeatCamera
+    public sealed class SeatCameraView : MonoBehaviour, ISeatCamera, IKnock
     {
         public Camera Camera { get; private set; }
         public bool InputBlocked { get; set; }
         public LookAngles Look { get; } = new LookAngles(WorldTuning.RestPitch(GameSettings.Current.FieldOfView));
         ICharacterRig rig; Light reading; Vector3 eye;
+        /// <summary>挨了一拳，镜头歪一下再晃回来。只动镜头，手牌和身体不动。“减少晃动”打开时只剩一点点。</summary>
+        public void Knock(Vector2 degrees) { knock = degrees * (GameSettings.Current.ReduceShake ? .2f : 1); knocked = 0; }
+        Vector2 knock; float knocked = 9;
 
         public static ISeatCamera Create(ICharacterRig rig)
         {
@@ -78,14 +81,14 @@ namespace Paws.World
             {
                 var p = m.position.ReadValue(); if (p != Vector2.zero) Look.Aim(new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1), GameSettings.Current.LookSpeed, GameSettings.Current.ReduceShake);   // 正好是零表示鼠标还没动过
             }
-            Look.Tick(dt); Place();
+            knocked += dt; Look.Tick(dt); Place();
         }
         /// <summary>马上看向鼠标在这个位置时该看的地方，不做缓动。截图和测试用。</summary>
         public void LookNow(float x, float y) { Look.Aim(new Vector2(x, y)); Look.Snap(); Place(); }
         void Place()
         {
             var turn = Quaternion.Euler(Look.Pitch - Look.Rest, Look.Yaw, 0); rig.Root.SetLocalPositionAndRotation(eye - turn * eye, turn);
-            var seat = rig.Seat(); transform.SetPositionAndRotation(seat.TransformPoint(eye), seat.rotation * Look.Rotation);
+            var seat = rig.Seat(); float k = knocked > 1 ? 0 : Mathf.Clamp01(knocked / .04f) * Mathf.Exp(-knocked * 6.5f) * Mathf.Cos(knocked * 13); transform.SetPositionAndRotation(seat.TransformPoint(eye), seat.rotation * Look.Rotation * Quaternion.Euler(-knock.y * k, knock.x * k, -knock.x * k * .5f));
         }
     }
 }

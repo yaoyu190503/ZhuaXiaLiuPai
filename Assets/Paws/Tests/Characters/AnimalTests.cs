@@ -76,33 +76,6 @@ namespace Paws.Tests.Characters
         {
             var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, hideFlags = HideFlags.HideAndDontSave }; var all = r.Head.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Shell" || f.name == "Snout" || f.name == "Ear").SelectMany(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Select(i => new CombineInstance { mesh = f.sharedMesh, subMeshIndex = i, transform = r.Head.worldToLocalMatrix * f.transform.localToWorldMatrix })).ToArray(); m.CombineMeshes(all); return m;
         }
-        /// <summary>手摸后颈时牌在头后面露出多少：从 4–6 人桌的每个别人眼睛往牌上打 35 条线，数没被头挡住的。取所有人的平均。</summary>
-        static float NapeCardSeen(ICharacterRig r, HandSide side)
-        {
-            var mesh = Skull(r); var v = mesh.vertices; var t = mesh.triangles; float m = side == HandSide.Right ? 1 : -1, sum = 0; int people = 0;
-            var at = r.Head.InverseTransformPoint(r.Anchor(side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft).position) + new Vector3(m * .05f, .005f, -.045f);
-            for (int n = 4; n <= 6; n++) for (int s = 1; s < n; s++)
-            {
-                var me = SeatMetrics.Seat(0, n); var p = SeatMetrics.Seat(s, n); var eye = Quaternion.Inverse(me.rotation) * (p.position + p.rotation * SeatMetrics.Eye - me.position) - SeatMetrics.HeadCenter; int seen = 0;
-                for (int i = 0; i < 35; i++)
-                {
-                    var q = at + new Vector3((i % 5 - 2) * .02f, (i / 5 - 3) * .02f, 0); var d = q - eye; bool hit = false;
-                    for (int k = 0; k < t.Length && !hit; k += 3)
-                    {
-                        Vector3 a = v[t[k]], e1 = v[t[k + 1]] - a, e2 = v[t[k + 2]] - a, h = Vector3.Cross(d, e2); float det = Vector3.Dot(e1, h); if (Mathf.Abs(det) < 1e-12f) continue; var o = eye - a; float u = Vector3.Dot(o, h) / det; if (u < 0 || u > 1) continue;
-                        var g = Vector3.Cross(o, e1); float w = Vector3.Dot(d, g) / det; if (w < 0 || u + w > 1) continue; float x = Vector3.Dot(e2, g) / det; hit = x > 0 && x < 1;
-                    }
-                    if (!hit) seen++;
-                }
-                sum += seen / 35f; people++;
-            }
-            return sum / people;
-        }
-        [Test] public void NapeCard_NoAnimalHidesItMuchBetter()
-        {
-            var got = Ids.ToDictionary(i => i, i => { var r = Make(i); return Mathf.Min(NapeCardSeen(r, HandSide.Left), NapeCardSeen(r, HandSide.Right)); }); Debug.Log("PAWS nape " + string.Join(" ", got.OrderBy(x => x.Value).Select(x => x.Key + ":" + x.Value.ToString("F2"))));
-            float usual = got.Values.OrderBy(x => x).ElementAt(10); foreach (var g in got) { Assert.Greater(g.Value, .25f, g.Key + " 把牌全挡住了"); Assert.Greater(g.Value, usual - .25f, g.Key + " 比别的动物更能遮牌"); }
-        }
         ICharacterRig Dressed(string id, AnimalLook l) => new AnimalFactory().Create(id, seat.transform, 0, l);
         static string[] Except(System.Collections.Generic.IEnumerable<LookItem> l) => l.Select(x => x.Id).Where(x => x != "").ToArray();
         /// <summary>每顶帽子戴在每只动物上，耳朵调到最大也不能顶到灯；第一人称全部藏起来；锚点不许跟着变。</summary>
@@ -118,12 +91,6 @@ namespace Paws.Tests.Characters
                 r.SetFirstPerson(true); Assert.IsFalse(r.Root.GetComponentsInChildren<Renderer>().Any(x => x.enabled && x.gameObject.activeInHierarchy && new[] { "Hat", "Earring", "Glasses", "Neck", "Shell" }.Contains(x.name)), "自己的画面里不能有帽子"); UnityEngine.Object.DestroyImmediate(r.Root.gameObject);
             }
             Debug.Log("PAWS look " + id + " " + tall + " ear " + rings);
-        }
-        /// <summary>打扮只管好看：换了五官和帽子，后颈藏的牌被人看见的多少几乎不变。</summary>
-        [Test] public void Looks_DoNotHelpHiding()
-        {
-            string log = ""; foreach (var id in Ids) { float Worst(ICharacterRig r) => Mathf.Min(NapeCardSeen(r, HandSide.Left), NapeCardSeen(r, HandSide.Right)); float was = Worst(Make(id)), big = Worst(Dressed(id, AnimalLook.Clean(new AnimalLook { Eyes = 9, Nose = 9, Ears = 9 }))), small = Worst(Dressed(id, AnimalLook.Clean(new AnimalLook { Eyes = .1f, Nose = .1f, Ears = .1f }))); log += id + ":" + was.ToString("F2") + "/" + big.ToString("F2") + "/" + small.ToString("F2") + " "; Assert.Less(Mathf.Abs(big - was), .10f, id); Assert.Less(Mathf.Abs(small - was), .10f, id); }
-            Debug.Log("PAWS look nape " + log);
         }
         [Test] public void CustomHeads_AreFreed()
         {

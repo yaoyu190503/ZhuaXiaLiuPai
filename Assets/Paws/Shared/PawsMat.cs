@@ -30,6 +30,9 @@ namespace Paws.Shared
             m = new Material(Base("BaseFur")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); return cache[k] = m;
         }
 
+        /// <summary>贴在脸皮上的淤青。青在哪里、多浓，由 BruiseLife 每帧告诉它。</summary>
+        public static Material Bruise() { if (cache.TryGetValue("Bruise", out var m) && m != null) return m; return cache["Bruise"] = new Material(Base("BaseBruise")) { name = "Bruise", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; }
+
         /// <summary>眼珠。iris、pupil 是角度，lid 是上眼皮边缘的角度，wide 是瞳孔的横向比例。</summary>
         public static Material Eye(Color white, Color iris, float irisSize, float pupil, float wide, float lid)
         {

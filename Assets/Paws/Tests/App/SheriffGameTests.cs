@@ -8,52 +8,51 @@ namespace Paws.Tests.App
     /// <summary>抓人规则：什么时候吹哨算数、所有人收手、指人判对错。只测逻辑，不建画面。</summary>
     public class SheriffGameTests
     {
-        const HandSide L = HandSide.Left, R = HandSide.Right; const float Dt = 1f / 60;
+        const HandAction Smoke = HandAction.Smoke, Chin = HandAction.TouchChin; const float Dt = 1f / 60;
         Dictionary<int, HandsModel> hands; SheriffGame g; DrawPile pile;
 
         [SetUp] public void Up() { var deck = CardCatalog.BuildDeck(); hands = Enumerable.Range(0, 4).ToDictionary(i => i, i => new HandsModel(deck.GetRange(i * 7, 7))); pile = new DrawPile(deck.Skip(28)); g = new SheriffGame(hands, 0, pile) { PassBadge = false }; }
         void EveryCardOnce() => Assert.AreEqual(80, hands.Values.SelectMany(h => h.Hand.Concat(h.Hidden).Concat(h.Played)).Concat(pile.Cards).Select(c => c.Id).Distinct().Count(), "80 张牌，一张不多一张不少");
         void Run(float s) { for (int i = 0; i < (int)System.Math.Round(s / Dt); i++) { g.Step(Dt); foreach (var h in hands.Values) h.Step(h.Now + Dt); } }
-        static void Carry(HandsModel m, HandSide side, HandAction a) { Assert.IsTrue(m.BeginTouch(m.Hand[2].Id, side, m.Now)); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(side, a, true, m.Now)); }
+        static void Carry(HandsModel m, HandAction a = Chin) { Assert.IsTrue(m.BeginTouch(m.Hand[2].Id, m.Now)); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(a, true, m.Now), m.TopText()); }
         void ToPointing() { Run(SheriffTiming.ShoutSeconds + .05f); Assert.AreEqual(SheriffPhase.Pointing, g.Phase); }
         SheriffVerdict Judge(int seat) { Assert.IsTrue(g.Blow(0)); ToPointing(); Assert.IsTrue(g.Accuse(seat)); return g.Verdict; }
 
         // 一按下就算，藏好以后才算不了
-        [TestCase(HandAction.TouchNape, 0, SheriffVerdict.Right)] [TestCase(HandAction.TouchNape, .05f, SheriffVerdict.Right)] [TestCase(HandAction.LowerHand, 1.3f, SheriffVerdict.Right)]
-        [TestCase(HandAction.LowerHand, 1.93f, SheriffVerdict.Right)] [TestCase(HandAction.TouchNape, 2.1f, SheriffVerdict.Wrong)]
-        public void CountsFromThePress_UntilHidden(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], R, a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
+        [TestCase(Smoke, 0, SheriffVerdict.Right)] [TestCase(Chin, .05f, SheriffVerdict.Right)] [TestCase(Chin, 1.3f, SheriffVerdict.Right)] [TestCase(Smoke, 1.7f, SheriffVerdict.Right)]
+        [TestCase(Chin, 1.93f, SheriffVerdict.Right)] [TestCase(Smoke, 2.1f, SheriffVerdict.Wrong)]
+        public void CountsFromThePress_UntilHidden(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
 
         /// <summary>抓对了，那张牌要回到他自己手里。联机时哨声往回补一点，刚藏完的也要收回来。</summary>
         [TestCase(1f, 0, SheriffVerdict.Right)] [TestCase(2.1f, .35, SheriffVerdict.Right)] [TestCase(2.1f, 0, SheriffVerdict.Wrong)] [TestCase(2.6f, .35, SheriffVerdict.Wrong)]
         public void Caught_CardGoesBackToTheirHand(float at, double late, SheriffVerdict want)
         {
-            var m = hands[2]; int id = m.Hand[2].Id; Carry(m, R, HandAction.TouchNape); Run(at); Assert.IsTrue(g.Blow(0, late)); ToPointing(); g.Accuse(2); Assert.AreEqual(want, g.Verdict); bool back = want == SheriffVerdict.Right; Assert.AreEqual(back ? id : 0, g.Returned); Assert.AreEqual(back, m.Hand.Any(c => c.Id == id)); Assert.AreEqual(back ? 7 : 6, m.Hand.Count); Assert.AreEqual(back ? 0 : 1, m.Hidden.Count); EveryCardOnce();
+            var m = hands[2]; int id = m.Hand[2].Id; Carry(m); Run(at); Assert.IsTrue(g.Blow(0, late)); ToPointing(); g.Accuse(2); Assert.AreEqual(want, g.Verdict); bool back = want == SheriffVerdict.Right; Assert.AreEqual(back ? id : 0, g.Returned); Assert.AreEqual(back, m.Hand.Any(c => c.Id == id)); Assert.AreEqual(back ? 7 : 6, m.Hand.Count); Assert.AreEqual(back ? 0 : 1, m.Hidden.Count); EveryCardOnce();
             Run(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(0, g.Returned); Assert.AreEqual(back ? 7 : 6, m.Hand.Count);
         }
 
-        [Test] public void EmptyHand_ChinWithCard_AndSmoke_AreInnocent()
+        [Test] public void EmptyHands_AreInnocent()
         {
-            hands[1].Press(R, HandAction.TouchNape, false, 0); Run(1.2f); Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); Run(5); Carry(hands[2], L, HandAction.TouchChin); Run(1.2f); Assert.AreEqual(SheriffVerdict.Wrong, Judge(2)); Run(5);
-            hands[3].Press(L, HandAction.Smoke, false, hands[3].Now); Run(3); Assert.AreEqual(SheriffVerdict.Wrong, Judge(3));
+            hands[1].Press(Chin, false, 0); Run(1.2f); Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); Run(5); hands[3].Press(Smoke, false, hands[3].Now); Run(3); Assert.AreEqual(SheriffVerdict.Wrong, Judge(3));
         }
-        [Test] public void PointingAtSomeoneElse_IsWrong_EvenWhenAnotherWasHiding() { Carry(hands[2], R, HandAction.TouchNape); Run(1); Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); }
-        [Test] public void TwoHidingAtOnce_EitherIsRight() { Carry(hands[2], R, HandAction.TouchNape); Carry(hands[3], L, HandAction.LowerHand); Run(1); Assert.AreEqual(SheriffVerdict.Right, Judge(3)); }
+        [Test] public void PointingAtSomeoneElse_IsWrong_EvenWhenAnotherWasHiding() { Carry(hands[2]); Run(1); Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); }
+        [Test] public void TwoHidingAtOnce_EitherIsRight() { Carry(hands[2]); Carry(hands[3], Smoke); Run(1); Assert.AreEqual(SheriffVerdict.Right, Judge(3)); }
 
         [Test] public void Whistle_SendsEveryHandHome_AndHoldsThem()
         {
-            Carry(hands[2], R, HandAction.TouchNape); hands[0].Press(L, HandAction.Smoke, false, 0); hands[1].Press(L, HandAction.LowerHand, false, 0); hands[1].Press(R, HandAction.TouchChin, false, 0); hands[3].BeginTouch(hands[3].Hand[0].Id, R, 0); hands[3].BeginDrag(0); Run(1);
+            Carry(hands[2]); hands[0].Press(Smoke, false, 0); hands[1].Press(Chin, false, 0); hands[3].BeginTouch(hands[3].Hand[0].Id, 0); hands[3].BeginDrag(0); Run(1);
             Assert.IsTrue(g.Blow(0)); Run(.4f);
             foreach (var h in hands.Values)
             {
-                Assert.IsTrue(h.Frozen); Assert.AreEqual(7, h.Hand.Count, "牌都还在手里"); Assert.IsNull(h.Touch); Assert.IsNull(h.Flight); Assert.IsFalse(h.Carrying.HasValue); Assert.AreEqual(0, h.Pocket);
-                foreach (var s in new[] { L, R }) { Assert.AreEqual(HandPhase.Holding, h.Phase(s)); foreach (HandAction a in new[] { HandAction.Smoke, HandAction.TouchChin, HandAction.LowerHand, HandAction.TouchNape }) Assert.IsFalse(h.Press(s, a, false, h.Now), "定住时不能动"); }
-                Assert.IsFalse(h.BeginTouch(h.Hand[0].Id, R, h.Now));
+                Assert.IsTrue(h.Frozen); Assert.AreEqual(7, h.Hand.Count, "牌都还在手里"); Assert.IsNull(h.Touch); Assert.IsNull(h.Flight); Assert.IsNull(h.Hiding);
+                Assert.AreEqual(HandPhase.Holding, h.Phase); foreach (var a in new[] { Smoke, Chin }) Assert.IsFalse(h.Press(a, false, h.Now), "定住时不能动");
+                Assert.IsFalse(h.BeginTouch(h.Hand[0].Id, h.Now));
             }
-            Run(SheriffTiming.ShoutSeconds); g.Accuse(1); Run(SheriffTiming.VerdictSeconds + .05f); Assert.AreEqual(SheriffPhase.Watching, g.Phase); Assert.IsTrue(hands[1].Press(L, HandAction.LowerHand, false, hands[1].Now), "判完以后又能动");
+            Run(SheriffTiming.ShoutSeconds); g.Accuse(1); Run(SheriffTiming.VerdictSeconds + .05f); Assert.AreEqual(SheriffPhase.Watching, g.Phase); Assert.IsTrue(hands[1].Press(Chin, false, hands[1].Now), "判完以后又能动");
         }
         [Test] public void AlreadyHiddenAndPlayedCards_StayWhereTheyAre()
         {
-            var m = hands[2]; Carry(m, R, HandAction.LowerHand); Run(2.1f); m.Release(R, HandAction.LowerHand, m.Now); Run(.3f); m.BeginTouch(m.Hand[0].Id, R, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); g.Blow(0); Run(.5f); Assert.AreEqual(1, m.Hidden.Count); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(5, m.Hand.Count);
+            var m = hands[2]; Carry(m); Run(2.1f); m.Release(Chin, true, m.Now); Run(.3f); m.BeginTouch(m.Hand[0].Id, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); g.Blow(0); Run(.5f); Assert.AreEqual(1, m.Hidden.Count); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(5, m.Hand.Count);
         }
 
         [Test] public void OnlyTheSheriff_OnlyOnce_AndOnlyWhilePointing()
@@ -64,24 +63,24 @@ namespace Paws.Tests.App
         [Test] public void Wrong_WaitsTwoSeconds_RightDoesNot()
         {
             Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); Run(SheriffTiming.VerdictSeconds + .05f); Assert.IsFalse(g.CanBlow(0)); Run(1.8f); Assert.IsFalse(g.CanBlow(0)); Run(.3f); Assert.IsTrue(g.CanBlow(0));
-            Carry(hands[2], R, HandAction.TouchNape); Run(1); Assert.AreEqual(SheriffVerdict.Right, Judge(2)); Run(SheriffTiming.VerdictSeconds + .05f); Assert.IsTrue(g.CanBlow(0)); Assert.AreEqual(7, hands[2].Hand.Count, "牌退回手里");
+            Carry(hands[2]); Run(1); Assert.AreEqual(SheriffVerdict.Right, Judge(2)); Run(SheriffTiming.VerdictSeconds + .05f); Assert.IsTrue(g.CanBlow(0)); Assert.AreEqual(7, hands[2].Hand.Count, "牌退回手里");
         }
         [Test] public void Wrong_DrawsOne_AndKeepsTheBadge()
         {
             g.PassBadge = true; var top = pile.Cards.Last(); Judge(1); Assert.AreEqual(1, g.Fined); Assert.AreSame(top, hands[0].Hand.Last()); Assert.AreEqual(8, hands[0].Hand.Count); Assert.AreEqual(51, pile.Count); Assert.IsTrue(hands.Where(h => h.Key != 0).All(h => h.Value.Hand.Count == 7)); EveryCardOnce();
-            Run(5); Assert.AreEqual(0, g.Sheriff); Assert.IsTrue(hands[0].BeginTouch(top.Id, R, hands[0].Now), "摸来的牌能照常用"); hands[0].BeginDrag(hands[0].Now); hands[0].EndTouch(true, hands[0].Now); Assert.AreEqual(7, hands[0].Hand.Count); EveryCardOnce();
+            Run(5); Assert.AreEqual(0, g.Sheriff); Assert.IsTrue(hands[0].BeginTouch(top.Id, hands[0].Now), "摸来的牌能照常用"); hands[0].BeginDrag(hands[0].Now); hands[0].EndTouch(true, hands[0].Now); Assert.AreEqual(7, hands[0].Hand.Count); EveryCardOnce();
         }
         [Test] public void RightOrNobody_DrawsNothing()
         {
-            Carry(hands[2], R, HandAction.TouchNape); Run(1); Judge(2); Assert.AreEqual(0, g.Fined); Run(5); g.Blow(0); Run(SheriffTiming.ShoutSeconds + SheriffTiming.PointSeconds + .1f); Assert.AreEqual(SheriffVerdict.NoOne, g.Verdict); Assert.AreEqual(0, g.Fined); Assert.AreEqual(7, hands[0].Hand.Count); Assert.AreEqual(52, pile.Count);
+            Carry(hands[2]); Run(1); Judge(2); Assert.AreEqual(0, g.Fined); Run(5); g.Blow(0); Run(SheriffTiming.ShoutSeconds + SheriffTiming.PointSeconds + .1f); Assert.AreEqual(SheriffVerdict.NoOne, g.Verdict); Assert.AreEqual(0, g.Fined); Assert.AreEqual(7, hands[0].Hand.Count); Assert.AreEqual(52, pile.Count);
         }
         [Test] public void EmptyPile_OrFineOff_DrawsNothing() { g.FineCards = 0; Judge(1); Assert.AreEqual(52, pile.Count); Run(5); g.FineCards = 1; while (pile.Take() != null) { } Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); Assert.AreEqual(0, g.Fined); Assert.AreEqual(7, hands[0].Hand.Count); }
         [Test] public void NobodyPointed_RunsOut() { g.Blow(0); ToPointing(); g.AimAt(1); Run(SheriffTiming.PointSeconds + .05f); Assert.AreEqual(SheriffVerdict.NoOne, g.Verdict); Assert.AreEqual(-1, g.Target); Run(SheriffTiming.VerdictSeconds + .05f); Assert.IsFalse(hands[1].Frozen); Assert.IsFalse(g.CanBlow(0)); }
         [Test] public void Badge_StaysUnlessPassingIsOn([Values(false, true)] bool pass)
         {
-            g.PassBadge = pass; Judge(1); Run(5); Assert.AreEqual(0, g.Sheriff, "指错了不换人"); Carry(hands[2], R, HandAction.TouchNape); Run(1); Judge(2); Run(SheriffTiming.VerdictSeconds + .05f); Assert.AreEqual(pass ? 2 : 0, g.Sheriff); Assert.AreEqual(pass, g.CanBlow(2));
+            g.PassBadge = pass; Judge(1); Run(5); Assert.AreEqual(0, g.Sheriff, "指错了不换人"); Carry(hands[2]); Run(1); Judge(2); Run(SheriffTiming.VerdictSeconds + .05f); Assert.AreEqual(pass ? 2 : 0, g.Sheriff); Assert.AreEqual(pass, g.CanBlow(2));
         }
-        [Test] public void OldEvidence_DoesNotLeakIntoTheNextWhistle() { Carry(hands[2], R, HandAction.TouchNape); Run(1); Judge(2); Run(4); Assert.AreEqual(SheriffVerdict.Wrong, Judge(2)); }
+        [Test] public void OldEvidence_DoesNotLeakIntoTheNextWhistle() { Carry(hands[2]); Run(1); Judge(2); Run(4); Assert.AreEqual(SheriffVerdict.Wrong, Judge(2)); }
 
         /// <summary>陪练当警长，和一桌陪练玩 20 分钟：会抓对也会抓错，从不卡住，也不会指自己。</summary>
         [Test] public void BotSheriff_PlaysOn([Values(false, true)] bool pass)

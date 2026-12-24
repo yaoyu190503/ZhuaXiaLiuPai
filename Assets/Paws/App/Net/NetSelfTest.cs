@@ -1,6 +1,7 @@
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -27,10 +28,10 @@ namespace Paws.App
         void Start()
         {
             if (float.TryParse(Arg("-netLag"), out float lag)) { NetPipe.Lag = lag; NetPipe.Jitter = lag / 2; } dir = Arg("-netSelfTest"); share = Arg("-netShare") ?? dir; host = Arg("-netRole") != "guest"; Directory.CreateDirectory(dir); Directory.CreateDirectory(share); InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d); keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse"); keys.MakeCurrent(); mouse.MakeCurrent();
+            HandsPerformer.Peace = true; foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d); keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse"); keys.MakeCurrent(); mouse.MakeCurrent();
             Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + s); } }; app = FlowRunner.Ensure(); StartCoroutine(Guard());
         }
-        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(170); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
+        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(270); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
         void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(dir, "result.txt"), log); }
         void Expect(string what, bool ok) { if (!ok) errors++; Say((ok ? "通过 " : "失败 ") + what + (ok || T == null || T.Round == null ? "" : $"　现在：{G.Phase} 轮到 {G.Turn} 桌上 {G.Number} 警长 {T.Sheriff.Game.Sheriff} {T.Sheriff.Game.Phase}")); }
         IEnumerator Until(string what, Func<bool> done, float most) { for (float t = 0; !done() && t < most; t += Time.unscaledDeltaTime) yield return null; Expect(what, done()); }
@@ -52,11 +53,14 @@ namespace Paws.App
         IEnumerator Tap(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return Wait(.05f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.05f); }
 
         TableScene T; RoundGame G => T.Round.Game; int Me => T.Round.Me; HandsModel M(int seat) => ((HandsController)T.Hands.First(h => h.Setup.Seat == seat)).Model; HandsController Mine => (HandsController)T.Hands.First(h => h.Setup.IsLocal);
-        bool MyChance { get { var m = M(Me); return G.Phase == RoundPhase.Play && G.Turn == Me && !T.Round.Paused && !m.Frozen && m.Touch == null && m.Flight == null && !m.Carrying.HasValue; } }
+        bool MyChance { get { var m = M(Me); return G.Phase == RoundPhase.Play && G.Turn == Me && !T.Round.Paused && !m.Frozen && m.Touch == null && m.Flight == null && m.Hiding == null; } }
         /// <summary>不用鼠标，直接打一张能打的，没有就摸。走的是和鼠标一样的操作，一样会发给房主。</summary>
-        void PlayQuick() { if (!MyChance) return; var m = M(Me); if (!G.CanPlay(Me)) { G.Draw(Me); return; } var c = m.Hand.First(x => G.Fits(Me, x)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } }
+        void PlayQuick() { if (!MyChance) return; var m = M(Me); if (!G.CanPlay(Me)) { G.Draw(Me); return; } var c = m.Hand.First(x => G.Fits(Me, x)); if (m.BeginTouch(c.Id, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } }
         /// <summary>平时有人打响铃牌，替自己拍一下，不耽误别的检查。专门查抢铃时关掉。</summary>
-        bool autoSlap = true; void LateUpdate() { if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
+        /// <summary>本来就该认得的牌：打到桌上过的、被抓时亮给全桌看的、从我手里抽走的。</summary>
+        readonly HashSet<int> fair = new HashSet<int>();
+        void Watch() { foreach (var c in G.Table) fair.Add(c.Id); if (T.Sheriff.Game.Returned > 0) fair.Add(T.Sheriff.Game.Returned); if (G.Trick.Card > 0 && G.Trick.From == Me) fair.Add(G.Trick.Card); foreach (var c in M(Me).Hand) fair.Add(c.Id); }
+        bool autoSlap = true; void LateUpdate() { if (T != null && T.Round != null && G.Phase == RoundPhase.Play) Watch(); if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
         /// <summary>等到轮到真人、没人在抢铃：接下来十几秒没人出牌，手不会忽然被定住。</summary>
         IEnumerator Calm() { for (float t = 0; t < 60; t += Time.unscaledDeltaTime) { bool person = G.Turn == 0 || G.Turn == 1; if (G.Phase == RoundPhase.Play && !G.Bell.On && person && G.Clock < 5 && !T.Round.Paused) yield break; if (person && G.Clock >= 5) PlayQuick(); yield return null; } }
         string Sum() => G.Winner + "|" + string.Join(",", G.Table.Select(c => c.Id + ":" + c.Face.ArtName)) + "|" + T.Pile.Count + "|" + string.Join(";", G.Seats.Select(s => string.Join(",", M(s).Hand.Select(c => c.Id)) + "/" + string.Join(",", M(s).Hidden.Select(c => c.Id))));
@@ -87,10 +91,24 @@ namespace Paws.App
             // 语音：两边都说一秒，两边都听得到
             FakeMic.Speak = true; yield return Wait(1.2f); FakeMic.Speak = false; yield return Wait(.6f); Expect("听得到对方说话 " + voices + " 包", voices > 25); Expect("语音走的快路", ((NetRoomService)app.Rooms).FastVoice);
 
+            // 客人现在是警长：按 D 藏不了。然后房主把警徽要过来，客人才能藏
+            var guest = M(1); int hidden = 0; yield return Calm(); if (!host) { InputSystem.QueueStateEvent(keys, new KeyboardState(Key.D)); yield return Wait(.6f); Expect("当警长时藏不了牌", guest.Hiding == null); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.3f); Tell("tried", ""); }
+            else { yield return Until("客人试过了", () => Told("tried") != null, 40); T.Sheriff.Game.Appoint(0); }
+            yield return Until("警徽先给房主", () => T.Sheriff.Game.Sheriff == 0, 10);
+
             // 客人用真的键盘藏一张牌（末尾带着的那张），房主那边也要看到藏好了
-            var guest = M(1); int hidden = 0;
-            yield return Calm(); if (!host) { yield return Until("手空着", () => !guest.Frozen && guest.Touch == null && !T.Round.Paused, 20); var c = guest.Hand[1]; guest.BeginTouch(c.Id, HandSide.Left, guest.Now); guest.EndTouch(false, guest.Now); Tell("hiding", ""); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D)); yield return Wait(1); yield return Shot("自己在藏牌"); yield return Wait(1.3f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.3f); Tell("hidden", guest.Hidden.Count.ToString()); }
-            else { yield return Until("看得到朋友在做动作", () => guest[HandSide.Left].Action == HandAction.TouchNape, 30); yield return Wait(.8f); yield return Aim(() => T.Table.SeatRoot(1).TransformPoint(new Vector3(0, 1.15f, 0))); yield return Shot("看朋友藏牌"); yield return Until("他藏完了", () => Told("hidden") != null, 12); yield return Wait(.4f); int.TryParse(Told("hidden"), out hidden); Expect("藏了几张，两边一样 " + hidden, guest.Hidden.Count == hidden && hidden == 1); }
+            yield return Calm(); if (!host) { yield return Until("手空着", () => !guest.Frozen && guest.Touch == null && !T.Round.Paused, 20); var c = guest.Hand[1]; guest.BeginTouch(c.Id, guest.Now); guest.EndTouch(false, guest.Now); Tell("hiding", ""); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.D)); yield return Wait(1); yield return Shot("自己在藏牌"); yield return Wait(1.3f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.3f); Tell("hidden", guest.Hidden.Count.ToString()); }
+            else { yield return Until("看得到朋友在做动作", () => guest.Paw.Action == HandAction.TouchChin, 30); yield return Wait(.8f); yield return Aim(() => T.Table.SeatRoot(1).TransformPoint(new Vector3(0, 1.15f, 0))); yield return Shot("看朋友藏牌"); yield return Until("他藏完了", () => Told("hidden") != null, 12); yield return Wait(.4f); int.TryParse(Told("hidden"), out hidden); Expect("藏了几张，两边一样 " + hidden, guest.Hidden.Count == hidden && hidden == 1); }
+
+            if (host) T.Sheriff.Game.Appoint(1); yield return Until("警徽还给客人", () => T.Sheriff.Game.Sheriff == 1, 10);
+
+            // 客人用鼠标右键揍房主，房主再揍回去：两边都看到拳头和淤青
+            float Blue(int seat) { var f = ((HandsController)T.Hands.First(h => h.Setup.Seat == seat)).Setup.Rig.Head.GetComponentInChildren<Paws.Shared.IBruise>(true); return Mathf.Max(f.Left(-1), f.Left(1)); }
+            foreach (int who in new[] { 1, 0 })
+            {
+                Tell("punch_" + who + "_" + host, ""); yield return Until("两边都准备好看拳头", () => Told("punch_" + who + "_" + !host) != null, 45); int to = 1 - who; if (Me == who) { yield return Calm(); yield return Aim(() => T.Table.SeatRoot(to).TransformPoint(new Vector3(0, 1.12f, .04f))); foreach (bool down in new[] { true, false }) { InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Right, down)); yield return null; yield return null; } }
+                yield return Until((Me == who ? "我揍了 " : "被揍了，来自 ") + (Me == who ? to : who), () => M(who).Paw.Target == to, 40); yield return Until("座位 " + to + " 脸上青了", () => Blue(to) > 0, 3); yield return Shot(Me == who ? "我揍他" : "他揍我"); yield return Wait(1);
+            }
 
             // 用鼠标拖一张牌出去；对方看得到牌举起来
             for (float t = 0; t < 40 && !(MyChance && G.CanPlay(Me)); t += Time.unscaledDeltaTime) { if (MyChance) PlayQuick(); yield return null; }
@@ -103,7 +121,7 @@ namespace Paws.App
             Tell("bell_ready_" + host, ""); yield return Until("两边都准备好抢铃", () => Told("bell_ready_" + !host) != null, 45); autoSlap = false;
             for (float t = 0; !G.Bell.On && t < 60; t += Time.unscaledDeltaTime)
             {
-                if (G.Phase == RoundPhase.Play && G.Clock > .4f && !T.Round.Paused) for (int s = 0; s < 4; s++) { if (s != G.Turn || (s != Me && !(host && s > 1))) continue; var who = M(s); var ring = who.Hand.FirstOrDefault(c => c.Known && c.Face.Kind == CardKind.Bell && G.Fits(c.Face.Number)); if (ring != null && !who.Frozen && who.Touch == null && !who.Carrying.HasValue) { if (s == Me) { who.BeginTouch(ring.Id, HandSide.Right, who.Now); who.BeginDrag(who.Now); who.EndTouch(true, who.Now); } else who.PlayNow(ring, who.Now); } else if (s == Me) PlayQuick(); }
+                if (G.Phase == RoundPhase.Play && G.Clock > .4f && !T.Round.Paused) for (int s = 0; s < 4; s++) { if (s != G.Turn || (s != Me && !(host && s > 1))) continue; var who = M(s); var ring = who.Hand.FirstOrDefault(c => c.Known && c.Face.Kind == CardKind.Bell && G.Fits(c.Face.Number)); if (ring != null && !who.Frozen && who.Touch == null && who.Hiding == null) { if (s == Me) { who.BeginTouch(ring.Id, who.Now); who.BeginDrag(who.Now); who.EndTouch(true, who.Now); } else who.PlayNow(ring, who.Now); } else if (s == Me) PlayQuick(); }
                 yield return null;
             }
             Expect("有人打出响铃牌", G.Bell.On); yield return Wait(.3f); yield return Shot("准备抢铃"); yield return Until("铃响了", () => G.Bell.Phase == BellPhase.Slap, 5); yield return Until("看准了再拍", () => G.Bell.Clock > (host ? .95f : .22f) || G.Bell.Phase != BellPhase.Slap, 3); yield return Tap(Key.Space); Expect("拍到了，" + G.Bell.TimeOf(Me) + " 毫秒", G.Bell.TimeOf(Me) > 0); yield return Shot("拍下去");
@@ -113,19 +131,19 @@ namespace Paws.App
             Tell("caught_ready_" + host, ""); yield return Until("两边都准备好抓人", () => Told("caught_ready_" + !host) != null, 45); var law = T.Sheriff.Game; var thief = M(0);
             if (host)
             {
-                yield return Calm(); yield return Until("手空着", () => !thief.Frozen && thief.Touch == null && !T.Round.Paused, 20); var c = thief.Hand[1]; thief.BeginTouch(c.Id, HandSide.Left, thief.Now); thief.EndTouch(false, thief.Now); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D));
+                yield return Calm(); yield return Until("手空着", () => !thief.Frozen && thief.Touch == null && !T.Round.Paused, 20); var c = thief.Hand[1]; thief.BeginTouch(c.Id, thief.Now); thief.EndTouch(false, thief.Now); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.D));
                 yield return Until("被哨声打断", () => law.Phase == SheriffPhase.Shout, 4); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Shot("被抓现场");
             }
             else
             {
-                yield return Until("看到房主在藏牌", () => thief[HandSide.Left].Hides, 30); yield return Wait(.5f); Expect("能吹哨", law.CanBlow(Me)); yield return Tap(Key.F); yield return Until("哨响了", () => law.Phase == SheriffPhase.Shout, 3); yield return Until("可以指人", () => law.Phase == SheriffPhase.Pointing, 4); yield return Aim(() => T.Table.SeatRoot(0).TransformPoint(new Vector3(0, 1.2f, 0))); yield return Shot("我在指人"); yield return Tap(Key.Digit1 + T.Sheriff.Others.IndexOf(0));
+                yield return Until("看到房主在藏牌", () => thief.Hiding != null, 30); yield return Wait(.5f); Expect("能吹哨", law.CanBlow(Me)); yield return Tap(Key.F); yield return Until("哨响了", () => law.Phase == SheriffPhase.Shout, 3); yield return Until("可以指人", () => law.Phase == SheriffPhase.Pointing, 4); yield return Aim(() => T.Table.SeatRoot(0).TransformPoint(new Vector3(0, 1.2f, 0))); yield return Shot("我在指人"); yield return Tap(Key.Digit1 + T.Sheriff.Others.IndexOf(0));
             }
             yield return Until("判了：指对了", () => law.Phase == SheriffPhase.Verdict && law.Verdict == SheriffVerdict.Right && law.Target == 0, 9); Expect("被抓的牌回到房主手里", law.Returned > 0 && thief.Hand.Any(c => c.Id == law.Returned)); yield return Wait(.4f); yield return Shot("判完"); yield return Until("警徽到了房主面前", () => law.Sheriff == 0 && law.Phase == SheriffPhase.Watching, 8);
             Say("延迟 " + app.Rooms.GetType().Name + " " + ((NetRoomService)app.Rooms).Ping + " 毫秒");
 
             // 两边都加快打完
-            Time.timeScale = 4; for (float t = 0; t < 60 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
-            if (!host) Expect("看不到别人手里的牌", T.Hands.Where(h => h.Setup.Seat != Me).All(h => M(h.Setup.Seat).Hand.All(c => !c.Known)));
+            Time.timeScale = 4; for (float t = 0; t < 130 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
+            if (!host) { var leaked = T.Hands.Where(h => h.Setup.Seat != Me).SelectMany(h => M(h.Setup.Seat).Hand).Where(c => c.Known && !fair.Contains(c.Id)).Select(c => c.Id + ":" + c.Face.ArtName).ToArray(); Expect("除了亮出来过的 " + fair.Count + " 张，认不出别人手里的牌 " + string.Join(",", leaked), leaked.Length == 0); }
             yield return Until("去结算", () => app.Page is ResultPage, 20); yield return Shot("结算"); yield return Click("Btn_再来一局"); yield return Until("回到候场", () => app.Page is LobbyPage && app.Rooms.Room.Phase == RoomPhase.Lobby, 15); yield return Shot("又在候场");
 
             // 第二局：房主中途走掉

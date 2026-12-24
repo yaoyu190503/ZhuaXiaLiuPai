@@ -42,6 +42,20 @@ namespace Paws.Shared
         Vector2 Turn { get; }
     }
 
+    /// <summary>脸上会青一块。side：-1 是动物自己的左脸，1 是右脸。</summary>
+    public interface IBruise
+    {
+        /// <summary>这边脸上挨打的那一点，世界坐标。</summary>
+        Vector3 Spot(int side);
+        void Hit(int side);
+        /// <summary>这边的淤青还剩几秒，没有是 0。</summary>
+        float Left(int side);
+        void Advance(float dt);
+    }
+
+    /// <summary>能被震一下的镜头：自己挨揍时用。x 往右，y 往上，单位是度。</summary>
+    public interface IKnock { void Knock(Vector2 degrees); }
+
     public static class CharacterExtensions
     {
         /// <summary>

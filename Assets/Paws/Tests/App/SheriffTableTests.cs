@@ -26,14 +26,14 @@ namespace Paws.Tests.App
         void Wait(float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) Frame(); }
         void Tap(Key k) { InputSystem.QueueStateEvent(kb, new KeyboardState(k)); Frame(); InputSystem.QueueStateEvent(kb, new KeyboardState()); Frame(); }
         void Point(Vector2 p, bool down) { at = p; InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); Frame(); }
-        void Hide(int seat) { var m = H(seat).Model; m.BeginTouch(m.Hand[3].Id, HandSide.Right, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandSide.Right, HandAction.TouchNape, true, m.Now)); }
+        void Hide(int seat) { var m = H(seat).Model; m.BeginTouch(m.Hand[3].Id, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandAction.TouchChin, true, m.Now)); }
         bool Seen(string name) { var x = d.GetComponentsInChildren<Transform>(true).First(q => q.name == name); return x.gameObject.activeInHierarchy; }
         bool Panel => H(d.Others[0] == 0 ? 1 : 0).GetComponentsInChildren<Canvas>().Length > 0;
 
         [Test] public void SpaceThenClick_CatchesTheHider([Values(4, 5, 6)] int seats)
         {
             Sit(seats); int who = d.Others.First(s => d.View.OnScreen(s, out var m, out _) && m.x > .1f && m.x < .9f); Hide(who); Wait(1.2f); Assert.IsTrue(Seen("Tag")); Assert.IsTrue(Panel);
-            Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); Assert.IsTrue(Seen("Splash")); Wait(.5f); Assert.IsFalse(Panel, "叫停时不显示按键面板"); foreach (HandsController h in t.Hands) Assert.AreEqual(HandAction.None, h.Model[HandSide.Right].Action);
+            Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); Assert.IsTrue(Seen("Splash")); Wait(.5f); Assert.IsFalse(Panel, "叫停时不显示按键面板"); foreach (HandsController h in t.Hands) Assert.AreEqual(HandAction.None, h.Model.Paw.Action);
             Wait(.8f); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.IsTrue(Seen("Point")); Assert.IsFalse(Seen("Splash")); Assert.IsFalse(Seen("Ring"));
             d.View.OnScreen(who, out var mid, out var size); var cam = t.Cam.Camera; Point(cam.ViewportToScreenPoint(mid), false); Assert.AreEqual(who, d.Game.Aim); Assert.IsTrue(Seen("Ring")); Point(cam.ViewportToScreenPoint(mid - new Vector2(0, size.y * .5f)), false); Assert.AreEqual(who, d.Game.Aim);
             Wait(.5f); Pointed(who); Point(at, true); Point(at, false); Assert.AreEqual(SheriffVerdict.Right, d.Game.Verdict); Assert.IsTrue(Seen("Verdict")); Assert.AreEqual(1, d.CaughtRight);
@@ -44,7 +44,7 @@ namespace Paws.Tests.App
         /// <summary>警长的食指真的朝着那个人，手臂不穿过自己的头。</summary>
         void Pointed(int who)
         {
-            var c = H(d.Game.Sheriff); if (c.Setup.IsLocal) c.ShowPublic(true); var rig = c.Setup.Rig; var goal = d.RootOf(who).TransformPoint(new Vector3(0, 1.10f, .06f)); var side = rig.Root.InverseTransformPoint(goal).x < HandsTuning.PointLeftFrom ? HandSide.Left : HandSide.Right; var arm = rig.Arm(side);
+            var c = H(d.Game.Sheriff); if (c.Setup.IsLocal) c.ShowPublic(true); var rig = c.Setup.Rig; var goal = d.RootOf(who).TransformPoint(new Vector3(0, 1.10f, .06f)); var arm = rig.Arm(HandSide.Right);
             Assert.Less(Vector3.Angle(arm.Palm.forward, goal - arm.Palm.position), 4f, "手指的方向"); Assert.Greater(Vector3.Distance(arm.Palm.position, rig.Head.position), .28f); if (!c.Setup.IsLocal) return;
             c.ShowPublic(false); var v = t.Cam.Camera.WorldToViewportPoint(arm.Palm.position); Assert.That(v.x, Is.InRange(.02f, .98f), "自己看得到指人的手"); Assert.That(v.y, Is.InRange(0f, 1f)); Assert.Less(Vector3.Angle(arm.Palm.forward, goal - arm.Palm.position), 4f, "自己眼里也指得准");
         }

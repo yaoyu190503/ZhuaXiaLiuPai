@@ -222,6 +222,8 @@ namespace Paws.Characters
         }
 
         /// <summary>眼睛摆在头上哪里。眼珠和眼皮是单独的零件（见 EyeLife），这样才能转、能眨。side 是 1 右 -1 左。</summary>
+        /// <summary>挨揍的那一点：眼睛外下方的颧骨上，头部坐标。</summary>
+        public Vector3 CheekAt(int side) { var e = Plan.Eye; return Face((e.At.x + e.R * .45f) * side, e.At.y - e.R * 1.15f); }
         public Matrix4x4 EyeAt(int side)
         {
             var e = Plan.Eye; return Matrix4x4.TRS(Face(e.At.x * side, e.At.y) + Vector3.back * e.R * e.Sink, Quaternion.Euler(0, e.Yaw * side, 0), new Vector3(e.Wide, e.Tall, 1) * e.R);
