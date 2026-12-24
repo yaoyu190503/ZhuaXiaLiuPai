@@ -8,7 +8,7 @@ namespace Paws.Core
     public static class SheriffTiming
     {
         /// <summary>哨声和“抓住了”停多久。这段时间里大家的手已经收回原位。</summary>
-        public const float ShoutSeconds = 1.3f;
+        public const float ShoutSeconds = 1.15f;
         /// <summary>警长最多想多久，到时间没指人就算没抓到，不罚。制作人 2026-12-24 定的 5 秒。</summary>
         public const float PointSeconds = 5f;
         /// <summary>对错亮多久，然后大家恢复行动。</summary>
