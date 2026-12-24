@@ -1,0 +1,94 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using Paws.Core;
+using Paws.Hands;
+using Paws.Shared;
+
+namespace Paws.App
+{
+    /// <summary>
+    /// 只在开发版里有。用 -roundSelfTest 文件夹 启动程序，会用模拟的键鼠从抽身份打起：点牌、拖牌、拖错、摸牌，
+    /// 然后加快到 5 倍打到有人赢，再去结算页。截图和结果写进那个文件夹（result.txt），约一分钟后自己退出。退出码 0 表示全部通过。
+    /// </summary>
+    public sealed class RoundSelfTest : MonoBehaviour
+    {
+        string dir, log = ""; int errors, shots; Keyboard keys; Mouse mouse; float loud; readonly float[] heard = new float[1024];
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-roundSelfTest"); if (i < 0 || i + 1 >= a.Length) return;
+            var t = new GameObject("RoundSelfTest").AddComponent<RoundSelfTest>(); t.dir = a[i + 1]; DontDestroyOnLoad(t.gameObject);
+        }
+        void Start()
+        {
+            Directory.CreateDirectory(dir); Application.runInBackground = true; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; keys = InputSystem.AddDevice<Keyboard>("SelfTestKeys"); mouse = InputSystem.AddDevice<Mouse>("SelfTestMouse");
+            Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + s); } }; StartCoroutine(Guard());
+        }
+        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(200); Say("超时"); Application.Quit(3); }
+        void Update() { AudioListener.GetOutputData(heard, 0); foreach (float v in heard) loud = Mathf.Max(loud, Mathf.Abs(v)); }
+
+        void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(dir, "result.txt"), log); }
+        void Expect(string what, bool ok) { if (!ok) errors++; Say((ok ? "通过 " : "失败 ") + what + (ok || D == null ? "" : $"　现在：{G.Phase} 轮到 {G.Turn} 桌上 {G.Number} 警长 {D.Sheriff.Game.Sheriff}")); }
+        TableScene T; RoundDirector D => T != null ? T.Round : null; RoundGame G => D.Game;
+        HandsController H(int seat) => HandsController.All.First(h => h != null && h.Setup.Seat == seat);
+        static WaitForSecondsRealtime Wait(float s) => new WaitForSecondsRealtime(s);
+        IEnumerator Tap(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return Wait(.05f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.05f); }
+        Vector2 at; IEnumerator Point(Vector2 p, bool down) { at = p; InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); yield return null; yield return null; }
+        static Vector2 Nobody => new Vector2(Screen.width * .5f, Screen.height * .46f);
+        /// <summary>鼠标一动头也跟着转，所以边移边对。</summary>
+        IEnumerator Aim(Func<Vector3> target, bool down = false) { for (int i = 0; i < 45; i++) { Vector2 p = D.Cam.WorldToScreenPoint(target()); yield return Point(Vector2.Lerp(at, p, .22f), down); } }
+        IEnumerator Click(Func<Vector3> target) { yield return Aim(target); yield return Point(at, true); yield return Point(at, false); }
+        IEnumerator Until(Func<bool> done, float most) { for (float t = 0; !done() && t < most; t += Time.unscaledDeltaTime) yield return null; }
+        IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
+        IEnumerator Table(int seats, int seed) { var s = TableSession.Default(seats); s.FullRound = true; s.Seed = seed; TableSession.Current = s; T = null; SceneManager.LoadScene(PawsScenes.Table); yield return null; yield return Until(() => { T = FindFirstObjectByType<TableScene>(); return D != null; }, 20); }
+        /// <summary>抓住牌的左上角（数字那里，不会被旁边的牌挡住），拖到桌上松手。</summary>
+        IEnumerator Drag(CardItem c, string shot = null)
+        {
+            Vector3 Corner() { var p = H(0).Fan.PoseOf(c); return p.position + p.rotation * new Vector3(-.030f, .045f, 0); }
+            yield return Aim(Corner); yield return Point(at, true); var from = at; var to = new Vector2(Screen.width * .5f, Screen.height * .56f); for (int i = 1; i <= 14; i++) yield return Point(Vector2.Lerp(from, to, i / 14f), true); yield return Wait(.15f); if (shot != null) yield return Shot(shot); yield return Point(to, false); yield return Point(Nobody, false);
+        }
+        static bool On(string page) { var p = Paws.Flow.FlowRunner.Ensure().Page; return p != null && p.GetType().Name == page; }
+
+        IEnumerator Walk()
+        {
+            yield return Wait(.5f); yield return Table(4, 12); GameSettings.Current.Volume = .12f; Expect("开局先抽身份", D != null && G.Phase == RoundPhase.Roles && G.RoleCount == 4); yield return Point(Nobody, false); yield return Wait(1.0f); yield return Shot("抽身份");
+            yield return Tap(Key.Space); Expect("还没有警长，按空格没用", D.Sheriff.Game.Phase == SheriffPhase.Watching); int pick = Enumerable.Range(0, 4).First(i => G.TakenBy(i) < 0); yield return Click(() => D.Roles.CardAt(pick).position); Expect("点哪张就抽到哪张", G.SlotOf(0) == pick); yield return Wait(.4f); yield return Shot("抽好了");
+            yield return Until(() => G.Phase == RoundPhase.Reveal, 20); Expect("大家都抽完，一起翻开", G.Phase == RoundPhase.Reveal); yield return Wait(1.2f); yield return Shot("翻开身份"); int boss = G.Sheriff; Expect("警徽摆到抽到警长的人面前，座位 " + (boss + 1), D.Sheriff.Game.Sheriff == boss);
+            yield return Until(() => G.Phase == RoundPhase.Deal, 5); yield return Wait(1f); yield return Shot("发牌"); yield return Until(() => G.Phase == RoundPhase.Play, 5); Expect("警长先出牌", G.Turn == boss);
+
+            // 等到轮到自己
+            loud = 0; int before = G.Table.Count; yield return Until(() => G.Table.Count > before || D.MyTurn, 25); if (!D.MyTurn) { yield return Wait(.6f); Expect("陪练自己打出了一张，桌上是 " + G.Number, G.Table.Count > before && D.Slaps > 0); Expect("听得到牌声，音量 " + loud.ToString("0.000"), loud > .004f); yield return Shot("陪练出牌"); }
+            yield return Until(() => D.MyTurn && !D.Paused && G.CanPlay(0) && H(0).Model.Hand.Any(c => !G.Fits(c.Face.Number)), 90); Expect("轮到自己了，桌上是 " + G.Number, D.MyTurn); D.AutoPlay = false; foreach (var h in HandsController.All) h.AutoPerform = false; yield return Wait(.5f); yield return Shot("轮到你");
+            var m = H(0).Model; var bad = m.Hand.First(c => !G.Fits(c.Face.Number)); var good = m.Hand.First(c => G.Fits(c.Face.Number)); int had = m.Hand.Count; yield return Drag(bad, "拖了不能出的"); Expect("数字不挨着就退回来：" + m.TopText(), m.Hand.Count == had && D.MyTurn && m.TopText().Contains("只能接")); yield return Wait(.6f);
+            yield return Tap(Key.E); Expect("手里有能出的，不让摸", m.Hand.Count == had && D.MyTurn); yield return Shot("不让摸"); int slaps = D.Slaps; yield return Drag(good, "拖了能出的"); Expect("打出去了，轮到左手边", m.Hand.Count == had - 1 && G.Turn == D.Sheriff.Others[0] && G.Number == good.Face.Number); yield return Wait(.6f); Expect("落桌一声", D.Slaps == slaps + 1); yield return Shot("打出去了");
+            yield return Tap(Key.E); Expect("没轮到不能摸", m.Hand.Count == had - 1);
+
+            // 菜单里时间停住
+            D.AutoPlay = true; yield return Tap(Key.Escape); yield return Wait(.2f); float left = G.Left; yield return Wait(1.2f); Expect("开着菜单，回合停住", D.InputBlocked && Mathf.Approximately(left, G.Left)); yield return Tap(Key.Escape); yield return Wait(.2f); Expect("关上菜单接着打", !D.InputBlocked);
+
+            // 加快打完：自己有能出的就出，没有就按 E
+            foreach (var h in HandsController.All) h.AutoPerform = true; Time.timeScale = 5; int mine = 0, drew = 0, turns = G.Turns; float worst = 0, asked = 0; bool drawShot = false;
+            for (float t = 0; G.Phase != RoundPhase.Over && t < 100; t += Time.unscaledDeltaTime)
+            {
+                worst = Mathf.Max(worst, Time.unscaledDeltaTime); if (D.Sheriff.Game.Phase == SheriffPhase.Pointing && D.Sheriff.IsMe(D.Sheriff.Game.Sheriff)) D.Sheriff.Game.Accuse(D.Sheriff.Others[0]);
+                if (D.MyTurn && !D.Paused && G.Clock > .5f && Time.unscaledTime > asked) { asked = Time.unscaledTime + .25f; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null) { if (m.PlayNow(c, m.Now)) mine++; } else { if (!drawShot) { drawShot = true; Time.timeScale = 1; yield return Wait(.3f); yield return Shot("该摸牌了"); int n = m.Hand.Count; yield return Tap(Key.E); Expect("没有能接的，按 E 摸到一张", m.Hand.Count == n + 1); yield return Wait(1.1f); yield return Shot("摸到一张"); Time.timeScale = 5; } else yield return Tap(Key.E); drew++; } }
+                yield return null;
+            }
+            Time.timeScale = 1; Expect("打到有人赢：座位 " + (G.Winner + 1) + "，一共 " + (G.Turns - turns) + " 个回合，自己出了 " + mine + " 张、摸了 " + drew + " 次", G.Phase == RoundPhase.Over && G.Winner >= 0 && H(G.Winner).Model.Hand.Count == 0); int all = T.Pile.Count + HandsController.All.Sum(h => h.Model.Total); Expect("80 张牌一张不少：" + all, all == 80); Say("最长一帧 " + (worst * 1000).ToString("0") + " 毫秒");
+            yield return Wait(1.4f); yield return Shot("赢了"); int win = G.Winner; string name = D.Sheriff.NameOf(win); yield return Point(Nobody, true); yield return Point(Nobody, false); yield return Until(() => On("ResultPage"), 20); Expect("点一下就到结算页", On("ResultPage")); yield return Wait(1); yield return Shot("结算，赢家是" + name);
+
+            // 6 人桌抽身份，抽到一半离开
+            yield return Table(6, 5); yield return Point(Nobody, false); yield return Wait(2.2f); yield return Shot("6人抽身份"); Expect("6 人桌 6 张身份牌", G.RoleCount == 6 && HandsController.All.Count == 6); yield return Tap(Key.Digit3); yield return Until(() => G.Phase == RoundPhase.Play, 30); Expect("6 人桌也开打了", G.Phase == RoundPhase.Play); yield return Wait(2.5f); yield return Shot("6人开打");
+            yield return Table(4, 9); Expect("打到一半换桌，一切从头", G.Phase == RoundPhase.Roles && HandsController.All.Count == 4); Say("走完，问题数 " + errors); yield return Wait(.2f); Application.Quit(errors == 0 ? 0 : 2);
+        }
+    }
+}
+#endif

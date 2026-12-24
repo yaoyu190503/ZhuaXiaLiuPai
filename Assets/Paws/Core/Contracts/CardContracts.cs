@@ -2,19 +2,20 @@ using System.Collections.Generic;
 
 namespace Paws.Core
 {
-    public enum CardSeal { Round = 0, Square = 1 }
-
     /// <summary>常规、私账、响铃、加单、抽牌。</summary>
     public enum CardKind { Normal = 0, Ledger = 1, Bell = 2, Extra = 3, Draw = 4 }
 
-    /// <summary>一种牌面，共 40 种。</summary>
+    /// <summary>
+    /// 一种牌面。规则只看种类和数字。制作人 2026-12-24 定的：没有花色（原来的圆、方去掉了）。
+    /// 同一种牌有 A、B 两幅画，只是画不一样，玩起来没有区别。
+    /// </summary>
     public readonly struct CardFace
     {
-        public readonly CardKind Kind; public readonly CardSeal Seal; public readonly int Number;
-        public CardFace(CardKind kind, CardSeal seal, int number) { Kind = kind; Seal = seal; Number = number; }
-        /// <summary>牌面图片的资源名，例如 Normal_Round_3。美术组导出的 PNG 就叫这个名字。</summary>
-        public string ArtName => Kind + "_" + Seal + "_" + Number;
-        public string DisplayName => CardCatalog.KindName(Kind) + "·" + (Seal == CardSeal.Round ? "圆" : "方") + Number;
+        public readonly CardKind Kind; public readonly int Number; public readonly char Art;
+        public CardFace(CardKind kind, int number, char art = 'A') { Kind = kind; Number = number; Art = art; }
+        /// <summary>牌面图片的资源名，例如 Normal_3_A。美术组导出的 PNG 就叫这个名字。</summary>
+        public string ArtName => Kind + "_" + Number + "_" + Art;
+        public string DisplayName => CardCatalog.KindName(Kind) + Number;
         public override string ToString() => ArtName;
     }
 
@@ -27,7 +28,8 @@ namespace Paws.Core
 
     public static class CardCatalog
     {
-        public const string BackArtName = "Back";
+        public const string BackArtName = "Back", SheriffArtName = "Role_Sheriff", CitizenArtName = "Role_Citizen";
+        public static readonly char[] Arts = { 'A', 'B' };
         public const int DeckSize = 80;
 
         public static string KindName(CardKind k)
@@ -46,17 +48,17 @@ namespace Paws.Core
             return new[] { 1, 2, 3, 4, 5 };
         }
 
-        /// <summary>40 种牌面，每种一次。</summary>
+        /// <summary>40 幅牌面（20 种牌，每种两幅画），每幅一次。</summary>
         public static List<CardFace> AllFaces()
         {
             var list = new List<CardFace>();
             foreach (CardKind k in new[] { CardKind.Normal, CardKind.Ledger, CardKind.Bell, CardKind.Extra, CardKind.Draw })
-                foreach (CardSeal s in new[] { CardSeal.Round, CardSeal.Square })
-                    foreach (int n in Numbers(k)) list.Add(new CardFace(k, s, n));
+                foreach (char a in Arts)
+                    foreach (int n in Numbers(k)) list.Add(new CardFace(k, n, a));
             return list;
         }
 
-        /// <summary>整副 80 张：常规每种 5 张，其余每种 1 张。</summary>
+        /// <summary>整副 80 张：常规牌每幅画 5 张，其余每幅 1 张。</summary>
         public static List<CardItem> BuildDeck()
         {
             var deck = new List<CardItem>(); int id = 1;

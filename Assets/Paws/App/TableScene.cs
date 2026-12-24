@@ -19,6 +19,8 @@ namespace Paws.App
         public DrawPileView PileView { get; private set; }
         /// <summary>警长抓人。双手没接上时是 null。</summary>
         public SheriffDirector Sheriff { get; private set; }
+        /// <summary>一局牌：抽身份、轮流出牌、胜负。动作练习时是 null。</summary>
+        public RoundDirector Round { get; private set; }
         /// <summary>语音聊天。</summary>
         public VoiceTable Voice { get; private set; }
         TableSession session; float began;
@@ -49,6 +51,7 @@ namespace Paws.App
                 if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null, DrawPile = PileView.Top }));
             }
             Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam, Pile);
+            if (session.FullRound) Round = RoundDirector.Create(transform, Table, session, Hands, Cam, Pile, PileView, Sheriff, () => TableSession.Finished?.Invoke(Result()));
             Voice = VoiceTable.Create(transform, session, Rigs, players, Cam, PawsFactories.Voice);
         }
 
@@ -58,8 +61,8 @@ namespace Paws.App
             for (int i = d.Count - 1; i > 0; i--) { int j = r.Next(i + 1); (d[i], d[j]) = (d[j], d[i]); }
             return d;
         }
-        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; if (Sheriff != null) { r.CaughtRight = Sheriff.CaughtRight; r.CaughtWrong = Sheriff.CaughtWrong; } return r; }
-        void Block(bool on) { foreach (var h in Hands) if (h.Setup.IsLocal) h.InputBlocked = on; if (Cam != null) Cam.InputBlocked = on; if (Sheriff != null) Sheriff.InputBlocked = on; }
+        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; if (Sheriff != null) { r.CaughtRight = Sheriff.CaughtRight; r.CaughtWrong = Sheriff.CaughtWrong; } if (Round != null && Round.Game.Winner >= 0) { r.Won = Round.Game.Winner == session.LocalSeat; r.Winner = Sheriff.NameOf(Round.Game.Winner); } return r; }
+        void Block(bool on) { foreach (var h in Hands) if (h.Setup.IsLocal) h.InputBlocked = on; if (Cam != null) Cam.InputBlocked = on; if (Sheriff != null) Sheriff.InputBlocked = on; if (Round != null) Round.InputBlocked = on; }
     }
 
     sealed class FallbackCamera : ISeatCamera

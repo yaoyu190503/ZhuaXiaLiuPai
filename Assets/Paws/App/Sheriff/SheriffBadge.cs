@@ -20,6 +20,7 @@ namespace Paws.App
             var p = Prim.Node(name, star, new Vector3(0, 0, z)); p.gameObject.AddComponent<MeshFilter>().sharedMesh = m; p.gameObject.AddComponent<MeshRenderer>().sharedMaterial = PawsMat.Lit(hex, .45f);
         }
 
+        public void Show(bool on) { if (star.gameObject.activeSelf != on) star.gameObject.SetActive(on); }
         public void PlaceAt(int seat)
         {
             star.SetParent(table.SeatRoot(seat), false); star.localPosition = new Vector3(0, SeatMetrics.TableTop + Height, SeatMetrics.SeatDistance - FromCentre); if (eye == null) return;

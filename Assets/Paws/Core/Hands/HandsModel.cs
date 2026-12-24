@@ -48,14 +48,14 @@ namespace Paws.Core
         readonly List<CardItem> hand = new List<CardItem>(), hidden = new List<CardItem>(), played = new List<CardItem>();
         readonly HandState[] hands = { new HandState(HandSide.Left), new HandState(HandSide.Right) };
         string notice = ""; double noticeUntil;
-        int smokes, emptyActs;
+        int smokes, emptyActs, returned;
 
         public double Now { get; private set; }
         /// <summary>还属于自己的牌，包括正夹在手里做动作的那一张。</summary>
         public IReadOnlyList<CardItem> Hand => hand;
         public IReadOnlyList<CardItem> Hidden => hidden;
         public IReadOnlyList<CardItem> Played => played;
-        public int Total => dealt.Length + drawn.Count;
+        public int Total => dealt.Length + drawn.Count - returned;
         /// <summary>选中的牌，只有本人知道。</summary>
         public CardItem Selected { get; private set; }
         /// <summary>哪只手正夹着牌。没有是 null。</summary>
@@ -68,6 +68,12 @@ namespace Paws.Core
         public bool DropReady;
         /// <summary>按着 Shift，只影响提示文字。</summary>
         public bool ShiftHeld;
+
+        // ---- 正式开局时由 RoundGame 接上 ----
+        /// <summary>这张牌现在能不能打。返回不能的原因，能打就是 null。没接就是练习，随时能打。</summary>
+        public Func<CardItem, string> Rule;
+        /// <summary>打出了一张。</summary>
+        public event Action<CardItem> PlayedOut;
 
         // ---- 鼠标拿牌 ----
         public CardItem Touch { get; private set; }
@@ -96,12 +102,15 @@ namespace Paws.Core
             foreach (var c in drawn) source.Return(c); drawn.Clear();   // 摸来的还给牌堆，不然牌会越来越多
             hand.Clear(); hand.AddRange(dealt); hidden.Clear(); played.Clear();
             foreach (var h in hands) h.Clear();
-            Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = 0; Generation++;
+            Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = returned = 0; Generation++;
             Notify("点击手牌选中，拖到桌面出牌。按住 Shift 加动作键带牌", FirstNoticeSeconds);
         }
 
         /// <summary>从牌堆摸一张，放在牌扇最右边。被警长叫停时也能摸。牌堆空了返回 null。</summary>
         public CardItem Draw(DrawPile pile) { var c = pile.Take(); if (c == null) return null; source = pile; drawn.Add(c); hand.Add(c); return c; }
+
+        /// <summary>桌上的弃牌收回去重洗时，把自己打出的那张交出去。</summary>
+        public bool GiveBack(CardItem c) { if (!played.Remove(c)) return false; returned++; return true; }
 
         // ================= 随时能问的状态 =================
 
@@ -140,7 +149,7 @@ namespace Paws.Core
             return Now - h.Start < HandTiming.ActionSeconds ? HandPhase.Exposed : HandPhase.Settled;
         }
 
-        public TableResult Stats() => new TableResult { Played = played.Count, Hidden = hidden.Count, Remaining = hand.Count, Smokes = smokes, EmptyActs = emptyActs };
+        public TableResult Stats() => new TableResult { Played = played.Count + returned, Hidden = hidden.Count, Remaining = hand.Count, Smokes = smokes, EmptyActs = emptyActs };
 
         // ================= 按键 =================
 
@@ -215,13 +224,20 @@ namespace Paws.Core
             Step(now); if (Touch == null) return; var card = Touch; var side = TouchSide; bool dragged = Dragging;
             Touch = null; Dragging = DropReady = false;
             if (!dragged) { if (!discard) { Selected = card; noticeUntil = 0; } return; }
-            Flight = card; FlightSide = side; FlightStart = Now; FlightPlay = play && !discard;
+            string why = play && !discard ? Rule?.Invoke(card) : null; Flight = card; FlightSide = side; FlightStart = Now; FlightPlay = play && !discard && why == null;
             if (FlightPlay)
             {
                 hand.Remove(card); played.Add(card); Selected = null;
-                var h = this[side]; h.Clear(); h.Playing = true; h.Start = Now; Notify("打出了 " + card.Face.DisplayName + "，已放到桌面中央");
+                var h = this[side]; h.Clear(); h.Playing = true; h.Start = Now; Notify("打出了 " + card.Face.DisplayName); PlayedOut?.Invoke(card);
             }
-            else { Selected = card; Notify("牌已退回，仍选中 " + card.Face.DisplayName); }
+            else { Selected = card; Notify(why ?? "牌已退回，仍选中 " + card.Face.DisplayName, why != null ? 2.6f : NoticeSeconds); }
+        }
+
+        /// <summary>不经过鼠标，直接打出一张。手没空或规则不让就返回 false。时间到了代出时用。</summary>
+        public bool PlayNow(CardItem card, double now)
+        {
+            Step(now); if (Rule?.Invoke(card) != null || !BeginTouch(card.Id, HandSide.Right, now)) return false;
+            BeginDrag(now); EndTouch(true, now); return true;
         }
 
         // ================= 时间推进 =================
@@ -294,9 +310,9 @@ namespace Paws.Core
         /// <summary>中间一行提示。</summary>
         public string TopText()
         {
-            if (Dragging) return DropReady ? "松开鼠标，正常打出 " + Touch.Face.DisplayName : "继续向上拖，进入桌面再松手";
+            if (Dragging) return Rule?.Invoke(Touch) ?? (DropReady ? "松开鼠标，正常打出 " + Touch.Face.DisplayName : "继续向上拖，进入桌面再松手");
             if (Now < noticeUntil) return notice;
-            if (hand.Count == 0) return "练习结束，按 R 重置";
+            if (hand.Count == 0) return Rule != null ? "你的牌出完了" : "练习结束，按 R 重置";
             if (IsBusy(HandSide.Left) || IsBusy(HandSide.Right)) return "左手 " + PhaseText(HandSide.Left) + "　/　右手 " + PhaseText(HandSide.Right);
             if (Selected != null) return "已选 " + Selected.Face.DisplayName + "　·　拖到桌面出牌，按住 Shift 加动作键带牌";
             return "点击一张牌选中，或直接向上拖动出牌";

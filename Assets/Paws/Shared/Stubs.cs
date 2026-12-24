@@ -67,6 +67,7 @@ namespace Paws.Shared
         public Transform Root { get; private set; } public Transform PlayPile { get; private set; } public int SeatCount => seats.Count;
         public Transform SeatRoot(int i) => seats[i];
         public void SetNamePlate(int seat, string text) { }
+        public void SetTurn(int seat) { }
         public static ITableView Create(Transform parent, int count)
         {
             var t = new StubTable { Root = Prim.Node("StubTable", parent) };

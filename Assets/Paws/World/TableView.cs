@@ -26,6 +26,7 @@ namespace Paws.World
         /// <summary>每次都重新摆，座位下面原来的动物和东西会一起清掉。</summary>
         public void SetSeatCount(int count)
         {
+            glow = null;
             foreach (var s in seats) Remove(s.gameObject); seats.Clear(); plates.Clear();
             for (int i = 0; i < count; i++)
             {
@@ -37,6 +38,15 @@ namespace Paws.World
         {
             if (!Application.isPlaying) { Object.DestroyImmediate(g); return; }
             g.SetActive(false); g.transform.SetParent(null); Object.Destroy(g);   // Destroy 要等到这一帧结束，先摘下来，当帧就不会多数出座位
+        }
+
+        // ── 轮到谁 ──
+        Transform glow;
+        /// <summary>轮到谁，谁的桌垫就亮一圈灯色。</summary>
+        public void SetTurn(int seat)
+        {
+            if (glow == null) { if (seat < 0) return; glow = Prim.Node("TurnGlow", seats[seat]); var rim = Prim.Node("Rim", glow, new Vector3(0, M.TableTop, M.SeatDistance), Quaternion.Euler(0, 180, 0)); Shapes.Put("Glow", rim, Felt("Glow", -.009f, .0018f), T.Glow("#F2AE38", 1.5f), shadow: false); }
+            glow.gameObject.SetActive(seat >= 0); if (seat >= 0) glow.SetParent(seats[seat], false);
         }
 
         // ── 圆桌 ──
@@ -53,21 +63,15 @@ namespace Paws.World
         }
         static Mesh Ring(string key, float r0, float r1, float h) => Shapes.Turned("Ring" + key, 96, false, false, new Vector3(r1, 0), new Vector3(r1, h), new Vector3(r0, h), new Vector3(r0, 0));
 
-        // ── 桌子中央：出牌堆、两只账盘、桌铃 ──
+        // ── 桌子中央：一堆出牌、桌铃。圆、方两只账盘跟着花色一起去掉了 ──
         void BuildCentre()
         {
-            var c = Prim.Node("Centre", Root, new Vector3(0, M.TableTop, 0)); Material ink = PawsMat.Lit(T.Ink, .35f), cream = PawsMat.Lit(T.Cream, .25f), amber = PawsMat.Lit(T.Amber, .3f);
+            var c = Prim.Node("Centre", Root, new Vector3(0, M.TableTop, 0)); Material ink = PawsMat.Lit(T.Ink, .35f), cream = PawsMat.Lit(T.Cream, .25f);
+            Shapes.Put("ClothTrim", c, Shapes.Turned("ClothTrim", 64, false, true, new Vector3(T.ClothRadius, 0), new Vector3(T.ClothRadius, .0012f), new Vector3(T.ClothRadius - .001f, .0014f)), PawsMat.Lit(T.MatTrim, .05f), shadow: false);
+            Shapes.Put("Cloth", c, Shapes.Turned("Cloth", 64, false, true, new Vector3(T.ClothRadius - .006f, 0), new Vector3(T.ClothRadius - .006f, .0018f), new Vector3(T.ClothRadius - .007f, .0020f)), PawsMat.Lit(T.Mat, .05f), shadow: false);
             Shapes.Put("PileMat", c, Shapes.Block(M.CardWidth + .040f, .0022f, M.CardHeight + .040f, .016f, .001f), PawsMat.Lit(T.MatTrim, .1f), shadow: false);
             Shapes.Put("PileMatInner", c, Shapes.Block(M.CardWidth + .032f, .0028f, M.CardHeight + .032f, .013f, .001f), PawsMat.Lit("#3E3350", .1f), shadow: false);
             PlayPile = Prim.Node("PlayPile", Root, new Vector3(0, M.TableTop + .0036f, 0));
-
-            // 账盘的样子就是牌角上的点数标：琥珀底、米色边，一只圆一只方
-            const float S = T.TraySize; Vector3[] rim = { new Vector3(S - .018f, 0), new Vector3(S - .008f, 0, .003f), new Vector3(S, .017f, .006f), new Vector3(S, .021f, .003f), new Vector3(S - .009f, .021f, .003f), new Vector3(S - .014f, .010f, .004f), new Vector3(S - .019f, .009f) };
-            var round = Shapes.Cached("RoundTray", () => Shapes.Loft(Shapes.Circle(64), Shapes.Side(rim)));
-            var side = new Vector3[rim.Length]; for (int i = 0; i < rim.Length; i++) side[i] = new Vector3(rim[i].x - S + .026f, rim[i].y, rim[i].z);
-            var square = Shapes.Cached("SquareTray", () => Shapes.Loft(Shapes.RoundRect(S * 2 - .028f, S * 2 - .028f, .012f, 5), Shapes.Side(side)));
-            Tray("TrayRound", c, -T.TrayX, round, Shapes.Turned("TrayDisc", 64, false, true, new Vector3(S - .0235f, 0), new Vector3(S - .0235f, .0016f, .001f), new Vector3(S - .025f, .0016f)), "圆", cream, amber);
-            Tray("TraySquare", c, T.TrayX, square, Shapes.Block(S * 2 - .050f, .0016f, S * 2 - .050f, .010f, .0008f), "方", cream, amber);
 
             var bell = Prim.Node("Bell", c, new Vector3(0, 0, T.BellZ));
             Shapes.Put("Base", bell, Shapes.Turned("BellBase", 40, true, true, new Vector3(.040f, 0), new Vector3(.046f, 0, .003f), new Vector3(.046f, .007f, .003f), new Vector3(.036f, .011f, .003f), new Vector3(.030f, .011f)), ink);
@@ -75,18 +79,17 @@ namespace Paws.World
             Shapes.Put("Button", bell, Shapes.Turned("BellButton", 20, false, true, new Vector3(.0035f, 0), new Vector3(.0035f, .006f), new Vector3(.0085f, .007f, .002f), new Vector3(.0085f, .011f, .003f), new Vector3(.002f, .012f)), cream, new Vector3(0, .044f, 0));
             Shapes.Weld("Centre", c); foreach (var t in c.GetComponentsInChildren<Transform>()) t.gameObject.layer = PendantLamp.CentreLayer;
         }
-        static void Tray(string name, Transform c, float x, Mesh dish, Mesh floor, string text, Material body, Material inside)
+        /// <summary>桌垫的弧形毡片。inset 是比桌垫小多少，负数是大一圈。</summary>
+        static Mesh Felt(string key, float inset, float h)
         {
-            var t = Prim.Node(name, c, new Vector3(x, 0, 0)); Shapes.Put("Dish", t, dish, body); Shapes.Put("Floor", t, floor, inside, new Vector3(0, .0085f, 0), shadow: false);
-            Label.Put("Text", t, new Vector3(0, .0106f, 0), Vector3.up, Vector3.forward, .11f, .104f, T.Ink, text).transform.parent.gameObject.AddComponent<TurnToViewer>();
+            const float Mid = (T.MatInner + T.MatOuter) / 2, Deep = T.MatOuter - T.MatInner, Wide = Mid * 2 * T.MatHalfAngle * Mathf.Deg2Rad;
+            return Shapes.Cached("Felt" + key, () => Shapes.Loft(Shapes.RoundRect(Wide - inset * 2, Deep - inset * 2, .034f - inset, 6, 14), Shapes.Side(new Vector3(.034f - inset, 0), new Vector3(.034f - inset, h, .001f), new Vector3(.032f - inset, h)), false, true, Shapes.Arc(Mid)));
         }
 
         // ── 每席：桌垫、浅缝、手掌停点、烟灰缸、铭牌 ──
         static void BuildPlace(Transform seat)
         {
-            const float Mid = (T.MatInner + T.MatOuter) / 2, Deep = T.MatOuter - T.MatInner; float wide = Mid * 2 * T.MatHalfAngle * Mathf.Deg2Rad;
             var place = Prim.Node("Place", seat, new Vector3(0, M.TableTop, M.SeatDistance), Quaternion.Euler(0, 180, 0));   // 原点在桌心，+Z 朝着自己
-            Mesh Felt(string key, float inset, float h) => Shapes.Cached("Felt" + key, () => Shapes.Loft(Shapes.RoundRect(wide - inset * 2, Deep - inset * 2, .034f - inset, 6, 14), Shapes.Side(new Vector3(.034f - inset, 0), new Vector3(.034f - inset, h, .001f), new Vector3(.032f - inset, h)), false, true, Shapes.Arc(Mid)));
             Shapes.Put("MatTrim", place, Felt("Trim", 0, .0022f), PawsMat.Lit(T.MatTrim, .05f), shadow: false);
             Shapes.Put("Mat", place, Felt("Main", .006f, .0030f), PawsMat.Lit(T.Mat, .05f), shadow: false);
             var lip = Shapes.Cached("SlotLip", () => Shapes.Loft(Shapes.RoundRect(.142f, .020f, .008f, 5, 8), Shapes.Side(new Vector3(.008f, 0), new Vector3(.008f, .0045f, .002f), new Vector3(.005f, .0045f)), false, true, Shapes.Arc(T.SlotRadius)));

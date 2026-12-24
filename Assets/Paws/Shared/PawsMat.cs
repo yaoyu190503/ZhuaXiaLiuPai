@@ -53,6 +53,14 @@ namespace Paws.Shared
             m = new Material(Base("BaseClear")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); return cache[k] = m;
         }
 
+        /// <summary>自己发光的图，不受灯光影响：背着灯也看得清。</summary>
+        public static Material Shining(Texture2D t, float power = .80f)
+        {
+            string k = "S" + t.GetInstanceID() + power.ToString("F2");
+            if (cache.TryGetValue(k, out var m) && m != null) return m;
+            m = new Material(Base("BaseGlow")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", Color.black); m.SetFloat("_Smoothness", 0); m.SetTexture("_EmissionMap", t); m.SetColor("_EmissionColor", Color.white * power); return cache[k] = m;
+        }
+
         public static Material Textured(Texture2D t, float smoothness = 0.1f)
         {
             string k = "T" + t.GetInstanceID();
@@ -65,6 +73,8 @@ namespace Paws.Shared
     public static class CardArt
     {
         public static Texture2D Front(Paws.Core.CardFace face) => Resources.Load<Texture2D>("Paws/Cards/" + face.ArtName);
+        /// <summary>身份牌：警长或平民。</summary>
+        public static Texture2D Role(bool sheriff) => Resources.Load<Texture2D>("Paws/Cards/" + (sheriff ? Paws.Core.CardCatalog.SheriffArtName : Paws.Core.CardCatalog.CitizenArtName));
         public static Texture2D Back() => Resources.Load<Texture2D>("Paws/Cards/" + Paws.Core.CardCatalog.BackArtName);
     }
 

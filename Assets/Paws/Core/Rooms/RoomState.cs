@@ -136,7 +136,7 @@ namespace Paws.Core
         /// <summary>开局信息。空座位不上桌，座位按顺序收紧，几个人就是几人桌。</summary>
         public TableSession ToSession(int seed)
         {
-            var s = new TableSession { SeatCount = Players.Count, Seed = seed }; int i = 0;
+            var s = new TableSession { SeatCount = Players.Count, Seed = seed, FullRound = true }; int i = 0;
             foreach (var p in Players.OrderBy(x => x.Seat))
             {
                 var c = p.Clone(); c.Name = DisplayName(p); c.Seat = i++; if (c.IsLocal) s.LocalSeat = c.Seat; s.Players.Add(c);

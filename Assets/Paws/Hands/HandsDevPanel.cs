@@ -55,7 +55,7 @@ namespace Paws.Hands
         /// <summary>换人数或座位：改好开局信息，重新载入牌桌。</summary>
         static void Sit(int seats, int seat)
         {
-            seat = (seat % seats + seats) % seats; var old = TableSession.Current; var s = TableSession.Default(seats, seat);
+            seat = (seat % seats + seats) % seats; var old = TableSession.Current; var s = TableSession.Default(seats, seat); s.FullRound = old != null && old.FullRound;
             if (old != null) { s.Seed = old.Seed; foreach (var p in s.Players) { var o = old.Players.Find(x => x.Seat == p.Seat); if (o != null) { p.Name = o.Name; p.AnimalId = o.AnimalId; p.Look = o.Look; } } }
             TableSession.Current = s; SceneManager.LoadScene(PawsScenes.Table);
         }

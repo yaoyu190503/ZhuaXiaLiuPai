@@ -52,6 +52,8 @@ namespace Paws.Core
         public int FineCards = 1;
         /// <summary>罚的牌从这里摸。没有牌堆就不罚。</summary>
         public readonly DrawPile Pile;
+        /// <summary>还没开打或已经打完，不能吹哨。</summary>
+        public bool Closed;
         /// <summary>这一次真的罚摸了几张。牌堆空了是 0。</summary>
         public int Fined { get; private set; }
         /// <summary>这一步还剩多少，1 到 0。</summary>
@@ -69,7 +71,7 @@ namespace Paws.Core
 
         static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : float.MaxValue;
         public HandsModel Hands(int seat) => seats[seat];
-        public bool CanBlow(int seat) => seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0;
+        public bool CanBlow(int seat) => !Closed && seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0;
         public bool CanAccuse(int seat) => seat != Sheriff && seats.ContainsKey(seat);
 
         /// <summary>吹哨。先取证，再让所有人收手，顺序不能反。</summary>

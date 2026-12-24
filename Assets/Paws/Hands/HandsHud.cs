@@ -58,7 +58,7 @@ namespace Paws.Hands
                 for (int j = 0; j < 4; j++) { bool on = s.Action == (HandAction)(j + 1) && !s.Stop.HasValue; v.Cells[j].color = on ? tone[i] : cell; v.Names[j].color = on ? ink : cream; v.Keys[j].color = on ? ink : tone[i]; }
                 float f = m.Meter(h); v.Fill.localScale = new Vector3(f, 1, 1); v.Bar.color = m.IsCatchable(h) ? brick : tone[i];
             }
-            dropZone.gameObject.SetActive(m.Dragging); if (m.Dragging) { Put(drop, m.DropReady ? "松开出牌" : "拖到这里出牌"); foreach (var e in dropEdge) e.color = drop.color = m.DropReady ? lamp : PawsMat.Hex("#F6EAD099"); }
+            dropZone.gameObject.SetActive(m.Dragging); if (m.Dragging) { bool no = m.Rule?.Invoke(m.Touch) != null; Put(drop, no ? "这张现在不能出" : m.DropReady ? "松开出牌" : "拖到这里出牌"); foreach (var e in dropEdge) e.color = no ? brick : m.DropReady ? lamp : PawsMat.Hex("#F6EAD099"); drop.color = no ? cream : dropEdge[0].color; }
         }
         static void Put(Text t, string s) { if (t.text != s) t.text = s; }
 

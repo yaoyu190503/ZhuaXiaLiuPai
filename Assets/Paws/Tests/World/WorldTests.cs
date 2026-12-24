@@ -111,7 +111,7 @@ namespace Paws.Tests.World
         [Test] public void Pile_HoldsEightMessyCards()
         {
             float reach = 0; foreach (int turn in new[] { -25, 0, 25 }) { float a = turn * Mathf.Deg2Rad; reach = Mathf.Max(reach, SeatMetrics.CardWidth / 2 * Mathf.Cos(a) + SeatMetrics.CardHeight / 2 * Mathf.Abs(Mathf.Sin(a)) + .008f); }
-            Assert.Less(reach, WorldTuning.TrayX - WorldTuning.TraySize, "歪 25 度的牌会压到账盘"); Assert.Less(SeatMetrics.CardHeight / 2 + .008f, WorldTuning.BellZ - .046f, "牌会压到桌铃");
+            Assert.Less(reach, WorldTuning.ClothRadius, "歪 25 度的牌会伸出圆布"); Assert.Less(SeatMetrics.CardHeight / 2 + .008f, WorldTuning.BellZ - .046f, "牌会压到桌铃");
             Assert.Greater(table.PlayPile.position.y, SeatMetrics.TableTop + .003f, "最底下一张要在垫子上面");
         }
     }

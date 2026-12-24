@@ -25,6 +25,17 @@ namespace Paws.Hands
             return t;
         }
 
+        /// <summary>原来两面都是牌背的牌，打出来以后换上牌面。</summary>
+        public static void Reveal(Transform t, CardItem card)
+        {
+            var r = t.GetComponent<MeshRenderer>(); var m = r.sharedMaterials; if (m[0] != m[1]) return; var art = CardArt.Front(card.Face); m[0] = PawsMat.Textured(art != null ? art : Plain(card.Face.Kind)); r.sharedMaterials = m; t.name = "Card_" + card.Face.ArtName; if (art == null) CardLabel.Add(card.Face, t);
+        }
+        /// <summary>身份牌：警长或平民。它浮在半空、背着吊灯，所以自己发一点光。没有图时先用牌背代替。</summary>
+        public static Transform MakeRole(bool sheriff, Transform parent)
+        {
+            var t = Prim.Node("RoleCard", parent); t.gameObject.AddComponent<MeshFilter>().sharedMesh = Shape(); var art = CardArt.Role(sheriff); var cover = CardArt.Back(); var back = cover != null ? PawsMat.Shining(cover) : Back(); t.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { art != null ? PawsMat.Shining(art) : back, back, PawsMat.Lit("#E6D8B6") }; return t;
+        }
+
         static Material Back() { var t = CardArt.Back(); return PawsMat.Textured(t != null ? t : backTex != null ? backTex : backTex = PaintBack()); }
 
         static Mesh Shape()
@@ -87,8 +98,8 @@ namespace Paws.Hands
 
         static void Fill(Mesh m, CardFace face)
         {
-            var font = PawsFont.Bold; string seal = face.Seal == CardSeal.Round ? "圆" : "方", num = face.Number.ToString(), kind = CardCatalog.KindName(face.Kind);
-            font.RequestCharactersInTexture("常规私账响铃加单抽牌圆方12345", Px);
+            var font = PawsFont.Bold; string num = face.Number.ToString(), kind = CardCatalog.KindName(face.Kind);
+            font.RequestCharactersInTexture("常规私账响铃加单抽牌12345", Px);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); const float W = SeatMetrics.CardWidth, H = SeatMetrics.CardHeight, z = -SeatMetrics.CardThickness / 2 - Lift;
             void Put(string s, float cx, float cy, float size)   // 以 (cx,cy) 为中心写一行，size 是字高
             {
@@ -100,7 +111,7 @@ namespace Paws.Hands
                     uv.Add(i.uvBottomLeft); uv.Add(i.uvTopLeft); uv.Add(i.uvTopRight); uv.Add(i.uvBottomRight); tri.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 }); x += i.advance * k;
                 }
             }
-            Put(num, -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(seal, -W / 2 + .0145f, H / 2 - .0370f, .013f); Put(kind, .004f, .002f, .027f); Put(seal + num, .004f, -.030f, .017f);
+            Put(num, -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(kind, .004f, .002f, .027f);
             var no = new Vector3[v.Count]; for (int i = 0; i < no.Length; i++) no[i] = Vector3.back;
             m.Clear(); m.SetVertices(v); m.SetNormals(no); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateBounds();
             if (mat != null) mat.SetTexture("_BaseMap", font.material.mainTexture);

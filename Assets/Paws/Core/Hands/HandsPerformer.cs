@@ -17,6 +17,15 @@ namespace Paws.Core
         const double ThawMin = 0.5, ThawMax = 3.0;
         static readonly double[] weights = { 0.24, 0.20, 0.28, 0.28 };   // 抽烟、摸下巴、垂手、摸后颈
 
+        /// <summary>做动作时带着牌的机会。练习里多演几次给人看；正式开局要小得多，不然几十秒就把牌藏光了。</summary>
+        public double CarryOdds = CarryChance;
+        /// <summary>牌快没了就收回来重新表演。正式开局要关掉。</summary>
+        public bool Refills = true;
+        /// <summary>轮到自己时要打出的牌，由 RoundBot 给。打出去以后自己变回 null。</summary>
+        public CardItem ToPlay;
+        /// <summary>打牌时先把牌从牌扇里抽出来，举多久再甩到桌上。</summary>
+        public const double PullSeconds = 0.42;
+
         readonly HandsModel model; readonly Random random;
         readonly double[] next = new double[2]; readonly HandAction[] holding = new HandAction[2];
         double refill = -1;
@@ -28,7 +37,8 @@ namespace Paws.Core
         {
             model.Step(now);
             if (model.Frozen) { for (int i = 0; i < 2; i++) { holding[i] = HandAction.None; next[i] = now + Range(ThawMin, ThawMax); } return; }
-            if (model.Hand.Count <= RefillAt && holding[0] == HandAction.None && holding[1] == HandAction.None && !model.IsBusy(HandSide.Left) && !model.IsBusy(HandSide.Right))
+            if (ToPlay != null) { PlayOut(now); return; }
+            if (Refills && model.Hand.Count <= RefillAt && holding[0] == HandAction.None && holding[1] == HandAction.None && !model.IsBusy(HandSide.Left) && !model.IsBusy(HandSide.Right))
             {
                 if (refill < 0) refill = now + RefillWait; else if (now >= refill) { model.Reset(now); refill = -1; }
             }
@@ -36,12 +46,22 @@ namespace Paws.Core
             {
                 if (now < next[i]) continue; var side = (HandSide)i;
                 if (holding[i] != HandAction.None) { model.Release(side, holding[i], now); holding[i] = HandAction.None; next[i] = now + Range(IdleMin, IdleMax); continue; }
-                var action = Pick(); bool carry = action != HandAction.Smoke && !model.Carrying.HasValue && model.Hand.Count > 1 && random.NextDouble() < CarryChance;
+                var action = Pick(); bool carry = action != HandAction.Smoke && !model.Carrying.HasValue && model.Hand.Count > 1 && random.NextDouble() < CarryOdds;
                 if (carry) { var c = model.Hand[random.Next(model.Hand.Count)]; if (model.BeginTouch(c.Id, side, now)) model.EndTouch(false, now); else carry = false; }
                 if (!model.Press(side, action, carry && model.Selected != null, now)) { next[i] = now + Range(0.2, 0.8); continue; }
                 holding[i] = action; next[i] = now + Hold(action);
             }
         }
+
+        /// <summary>先空出手，再抽牌，停一下，甩到桌上。</summary>
+        void PlayOut(double now)
+        {
+            if (!Has(ToPlay)) { ToPlay = null; return; }
+            if (model.Dragging) { if (now - model.DragStart >= PullSeconds) { model.EndTouch(true, now); ToPlay = null; for (int i = 0; i < 2; i++) next[i] = Math.Max(next[i], now + Range(IdleMin, IdleMax)); } return; }
+            for (int i = 0; i < 2; i++) if (holding[i] != HandAction.None) { model.Release((HandSide)i, holding[i], now); holding[i] = HandAction.None; }
+            if (model.BeginTouch(ToPlay.Id, random.Next(2) == 0 ? HandSide.Left : HandSide.Right, now)) model.BeginDrag(now);
+        }
+        bool Has(CardItem c) { foreach (var x in model.Hand) if (x == c) return true; return false; }
 
         double Hold(HandAction a)
         {

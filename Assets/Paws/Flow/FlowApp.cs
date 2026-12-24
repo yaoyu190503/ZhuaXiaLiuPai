@@ -139,7 +139,7 @@ namespace Paws.Flow
         // ---- 牌桌 ----
         public void Practice(int seats)
         {
-            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
+            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue), FullRound = true };
             for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }

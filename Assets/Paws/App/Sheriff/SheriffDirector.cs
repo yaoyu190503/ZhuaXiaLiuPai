@@ -26,7 +26,7 @@ namespace Paws.App
         public AudioSource Speaker { get; private set; }
 
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, SeatPlayer> people = new Dictionary<int, SeatPlayer>();
-        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip;
+        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip, opened;
         static readonly Key[] digits = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 }, pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
 
         /// <summary>双手没接上（占位版）时没有东西可抓，返回 null。</summary>
@@ -60,8 +60,12 @@ namespace Paws.App
             if (p == SheriffPhase.Verdict && IsMe(Game.Sheriff)) { if (Game.Verdict == SheriffVerdict.Right) CaughtRight++; else CaughtWrong++; }
             View.Changed(p); if (p == SheriffPhase.Watching) ShowBadge();
         }
-        void ShowBadge() { if (badgeAt != Game.Sheriff) badge.PlaceAt(badgeAt = Game.Sheriff); }
+        void ShowBadge() { badge.Show(!Game.Closed || opened); if (badgeAt != Game.Sheriff) badge.PlaceAt(badgeAt = Game.Sheriff); }
         public void Appoint(int seat) { if (Game.Appoint(seat)) ShowBadge(); }
+        /// <summary>正式开局：抽完身份以前没有警长；开打以后才能吹哨；打完就收哨。</summary>
+        public void Close(bool on) { Game.Closed = on; if (!on) opened = true; ShowBadge(); View.Refresh(0); }
+        /// <summary>身份翻开了，把警徽摆到他面前。这时还没开打，不能吹哨。</summary>
+        public void Unveil(int seat) { opened = true; Appoint(seat); ShowBadge(); }
 
         // 先读键盘，再轮到双手推进时间，这样取证的正好是玩家按下时看到的那一幕
         void Update() { Read(Keyboard.current, Mouse.current); Advance(Mathf.Min(Time.deltaTime, .1f)); }
@@ -73,8 +77,8 @@ namespace Paws.App
             bool mine = IsMe(Game.Sheriff);
             if (Game.Phase == SheriffPhase.Watching && k != null)
             {
-                if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine) View.Nudge("只有警长能吹哨抓人");
-                if (k.f2Key.wasPressedThisFrame && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
+                if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine && !Game.Closed) View.Nudge("只有警长能吹哨抓人");
+                if (k.f2Key.wasPressedThisFrame && !Game.Closed && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
             }
             else if (Game.Phase == SheriffPhase.Pointing && mine)
             {

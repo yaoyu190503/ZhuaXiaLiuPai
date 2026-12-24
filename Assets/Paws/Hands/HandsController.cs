@@ -31,6 +31,8 @@ namespace Paws.Hands
         public Pose DragTarget;
         /// <summary>警长指人时，对方脸的位置（世界坐标）。null 是放下手。</summary>
         public Vector3? PointAt;
+        /// <summary>其他座位的陪练，本人是 null。</summary>
+        public HandsPerformer Performer => performer;
 
         readonly Arm[] arms = new Arm[2]; HandsPerformer performer; HandsInput input; HandsHud hud; HandsDevPanel dev;
         int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; IGaze gaze; float free = 1; Pose ownPlace = Pose.identity; bool blocked, publicView;
@@ -62,7 +64,8 @@ namespace Paws.Hands
         }
 
         // ================= IHandsDriver =================
-        public void ResetHands() => Model.Reset(Model.Now);
+        /// <summary>把牌收回来重新练。正式开局时不行。</summary>
+        public void ResetHands() { if (Model.Rule == null) Model.Reset(Model.Now); }
         public TableResult Stats() => Model.Stats();
         public bool InputBlocked { get => blocked; set { if (value && !blocked) Model.CancelAll(Model.Now); blocked = value; } }
 
@@ -224,7 +227,8 @@ namespace Paws.Hands
         {
             if (Model.Dragging)
             {
-                drag = Mathf.MoveTowards(drag, 1, dt / .12f); var slot = Fan.PoseOf(Model.Touch); float w = Ease(drag);
+                bool pull = performer != null && (AutoPerform || performer.ToPlay != null); if (pull) DragTarget = World(SeatMetrics.For(HandsTuning.PullAt, Model.TouchSide), Quaternion.Euler(HandsTuning.PullTilt, 0, 0));   // 陪练抽出一张，举到桌子上方
+                drag = Mathf.MoveTowards(drag, 1, dt / (pull ? .24f : .12f)); var slot = Fan.PoseOf(Model.Touch); float w = Ease(drag);
                 card = Reach(new Pose(Vector3.Lerp(slot.position, DragTarget.position, w), Quaternion.Slerp(slot.rotation, DragTarget.rotation, w)), Model.TouchSide); Fan.Attach(Model.Touch, card, 1); return;
             }
             drag = 0;

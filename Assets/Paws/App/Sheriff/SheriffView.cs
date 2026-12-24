@@ -62,6 +62,9 @@ namespace Paws.App
             Ui.Poly(p, x, y, size, size, fill, line, xy);
         }
 
+        /// <summary>正式开局时中间要放“轮到谁”，这块小牌靠到左边、“本机演示”那行的下面。</summary>
+        public void DockTag() { tag.anchoredPosition = new Vector2(20 + tag.sizeDelta.x / 2, -58 - tag.sizeDelta.y / 2); }
+
         /// <summary>顶上小牌临时换一句话。</summary>
         public void Nudge(string text) { nudge = text; nudgeLeft = 1.8f; }
 
@@ -84,6 +87,7 @@ namespace Paws.App
             switch (G.Phase)
             {
                 case SheriffPhase.Watching:
+                    if (tag.gameObject.activeSelf == G.Closed) tag.gameObject.SetActive(!G.Closed);
                     if (nudgeLeft > 0) { nudgeLeft -= dt; Put(tagText, nudge); }
                     else Put(tagText, !dir.IsMe(G.Sheriff) ? "警长是 " + dir.NameOf(G.Sheriff) + "，当心你的手" : G.Cooldown > 0 ? "刚才没抓对，等一下才能再吹哨" : "你是警长　看到有人藏牌，马上按 空格"); break;
                 case SheriffPhase.Shout:

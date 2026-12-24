@@ -44,8 +44,8 @@ namespace Paws.World
         public const float WindowPower = 0.70f, NightPower = 0.24f;
         public static readonly Color WindowColor = new Color(.55f, .68f, 1f), NightColor = new Color(.66f, .72f, .92f);
 
-        // ── 桌面布置（离桌心的距离）。铭牌要矮、要靠里，不然会挡住对面看桌垫上的缝 ──
-        public const float TrayX = 0.178f, TraySize = 0.088f, BellZ = 0.185f, PlateRadius = 0.38f;
+        // ── 桌面布置（离桌心的距离）。ClothRadius 是出牌的圆布。铭牌要矮、要靠里，不然会挡住对面看桌垫上的缝 ──
+        public const float ClothRadius = 0.128f, BellZ = 0.185f, PlateRadius = 0.38f;
         public const float MatInner = 0.475f, MatOuter = 0.765f, MatHalfAngle = 20f, SlotRadius = 0.515f;
 
         // ── 配色 ──

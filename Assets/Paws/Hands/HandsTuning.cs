@@ -17,13 +17,15 @@ namespace Paws.Hands
         public const float FanGap = 0.0021f;
         /// <summary>选中的牌抬高多少，鼠标指着时抬高多少，抬起要多久。</summary>
         public const float SelectLift = 0.034f, HoverLift = 0.007f, LiftSeconds = 0.12f;
+        /// <summary>轮到自己时，能打的牌抬高多少；不能打的牌压到多暗。</summary>
+        public const float FitLift = 0.013f; public static readonly Color DimColor = new Color(.40f, .39f, .46f);
         /// <summary>进胸袋后牌扇张角收拢到几成、前后间距收拢到几成。</summary>
         public const float PocketSpread = 0.25f, PocketGap = 0.35f;
 
         /// <summary>牌扇最多张开多少，正好是 7 张的宽度。牌再多就排密一点，不会伸到手和手臂里去。</summary>
         public const float FanSpan = FanStep * (Paws.Core.HandTiming.StartingCards - 1);
         /// <summary>摸牌：先停多久（等指人的手放下），再用多久飞到手里；先飞到自己那一格上方多高、往自己这边让多少，再竖直滑下来。太低会穿过爪尖。</summary>
-        public const float DrawWait = 0.80f, DrawSeconds = 0.85f, DrawAbove = 0.165f, DrawNear = 0.012f;
+        public const float DrawWait = 0.80f, DrawWaitTurn = 0.05f, DrawSeconds = 0.85f, DrawAbove = 0.165f, DrawNear = 0.012f;
         /// <summary>走到几成时开始立起来（太早邻座会看到牌面）、几成时到牌扇上方并立好、几成时开始往下滑。</summary>
         public const float DrawTurnFrom = 0.30f, DrawOver = 0.70f, DrawDrop = 0.62f;
 
@@ -61,7 +63,12 @@ namespace Paws.Hands
         public const float DropLine = 0.38f;
         /// <summary>拖动多少像素（按 900 高）才算拖牌。</summary>
         public const float DragPixels = 9f;
+        /// <summary>落桌的速度：1 是匀速，越大越像甩下去。弃牌每张多厚、整叠最多多高。</summary>
+        public const float SlamPower = 1.7f, PileStep = 0.0016f, PileMax = 0.030f;
         public const float FlySeconds = 0.36f, CarryDistance = 0.47f, CarryDeepest = 0.50f, MaxReach = 0.520f;
+
+        /// <summary>陪练出牌时，先把牌举到自己面前哪里、向前倾多少度，再甩到桌上。量过：6 人桌倾到 30 度以上，邻座就看得到牌面。</summary>
+        public static readonly Vector3 PullAt = new Vector3(.055f, 1.02f, .48f); public const float PullTilt = 18f;
 
         // ── 抽烟 ──
         public const float CigFilter = 0.026f, CigPaper = 0.058f, CigRadius = 0.0048f;

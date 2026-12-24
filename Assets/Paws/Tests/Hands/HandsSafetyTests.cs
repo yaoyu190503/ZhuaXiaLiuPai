@@ -102,6 +102,17 @@ namespace Paws.Tests.Hands
             }
         }
 
+        /// <summary>陪练出牌前把牌举一下：从抽出来到举好，再到被哨声打断收回手里，别的座位都看不到牌面。</summary>
+        [Test] public void PulledCard_NeverShowsItsFace([Values(4, 5, 6)] int seats, [Values("fox", "panda", "frog")] string animal)
+        {
+            using (var b = new HandsBench(animal, seats)) foreach (var side in new[] { L, R }) for (int k = 0; k < b.M.Hand.Count; k += 3)
+                {
+                    void Look(string what) { b.Sync(); for (int v = 1; v < seats; v++) foreach (var c in b.M.Hand) { int n = b.Seen(c, b.EyeOf(v), .02f, out bool face); Assert.IsFalse(face && n > 0, $"{side} 第 {k + 1} 张 {what} 座位 {v + 1} 看到 {n}/15"); } }
+                    b.C.ResetHands(); b.Go(.3f); var card = b.M.Hand[k]; b.C.Performer.ToPlay = card; Assert.IsTrue(b.M.BeginTouch(card.Id, side, b.M.Now)); b.M.BeginDrag(b.M.Now); var from = b.C.Fan.PoseOf(card).position;
+                    for (int i = 1; i <= 9; i++) { b.Go(.05f); Look("举牌 " + (i * .05f).ToString("F2") + " 秒"); } Assert.Greater(b.C.DragTarget.position.y, from.y, "真的举起来了"); b.C.Performer.ToPlay = null; b.M.EndTouch(false, b.M.Now); for (int i = 1; i <= 6; i++) { b.Go(.05f); Look("收回 " + (i * .05f).ToString("F2") + " 秒"); }
+                }
+        }
+
         [Test] public void CarriedCard_ShowsACorner([Values(4, 5, 6)] int seats)
         {
             using (var b = new HandsBench("fox", seats))

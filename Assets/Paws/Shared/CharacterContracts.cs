@@ -69,5 +69,7 @@ namespace Paws.Shared
         /// <summary>出牌堆的位置，牌平放在桌面，+Y 朝上。</summary>
         Transform PlayPile { get; }
         void SetNamePlate(int seat, string text);
+        /// <summary>轮到谁，谁的桌垫就亮一圈。-1 是都不亮。</summary>
+        void SetTurn(int seat);
     }
 }

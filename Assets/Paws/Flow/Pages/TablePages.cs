@@ -19,7 +19,7 @@ namespace Paws.Flow
             var veil = Ui.Fill(App.BackLayer, "Veil").gameObject.AddComponent<Image>(); veil.color = new Color(.05f, .04f, .08f, .66f);
             var c = Ui.Card(Root, 540, 88, 520, 712, FlowStyle.NightDeep, "Menu"); Ui.Title(c, "歇一会儿", 36, 20, 340, 76, 48, FlowStyle.Cream); Ui.Seal(c, "暂歇", 420, 20, 42); Ui.Label(c, "先不收你的操作，抓人也先停着。", 38, 98, 420, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
             First = Ui.Button(c, "继续", 38, 148, 420, 88, Look.Lamp, App.CloseTableMenu, 34); Ui.Button(c, "怎么操作", 38, 254, 420, 74, Look.Cream, () => App.Show(new HelpPage(() => App.Show(new TableMenuPage()))), 28); Ui.Button(c, "设置", 38, 344, 420, 74, Look.Cream, () => App.Show(new SettingsPage(() => App.Show(new TableMenuPage()))), 28);
-            Ui.Button(c, "结束这一局（演示）", 38, 434, 420, 74, Look.Night, App.EndTable, 28, "End"); Ui.Button(c, "离开牌桌", 38, 524, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Label(c, "按 Esc 也能继续", 38, 618, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false);
+            Ui.Button(c, "结束这一局", 38, 434, 420, 74, Look.Night, App.EndTable, 28, "End"); Ui.Button(c, "离开牌桌", 38, 524, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Label(c, "按 Esc 也能继续", 38, 618, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false);
         }
         void Ask() => App.Ask("真的要离开？", App.Rooms.Room != null ? "会退出这个房间，回到主菜单。这一局的练习数据不会留下。" : "会回到主菜单，这一局的练习数据不会留下。", ("离开", Look.Brick, App.LeaveTable), ("留下", Look.Night, null));
         public override void GoBack() => App.CloseTableMenu();
@@ -32,11 +32,11 @@ namespace Paws.Flow
         static readonly string[] acts = { "抽烟", "摸下巴", "垂手", "摸后颈" };
         public override void Build()
         {
-            Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header("怎么操作", "手法");
+            Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header("怎么操作", "手法"); Ui.Button(Root, "出牌规则", 1230, 40, 230, 60, Look.Lamp, () => App.Show(new RulesPage(back)), 26, "Rules");
             Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
             Say(60, "怎么藏牌", FlowStyle.BrickDeep, "Hide", "点一张牌，按住 Shift 加动作键。\n按满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏。\n最后一张不能藏，只能打出。");
             Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 空格。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n一按下藏牌动作就能抓，不用等。\n指对交出警徽，指错罚摸 1 张。");
-            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "F1", "开发面板"); Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
+            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "E", "摸牌"); Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
         }
         void Say(float x, string title, Color color, string name, string text) { var c = Ui.Card(Root, x, 538, 480, 244, color, name); Ui.Label(c, title, 26, 8, 400, 46, 30, FlowStyle.LampLight); Ui.Para(c, text, 26, 58, 420, 156, 24, FlowStyle.Cream); }
         void Hand(float x, string title, string note, string[] keys)
@@ -55,20 +55,37 @@ namespace Paws.Flow
         public override void GoBack() => back();
     }
 
-    /// <summary>结算：这一版只有练习数据。</summary>
+    /// <summary>怎么玩：抽身份、轮流出牌、摸牌、输赢。从“怎么操作”进来。</summary>
+    public sealed class RulesPage : Page
+    {
+        readonly Action back; public RulesPage(Action onBack) { back = onBack; }
+        public override void Build()
+        {
+            Scene(FlowStyle.Night, 800, 104, -8, .95f, 806); Header("出牌规则", "规矩"); First = Ui.Button(Root, "怎么操作", 1230, 40, 230, 60, Look.Lamp, () => App.Show(new HelpPage(back)), 26, "Hands");
+            Say(60, 146, "一　先抽身份", FlowStyle.NightDeep, "几个人就有几张身份牌，\n1 张是警长，其余都是平民。\n一人抽一张，一起翻开。\n抽到警长的先出牌。");
+            Say(810, 146, "二　轮流出牌", FlowStyle.BrickDeep, "出完轮到左手边那位，顺时针转。\n数字要和桌上那张挨着，"); var row = Ui.Box(Root, "Row", 846, 332, 640, 96); Card(row, 0, "2"); Ui.Label(row, "后面接", 92, 12, 100, 60, 26, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 200, "1"); Ui.Label(row, "或", 276, 12, 44, 60, 26, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 326, "3"); Ui.Label(row, "1 和 5 也挨着", 412, 12, 220, 60, 26, FlowStyle.LampLight, TextAnchor.MiddleCenter);
+            Say(60, 474, "三　没有能接的", FlowStyle.Green, "点桌上的牌堆，或按 E，摸 1 张，\n然后轮到下一位。\n刚摸的要等下次轮到你才能打。\n每次最多想 18 秒，到时间自动出。");
+            Say(810, 474, "四　怎么赢", FlowStyle.Plum, "第一个把手里的牌弄没的人赢。\n可以轮到自己时打出去，\n也可以趁警长没看见藏起来。\n最后一张不能藏，只能打出。");
+        }
+        static void Card(Transform p, float x, string n) { Ui.Badge(p, n, x, 6, 72, true, 40); }
+        void Say(float x, float y, string title, Color color, string text) { var c = Ui.Card(Root, x, y, 730, 306, color, title); Ui.Label(c, title, 30, 12, 600, 54, 34, FlowStyle.LampLight); Ui.Para(c, text, 30, 74, 650, 200, 28, FlowStyle.Cream); }
+        public override void GoBack() => back();
+    }
+
+    /// <summary>结算：谁赢了，和自己这一局的数。</summary>
     public sealed class ResultPage : Page
     {
         readonly TableResult data; public ResultPage(TableResult r) { data = r ?? new TableResult(); }
         public override void Build()
         {
-            Scene(FlowStyle.BrickDeep, 1090, 140, -16, 1.15f, 770); Ui.Title(Root, "这一局收了", 110, 60, 700, 120, 82, FlowStyle.Cream, TextAnchor.MiddleLeft, 7);
+            Scene(FlowStyle.BrickDeep, 1090, 140, -16, 1.15f, 770); Ui.Title(Root, data.Won ? "你赢了！" : "这一局收了", 110, 60, 700, 120, 82, FlowStyle.Cream, TextAnchor.MiddleLeft, 7);
             var a = AnimalCatalog.Find(App.Me.AnimalId); var me = Ui.Card(Root, 120, 214, 420, 526, FlowStyle.Night, "Me"); Preview = new AnimalPreview(me, 3, 3, 390, 404, FlowStyle.Night); Preview.Show(a, App.Me.Look); Ui.Rect(me, 0, 404, 396, 98, FlowStyle.Wood, 5, 6); Ui.Label(me, string.IsNullOrEmpty(App.Me.Name) ? "我" : App.Me.Name, 20, 410, 356, 84, 36, FlowStyle.Cream, TextAnchor.MiddleCenter);
             // 一张点菜小票
             var bill = Ui.Rect(Root, 640, 190, 460, 590, FlowStyle.Cream, 5, 6, "Bill"); bill.rectTransform.localRotation = Quaternion.Euler(0, 0, -1.6f); bill.Shadow = new Color(.04f, .03f, .06f, .75f); bill.ShadowOffset = new Vector2(8, -10); var b = bill.transform;
-            Ui.Label(b, "练习小票", 34, 18, 300, 60, 38, FlowStyle.Ink); Ui.Seal(b, "打烊", 376, 20, 44, 5); var cut = Ui.Box(b, "Lines", 0, 0, 460, 590).gameObject.AddComponent<Strokes>(); cut.raycastTarget = false;
+            Ui.Label(b, "结账小票", 34, 18, 300, 60, 38, FlowStyle.Ink); Ui.Seal(b, "打烊", 376, 20, 44, 5); var cut = Ui.Box(b, "Lines", 0, 0, 460, 590).gameObject.AddComponent<Strokes>(); cut.raycastTarget = false;
             void Row(int i, string k, string v) { float y = 108 + i * 55; Ui.Label(b, k, 36, y, 230, 50, 27, FlowStyle.Ink, TextAnchor.MiddleLeft, false); Ui.Label(b, v, 216, y, 208, 50, 32, FlowStyle.Ink, TextAnchor.MiddleRight); for (int d = 0; d < 26; d++) cut.Add(new Vector2(-196 + d * 15, 295 - y - 52), new Vector2(-186 + d * 15, 295 - y - 52), 2.5f, FlowStyle.CreamDim); }
             Row(0, "打出", data.Played + " 张"); Row(1, "藏起来", data.Hidden + " 张"); Row(2, "手里还剩", data.Remaining + " 张"); Row(3, "抽烟", data.Smokes + " 次"); Row(4, "空手假动作", data.EmptyActs + " 次"); Row(5, "当警长抓人", data.CaughtRight + data.CaughtWrong == 0 ? "没抓过" : "对 " + data.CaughtRight + "　错 " + data.CaughtWrong); int s = Mathf.Max(0, Mathf.RoundToInt(data.Seconds)); Row(6, "坐了", s >= 60 ? s / 60 + " 分 " + s % 60 + " 秒" : s + " 秒");
-            Ui.Para(b, "这一版还没有胜负规则，\n上面只是练习数据。", 36, 502, 388, 76, 23, FlowStyle.BrickDeep, TextAnchor.MiddleLeft);
+            Ui.Para(b, data.Won ? "你第一个把牌出完，\n这一局你赢了！" : data.Winner != "" ? data.Winner + "\n第一个把牌出完，赢了。" : "没打完就收了，\n这一局不算胜负。", 36, 502, 388, 76, 23, FlowStyle.BrickDeep, TextAnchor.MiddleLeft);
             First = Ui.Button(Root, "再来一局", 1180, 420, 330, 104, Look.Lamp, App.PlayAgain, 40); Ui.Button(Root, "回主菜单", 1180, 546, 330, 76, Look.Night, App.BackToMenu, 29);
             var room = App.Rooms.Room; Ui.Rect(Root, 1180, 640, 330, 88, new Color(.08f, .07f, .11f, .82f), 0, 6); Ui.Para(Root, room != null ? "房间还留着，\n回去后大家要重新准备。" : "练习会直接重新开桌。", 1194, 642, 302, 84, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
         }

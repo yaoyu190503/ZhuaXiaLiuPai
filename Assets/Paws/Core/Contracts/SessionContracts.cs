@@ -25,6 +25,11 @@ namespace Paws.Core
         public bool PassBadge = true;
         /// <summary>警长指错罚摸几张，0 是不罚。</summary>
         public int FineCards = 1;
+        /// <summary>
+        /// 正式的一局：先抽身份，警长先出，顺时针轮流，数字要挨着，先出完的赢。从菜单和房间开的都是。
+        /// 关着时是动作练习：谁都能随时出牌，没有胜负。检查脚本和截图用它。
+        /// </summary>
+        public bool FullRound;
 
         public static TableSession Current;   // 流程组在进入牌桌前赋值
         /// <summary>牌桌结束一局时触发，流程组接住后切到结算页。</summary>
@@ -40,9 +45,14 @@ namespace Paws.Core
         }
     }
 
-    /// <summary>这一版没有胜负规则，结算页只展示练习数据。</summary>
+    /// <summary>一局的结果，给结算页看。</summary>
     [Serializable]
-    public sealed class TableResult { public int Played, Hidden, Remaining, Smokes, EmptyActs, CaughtRight, CaughtWrong; public float Seconds; }
+    public sealed class TableResult
+    {
+        public int Played, Hidden, Remaining, Smokes, EmptyActs, CaughtRight, CaughtWrong; public float Seconds;
+        /// <summary>谁先出完。空的是没打完就收了。</summary>
+        public string Winner = ""; public bool Won;
+    }
 
     /// <summary>场景名。</summary>
     public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab"; }
