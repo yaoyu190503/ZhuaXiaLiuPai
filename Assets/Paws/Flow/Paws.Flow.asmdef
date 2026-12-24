@@ -1,1 +1,1 @@
-{ "name": "Paws.Flow", "rootNamespace": "Paws.Flow", "references": ["Paws.Core","Paws.Shared","Unity.InputSystem","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }
+{ "name": "Paws.Flow", "rootNamespace": "Paws.Flow", "references": ["Paws.Core","Paws.Shared","Unity.InputSystem","UnityEngine.UI","Unity.RenderPipelines.Core.Runtime","Unity.RenderPipelines.Universal.Runtime"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }
