@@ -70,7 +70,7 @@ namespace Paws.Hands
                     break;
                 case HandAction.Smoke:       // 去烟灰缸取烟，再从侧面举到嘴边
                     var take = b.Ashtray - V(-.035f, -.092f, .048f);
-                    Key(.16f, new HandPose(V(.250f, .905f, .400f), V(-.82f, .36f, .36f), V(.20f, -.05f, .96f), V(.80f, -.48f, -.30f), 14));
+                    Key(.17f, new HandPose(V(.250f, .905f, .400f), V(-.86f, .16f, .42f), V(.20f, .02f, .96f), V(.80f, -.48f, -.30f), 14));
                     Key(.32f, new HandPose(take, V(-.40f, -.74f, .50f), V(.14f, .48f, .86f), V(.80f, -.25f, -.52f), 16));
                     Key(.50f, new HandPose(V(.275f, .935f, .375f), V(-.76f, .26f, .46f), V(.18f, .06f, .97f), V(.80f, -.45f, -.30f), 16));
                     Key(.72f, new HandPose(V(.215f, .985f, .370f), V(-.55f, .72f, .30f), V(.22f, -.10f, .97f), V(.80f, -.58f, -.10f), 16));

@@ -12,16 +12,18 @@ namespace Paws.Tests.Hands
     /// <summary>用虚拟键盘和鼠标真的按一遍，确认键位、Shift 带牌、点选、拖牌和菜单打开时的屏蔽。</summary>
     public class HandsInputTests
     {
+        const string EditModeKeys = "RUN_PLAYER_UPDATES_IN_EDIT_MODE";
         Keyboard kb; Mouse mouse; GameObject root; HandsController c; Camera cam;
 
         [SetUp] public void Up()
         {
+            InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, true);   // 让按键在编辑模式的测试里也生效
             kb = InputSystem.AddDevice<Keyboard>("TestKeys"); mouse = InputSystem.AddDevice<Mouse>("TestMouse"); kb.MakeCurrent(); mouse.MakeCurrent();
             root = new GameObject("T"); var t = StubTable.Create(root.transform, 4); var rig = new StubCharacterFactory().Create("fox", t.SeatRoot(0), 0);
             cam = new GameObject("Cam").AddComponent<Camera>(); cam.transform.SetParent(rig.Anchor(RigAnchor.Eye), false); cam.transform.localRotation = Quaternion.Euler(17, 0, 0); cam.fieldOfView = 64; cam.nearClipPlane = .03f;
             c = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = t, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().Take(7).ToList(), Camera = cam }); Wait(.3f);
         }
-        [TearDown] public void Down() { InputSystem.RemoveDevice(kb); InputSystem.RemoveDevice(mouse); Object.DestroyImmediate(root); HandsClock.Scale = 1; }
+        [TearDown] public void Down() { InputSystem.RemoveDevice(kb); InputSystem.RemoveDevice(mouse); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, false); Object.DestroyImmediate(root); HandsClock.Scale = 1; }
 
         void Frame(float dt = 1f / 60) { InputSystem.Update(); kb.MakeCurrent(); mouse.MakeCurrent(); c.ReadInput(); c.Advance(dt); }
         void Wait(float s) { for (int i = 0; i < Mathf.RoundToInt(s * 60); i++) Frame(); }
