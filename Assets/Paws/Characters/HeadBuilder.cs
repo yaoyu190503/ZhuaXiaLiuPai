@@ -7,7 +7,7 @@ namespace Paws.Characters
     /// <summary>照 HeadPlan 把头拼出来，并算出嘴、下巴、后颈在表面上的位置。</summary>
     public sealed class HeadModel
     {
-        const float Cell = .0104f; // 头壳网格粗细
+        public const float Cell = .0142f, Behind = -.03f; // 头壳网格粗细；后脑勺更粗
         public readonly HeadPlan Plan; public readonly Sdf Field;
         /// <summary>锚点，头部坐标，已经贴在表面外侧一点点。</summary>
         public readonly Vector3 Mouth, Chin, NapeRight, NapeLeft;
@@ -32,12 +32,12 @@ namespace Paws.Characters
 
         public Shape Build()
         {
-            var s = Shape.Blob(Ink.Fur, Field, Cell); var k = Plan.Skull; var m = Plan.Muzzle;
+            var s = Shape.Blob(Ink.Fur, Field, Cell, Behind); var k = Plan.Skull; var m = Plan.Muzzle;
             if (k.Tuft > 0) // 两颊的毛簇
                 for (int i = 0; i < 3; i++)
                 {
                     var a = k.TuftFrom + new Vector3(0, -.024f * i + .016f, -.006f * i); var d = (k.TuftDir.normalized + Vector3.up * (.22f - .30f * i)).normalized; float len = k.Tuft * (i == 1 ? 1 : .80f);
-                    var t = Shape.Tube(Ink.Fur, new[] { a - d * .02f, a + d * len * .45f + Vector3.up * .003f, a + d * len }, x => Mathf.Lerp(.034f, .001f, Mathf.Pow(x, .85f)) * Mathf.Min(1, x * 6), 8, 6, .62f, Vector3.forward); s.Add(t).Add(t.Mirrored());
+                    var t = Shape.Tube(Ink.Fur, new[] { a - d * .02f, a + d * len * .45f + Vector3.up * .003f, a + d * len }, x => Mathf.Lerp(.034f, .001f, Mathf.Pow(x, .85f)) * Mathf.Min(1, x * 6), 7, 5, .62f, Vector3.forward); s.Add(t).Add(t.Mirrored());
                 }
             foreach (var mark in Plan.Marks) s.Paint(mark.Key, mark.Value, Ink.Fur, Ink.Light, Ink.Accent);
             Muzzle(s, m); var ear = Ear(Plan.Ear); s.Add(ear).Add(ear.Mirrored());
@@ -48,25 +48,25 @@ namespace Paws.Characters
         void Muzzle(Shape s, MuzzlePart m)
         {
             var tip = Face(0, m.NoseY); var c = tip + Vector3.forward * m.Nose.z * (1 - 2 * m.NoseSink + .3f);
-            s.Add(Shape.Sheet(Ink.Nose, 14, 9, true, (u, v) => // 倒三角圆鼻头：上宽下窄
+            s.Add(Shape.Sheet(Ink.Nose, 12, 7, true, (u, v) => // 倒三角圆鼻头：上宽下窄
             {
                 float a = u * Mathf.PI * 2, b = v * Mathf.PI, y = Mathf.Sin(a) * Mathf.Sin(b), w = 1 + .26f * y; return new Vector3(Mathf.Cos(a) * Mathf.Sin(b) * m.Nose.x * w, y * m.Nose.y, Mathf.Cos(b) * m.Nose.z);
             }).Move(c));
-            s.Add(Shape.Ball(Ink.Glint, c + new Vector3(-m.Nose.x * .30f, m.Nose.y * .62f, m.Nose.z * .62f), new Vector3(m.Nose.x * .22f, m.Nose.y * .15f, m.Nose.z * .16f), 7, 4));
+            s.Add(Shape.Ball(Ink.Glint, c + new Vector3(-m.Nose.x * .30f, m.Nose.y * .62f, m.Nose.z * .62f), new Vector3(m.Nose.x * .22f, m.Nose.y * .15f, m.Nose.z * .16f), 6, 4));
             if (m.Mouth != null)
             {
-                s.Add(Shape.Tube(Ink.Mouth, new[] { Field.Snap(new Vector3(0, m.NoseY - m.Nose.y * .7f, c.z)), Field.Snap((new Vector3(0, m.NoseY, c.z) + m.Mouth[0]) * .5f), Field.Snap(m.Mouth[0]) }, t => .0020f, 6, 5));
+                s.Add(Shape.Tube(Ink.Mouth, new[] { Field.Snap(new Vector3(0, m.NoseY - m.Nose.y * .7f, c.z), .0010f), Field.Snap((new Vector3(0, m.NoseY, c.z) + m.Mouth[0]) * .5f, .0010f), Field.Snap(m.Mouth[0], .0010f) }, t => .0021f, 5, 4));
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    var p = new Vector3[m.Mouth.Length]; for (int i = 0; i < p.Length; i++) { float t = (float)i / (p.Length - 1); var q = m.Mouth[i]; q.x *= side; q.y += (side > 0 ? 1 : -.3f) * m.Smirk * t * t; p[i] = Field.Snap(q); }
-                    s.Add(Shape.Tube(Ink.Mouth, p, t => .0024f * (1 - .45f * t * t), 6, 12));
+                    var p = new Vector3[m.Mouth.Length]; for (int i = 0; i < p.Length; i++) { float t = (float)i / (p.Length - 1); var q = m.Mouth[i]; q.x *= side; q.y += (side > 0 ? 1 : -.3f) * m.Smirk * t * t; p[i] = Field.Snap(q, .0010f); }
+                    s.Add(Shape.Tube(Ink.Mouth, p, t => .0024f * (1 - .45f * t * t), 5, 10));
                 }
             }
             for (int side = -1; side <= 1; side += 2) for (int i = 0; i < m.Whiskers; i++)
             {
                 float r = m.Whiskers > 1 ? i / (m.Whiskers - 1f) * 2 - 1 : 0; var a = m.WhiskerAt; a.x *= side; a.y -= r * .012f; a.z -= Mathf.Abs(r) * .006f; a = Field.Snap(a);
                 var d = new Vector3(side, -r * .34f, -.10f).normalized; float L = m.WhiskerLength * (1 - .14f * Mathf.Abs(r));
-                s.Add(Shape.Tube(Ink.EyeWhite, new[] { a - d * .004f, a + d * L * .5f + Vector3.up * .003f, a + d * L + Vector3.down * m.WhiskerDroop }, t => m.WhiskerThick * (1.05f - .85f * t), 5, 5));
+                s.Add(Shape.Tube(Ink.EyeWhite, new[] { a - d * .004f, a + d * L * .5f + Vector3.up * .003f, a + d * L + Vector3.down * m.WhiskerDroop }, t => m.WhiskerThick * (1.05f - .85f * t), 4, 5));
             }
         }
 
@@ -76,14 +76,14 @@ namespace Paws.Characters
             float D(float t) => e.Depth * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 4))) * Mathf.Lerp(1, .75f, t);
             float Mid(float x, float w) => w < 1e-5f ? 0 : -e.Cup * w * (1 - x * x / (w * w));
             float drop = .20f; // 根部埋进头壳的长度
-            var s = Shape.Sheet(Ink.Fur, 18, 12, true, (u, v) =>
+            var s = Shape.Sheet(Ink.Fur, 14, 9, true, (u, v) =>
             {
                 float t = Mathf.Lerp(-drop, 1, 1 - Mathf.Pow(1 - v, 1.25f)), a = u * Mathf.PI * 2, w = W(Mathf.Max(0, t)), x = Mathf.Cos(a) * w, z = Mid(x, w) + Mathf.Sin(a) * D(Mathf.Max(0, t)) * (Mathf.Sin(a) > 0 ? .55f : 1);
                 return new Vector3(x, t * e.Height, z + w * e.Cup * .5f);
             });
             s.Paint(Ink.EarInner, p => { float t = p.y / e.Height; if (t >= 1) return -.01f; float w = W(Mathf.Max(0, t)); return Mathf.Min(Mathf.Min(w * .70f - Mathf.Abs(p.x), (.84f - t) * e.Height), (p.z - w * e.Cup * .5f - Mid(p.x, w)) * 3); }, Ink.Fur);
             if (e.DarkTip > 0) s.Paint(Ink.EarTip, p => p.y - e.Height * (1 - e.DarkTip) - .012f * Mathf.Cos(p.x * 220), Ink.Fur);
-            if (e.InnerFluff) for (int i = 0; i < 3; i++) { float x = (i - 1) * .017f; s.Add(Shape.Tube(Ink.Light, new[] { new Vector3(x * .8f, -.004f, -.002f), new Vector3(x, .026f, .010f), new Vector3(x * 1.5f, .052f + (i == 1 ? .012f : 0), .004f) }, t => .0105f * (1 - t) * Mathf.Min(1, t * 5) + .0004f, 6, 5, .6f, Vector3.forward)); }
+            if (e.InnerFluff) for (int i = 0; i < 3; i++) { float x = (i - 1) * .017f; s.Add(Shape.Tube(Ink.Light, new[] { new Vector3(x * .8f, -.004f, -.002f), new Vector3(x, .026f, .010f), new Vector3(x * 1.5f, .052f + (i == 1 ? .012f : 0), .004f) }, t => .0105f * (1 - t) * Mathf.Min(1, t * 5) +   .0004f, 5, 3, .6f, Vector3.forward)); }
             if (e.Fold != 0) s.Deform(p =>
             {
                 float t = Mathf.Clamp01(p.y / e.Height); float a = 0, y = 0, z = 0; const int n = 8; float dy = Mathf.Min(p.y, e.Height) / n; if (p.y <= 0) return p; // 一节一节弯过去
@@ -97,15 +97,15 @@ namespace Paws.Characters
         {
             float R = e.R; var hit = Face(e.At.x * side, e.At.y); var g = new Shape();
             // 眼球：以视线为轴，瞳孔、虹膜、眼白的边界正好落在经纬线上
-            float[] ring = { 0, e.Pupil * .6f, e.Pupil, (e.Pupil + e.Iris) * .5f, e.Iris, e.Iris + 14, e.Iris + 32, 110 };
-            var ball = Shape.Sheet(Ink.EyeWhite, 20, ring.Length - 1, true, (u, v) => { float a = u * Mathf.PI * 2, b = ring[Mathf.RoundToInt(v * (ring.Length - 1))] * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * Mathf.Sin(b), Mathf.Sin(a) * Mathf.Sin(b), Mathf.Cos(b)) * R; });
+            float[] ring = { 0, e.Pupil * .55f, e.Pupil, e.Iris, e.Iris + 18, 80, 108 };
+            var ball = Shape.Sheet(Ink.EyeWhite, 16, ring.Length - 1, true, (u, v) => { float a = u * Mathf.PI * 2, b = ring[Mathf.RoundToInt(v * (ring.Length - 1))] * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * Mathf.Sin(b), Mathf.Sin(a) * Mathf.Sin(b), Mathf.Cos(b)) * R; });
             float Deg(Vector3 p) => Vector3.Angle(p, Vector3.forward); ball.Paint(Ink.Iris, p => e.Iris - Deg(p) + .01f).Paint(Ink.Pupil, p => e.Pupil - Deg(p) + .01f, Ink.Iris);
-            var gl = Quaternion.Euler(-e.Pupil * .75f, -e.Pupil * .8f, 0) * Vector3.forward * R; ball.Add(Shape.Ball(Ink.Glint, gl, Vector3.one * R * .135f, 7, 5));
+            var gl = Quaternion.Euler(-e.Pupil * .75f, -e.Pupil * .8f, 0) * Vector3.forward * R; ball.Add(Shape.Ball(Ink.Glint, gl, Vector3.one * R * .135f, 6, 4));
             g.Add(ball.Move(Vector3.zero, new Vector3(-e.Look.y, e.Look.x - e.Yaw * side * .75f, 0)));
             // 眼皮：绕左右眼角的轴转开。深色的边就是眼线
-            Shape Lid(Ink ink, float from, float to, float r) => Shape.Sheet(ink, 14, 5, false, (u, v) =>
+            Shape Lid(Ink ink, float from, float to, float r) => Shape.Sheet(ink, 10, 4, false, (u, v) =>
             {
-                float th = u * Mathf.PI, rr = v <= 0 ? .97f : r, f = Mathf.Lerp(from, to, Mathf.Max(0, (v - .2f) / .8f)) * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(f), Mathf.Sin(th) * Mathf.Cos(f)) * R * rr;
+                float th = u * Mathf.PI, rr = v <= 0 ? .97f : r, f = Mathf.Lerp(from, to, Mathf.Max(0, (v - .25f) / .75f)) * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(f), Mathf.Sin(th) * Mathf.Cos(f)) * R * rr;
             });
             var up = Lid(Ink.Lid, e.Open + 9, 170, 1.10f).Add(Lid(Ink.Mouth, e.Open, e.Open + 14, 1.135f)); var low = Lid(Ink.Lid, -e.Low, -165, 1.07f);
             g.Add(up.Move(Vector3.zero, new Vector3(0, 0, e.Slant * side))).Add(low.Move(Vector3.zero, new Vector3(0, 0, e.Slant * .4f * side)));
@@ -116,7 +116,7 @@ namespace Paws.Characters
         {
             if (b == null || b.Thick <= 0) return; var pts = new Vector3[5]; float lift = side > 0 ? b.LiftRight : b.LiftLeft;
             for (int i = 0; i < 5; i++) { float t = i / 4f; var q = Vector2.Lerp(b.In, b.Out, t); q.y += b.Arch * Mathf.Sin(t * Mathf.PI) + lift * (.55f + .45f * t); var h = Face(q.x * side, q.y); pts[i] = h + Field.Normal(h) * b.Thick * .45f; }
-            s.Add(Shape.Tube(Ink.Brow, pts, t => b.Thick * Mathf.Pow(Mathf.Sin(Mathf.Lerp(.22f, 1, t) * Mathf.PI * .92f + .10f), .6f), 8, 9, .8f, Vector3.forward));
+            s.Add(Shape.Tube(Ink.Brow, pts, t => b.Thick * Mathf.Pow(Mathf.Sin(Mathf.Lerp(.22f, 1, t) * Mathf.PI * .92f + .10f), .6f), 7, 7, .8f, Vector3.forward));
         }
     }
 }

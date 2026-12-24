@@ -11,7 +11,7 @@ namespace Paws.Core
         static readonly List<AnimalRecord> all = new List<AnimalRecord>
         {
             //   编号 Id          名字    特征                 头形      耳朵       口鼻       毛色       浅毛       深色花纹   手掌       围裙       围巾      头形做好了
-            Make( 1, "otter",    "水獭", "圆耳、短胡须",      "round",  "round",   "short",  "#7A5238", "#E2C6A2", "#2E1D18", "#5A3A28", "#2F4C7A", "#D9A441", true),
+            Make( 1, "otter",    "水獭", "圆耳、短胡须",      "wide",   "round",   "short",  "#7A5238", "#E2C6A2", "#2E1D18", "#5A3A28", "#2F4C7A", "#D9A441", true),
             Make( 2, "fox",      "赤狐", "尖耳、长口鼻",      "wedge",  "pointed", "long",   "#DD6B2F", "#FBE9D2", "#2B2430", "#2B2430", "#38746A", "#A73535", true),
             Make( 3, "raccoon",  "浣熊", "黑眼圈",            "wedge",  "cat",     "medium", "#9AA0AA", "#E9E6E0", "#35313D", "#3E3A47", "#7A3E6E", "#E0B13C"),
             Make( 4, "cat",      "橘猫", "断眉",              "round",  "cat",     "button", "#F2A23A", "#FFF0D8", "#B2521A", "#F2A23A", "#3D4F8F", "#4FA36B"),
@@ -27,7 +27,7 @@ namespace Paws.Core
             Make(14, "pig",      "猪",   "圆鼻",              "broad",  "folded",  "snout",  "#F2A9A6", "#FAD0C8", "#A8504F", "#D98482", "#E5BE46", "#3F7F7A"),
             Make(15, "ferret",   "雪貂", "细长脸",            "slim",   "small",   "button", "#EAD9B5", "#FFF8E8", "#4A3428", "#4A3428", "#A23B4E", "#6FB0D0"),
             Make(16, "panda",    "熊猫", "黑耳、黑眼圈",      "broad",  "round",   "short",  "#F5F2EC", "#FFFFFF", "#24212B", "#2C2833", "#3F8F5F", "#E07A3A"),
-            Make(17, "lynx",     "猞猁", "耳尖一簇毛",        "wedge",  "tufted",  "button", "#BFA383", "#F3E9DA", "#3A2E2A", "#D8C4A6", "#5A3A6E", "#D9A03A"),
+            Make(17, "lynx",     "猞猁", "耳尖一簇毛",        "wedge",  "tufted",  "button", "#BFA383", "#F3E9DA", "#3A2E2A", "#D8C4A6", "#2B5F78", "#8E4FA0"),
             Make(18, "sloth",    "树懒", "垂眼",              "round",  "none",    "button", "#8F8A6A", "#E3D8B8", "#4E4030", "#6F6A50", "#D77A4A", "#3E6E8E"),
             Make(19, "sheep",    "绵羊", "一头卷毛",          "slim",   "side",    "medium", "#4A3F48", "#EFE6D6", "#2B232B", "#3B3340", "#6E9AC8", "#C95A86"),
             Make(20, "frog",     "蛙",   "凸眼、大嘴",        "flat",   "none",    "wide",   "#6FAE4A", "#DDE8A0", "#2F5A2A", "#5C9A3E", "#B5793A", "#D94F6A"),

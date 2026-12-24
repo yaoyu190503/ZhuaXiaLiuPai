@@ -56,14 +56,29 @@ namespace Paws.Characters
         public static Shape Ball(Ink ink, Vector3 c, Vector3 r, int around = 12, int along = 8) => Sheet(ink, around, along, true, (u, v) =>
         { float a = u * Mathf.PI * 2, b = v * Mathf.PI; return new Vector3(Mathf.Cos(a) * Mathf.Sin(b) * r.x, Mathf.Sin(a) * Mathf.Sin(b) * r.y, Mathf.Cos(b) * r.z); }).Move(Matrix4x4.Translate(c));
 
-        /// <summary>把距离场变成光滑网格。cell 是格子大小，越小面越多。</summary>
-        public static Shape Blob(Ink ink, Sdf d, float cell)
+        /// <summary>
+        /// 围着一根轴把距离场包成网格，适合躯干、手掌这种从轴上看得到每一处的形状，比 Blob 省一半面。
+        /// rows 是每一圈在轴上的位置；alongZ=false 时轴是 Y，true 时轴是 Z；squash 是截面高宽比，扁的东西填小一点，点才分得匀。
+        /// </summary>
+        public static Shape Wrap(Ink ink, Sdf d, int around, float[] rows, bool alongZ = false, float squash = 1)
         {
-            var b = d.Bounds; b.Expand(cell * 5); var o = b.min; int nx = Mathf.CeilToInt(b.size.x / cell) + 1, ny = Mathf.CeilToInt(b.size.y / cell) + 1, nz = Mathf.CeilToInt(b.size.z / cell) + 1;
+            int n = rows.Length; Vector3 Axis(float h) => alongZ ? new Vector3(0, 0, h) : new Vector3(0, h, 0); var mid = Axis((rows[0] + rows[n - 1]) * .5f);
+            return Sheet(ink, around, n + 1, true, (u, v) =>
+            {
+                int j = Mathf.RoundToInt(v * (n + 1)); float a = u * Mathf.PI * 2; var c = Axis(rows[Mathf.Clamp(j - 1, 0, n - 1)]); if (j == 0 || j == n + 1) return c - mid;
+                var dir = (alongZ ? new Vector3(Mathf.Cos(a), Mathf.Sin(a) * squash, 0) : new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a) * squash)).normalized; return d.Hit(c + dir * .5f, -dir) - mid;
+            }).Move(Matrix4x4.Translate(mid));
+        }
+
+        /// <summary>把距离场变成光滑网格。cell 是格子大小，越小面越多。z 小于 behind 的部分（后脑勺）格子拉长，省面。</summary>
+        public static Shape Blob(Ink ink, Sdf d, float cell, float behind = -10)
+        {
+            var b = d.Bounds; b.Expand(cell * 5); var o = b.min; int nx = Mathf.CeilToInt(b.size.x / cell) + 1, ny = Mathf.CeilToInt(b.size.y / cell) + 1;
+            var zs = new List<float>(); for (float z = b.max.z; z > b.min.z - cell * 2; z -= z < behind ? cell * 1.9f : cell) zs.Add(z); zs.Reverse(); int nz = zs.Count;
             var g = new float[nx * ny * nz]; int I(int x, int y, int z) => (z * ny + y) * nx + x;
             for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx;)
             {
-                float v = d.At(o + new Vector3(x, y, z) * cell); int skip = Mathf.Max(1, (int)(Mathf.Abs(v) * .5f / cell)); // 离表面远时跳着算
+                float v = d.At(new Vector3(o.x + x * cell, o.y + y * cell, zs[z])); int skip = Mathf.Max(1, (int)(Mathf.Abs(v) * .5f / cell)); // 离表面远时跳着算
                 for (int k = 0; k < skip && x < nx; k++, x++) g[I(x, y, z)] = v;
             }
             var s = new Shape(); var id = new int[g.Length];
@@ -77,7 +92,7 @@ namespace Paws.Characters
                 }
                 for (int a = 0; a < 2; a++) for (int c = 0; c < 2; c++) { Edge(0, a, c, 1, a, c); Edge(a, 0, c, a, 1, c); Edge(a, c, 0, a, c, 1); }
                 if (n == 0) { id[I(x, y, z)] = -1; continue; }
-                var pt = o + (new Vector3(x, y, z) + sum / n) * cell; for (int k = 0; k < 2; k++) pt -= d.Normal(pt) * Mathf.Clamp(d.At(pt), -cell * .5f, cell * .5f);
+                sum /= n; var pt = new Vector3(o.x + (x + sum.x) * cell, o.y + (y + sum.y) * cell, Mathf.Lerp(zs[z], zs[z + 1], sum.z)); for (int k = 0; k < 2; k++) pt -= d.Normal(pt) * Mathf.Clamp(d.At(pt), -cell * .5f, cell * .5f);
                 id[I(x, y, z)] = s.V.Count; s.V.Add(pt); s.N.Add(d.Normal(pt));
             }
             var t = s.tris[(int)ink];
