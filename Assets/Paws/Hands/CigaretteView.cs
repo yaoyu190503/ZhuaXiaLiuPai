@@ -10,11 +10,11 @@ namespace Paws.Hands
     {
         readonly Transform[] sticks = new Transform[2]; readonly Renderer[] embers = new Renderer[2]; readonly Transform root;
         readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); static readonly int emission = Shader.PropertyToID("_EmissionColor"), baseColor = Shader.PropertyToID("_BaseColor");
-        readonly Puffs puffs; readonly HandsSetup setup;
+        readonly Puffs puffs;
 
         public CigaretteView(HandsSetup s, Transform parent)
         {
-            setup = s; root = Prim.Node("Smoking", parent); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
+            root = Prim.Node("Smoking", parent); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
             bool plainTable = s.Table is StubTable;
             for (int i = 0; i < 2; i++)
             {
@@ -26,13 +26,25 @@ namespace Paws.Hands
             }
         }
 
+        /// <summary>桌上只有右手边有烟灰缸，左手够不着，所以在左边再摆一个。轮廓、三道凹口和颜色照环境组的那只。</summary>
         void Dish(HandSide side)
         {
-            // 桌上只有右手边有烟灰缸，左手够不着，所以照样子在左边再摆一个
-            var at = SeatMetrics.For(SeatMetrics.Ashtray, side); at.y = SeatMetrics.TableTop; var mate = side == HandSide.Left ? setup.Table.SeatRoot(setup.Seat).Find("Ashtray") : null;
-            if (mate != null) { var c = Object.Instantiate(mate.gameObject, root).transform; c.name = "AshtrayLeft"; c.localPosition = at; c.localRotation = Quaternion.Inverse(mate.localRotation); return; }
-            Material clay = PawsMat.Lit("#5B4A57", .35f), ash = PawsMat.Lit("#2C2630");
-            Prim.Make(PrimitiveType.Cylinder, "Dish", root, at + Vector3.up * .007f, new Vector3(.088f, .007f, .088f), clay); Prim.Make(PrimitiveType.Cylinder, "Ash", root, at + Vector3.up * .0145f, new Vector3(.068f, .0008f, .068f), ash);
+            var at = SeatMetrics.For(SeatMetrics.Ashtray, side); at.y = SeatMetrics.TableTop; if (dish == null) dish = Bowl();
+            var t = Prim.Node("AshtrayOwn", root, at, Quaternion.Euler(0, -at.x * 80, 0)); t.gameObject.AddComponent<MeshFilter>().sharedMesh = dish; t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = PawsMat.Lit("#5D8090", .5f);
+            Prim.Make(PrimitiveType.Cylinder, "Ash", t, new Vector3(0, .0066f, 0), new Vector3(.052f, .0008f, .052f), PawsMat.Lit("#2A2630", 0f));
+        }
+        static Mesh dish;
+        static Mesh Bowl()
+        {
+            Vector2[] side = { new Vector2(.031f, 0), new Vector2(.036f, .0008f), new Vector2(.0385f, .004f), new Vector2(.0415f, .013f), new Vector2(.0422f, .0165f), new Vector2(.0405f, .0188f), new Vector2(.0365f, .0188f), new Vector2(.0345f, .0165f), new Vector2(.0305f, .0085f), new Vector2(.027f, .006f), new Vector2(.0001f, .006f) };
+            const int n = 90; var v = new Vector3[side.Length * n]; var f = new int[(side.Length - 1) * n * 6]; int k = 0;
+            for (int i = 0; i < side.Length; i++) for (int j = 0; j < n; j++)
+                {
+                    float a = j * 360f / n, y = side[i].y, off = Mathf.Abs(Mathf.Repeat(a + 30, 120) - 60); if (y > .011f) y -= (y - .011f) * .9f * Mathf.SmoothStep(1, 0, Mathf.Clamp01((off - 5) / 5));
+                    v[i * n + j] = new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * side[i].x, y, Mathf.Sin(a * Mathf.Deg2Rad) * side[i].x); if (i == side.Length - 1) continue;
+                    int p = i * n + j, q = i * n + (j + 1) % n; f[k++] = p; f[k++] = p + n; f[k++] = q + n; f[k++] = p; f[k++] = q + n; f[k++] = q;
+                }
+            var m = new Mesh { name = "Ashtray", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset, vertices = v, triangles = f }; m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
         /// <summary>搁在烟灰缸边上的样子，世界坐标。</summary>
