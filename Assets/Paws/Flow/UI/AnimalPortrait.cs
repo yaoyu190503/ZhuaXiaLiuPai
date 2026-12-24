@@ -44,6 +44,8 @@ namespace Paws.Flow
                     case "tufted": Po(side, 13, 3, 30, 38, ear, ln, .12f, 1, 1, .32f, .1f, 0); Po(side, 12, -9, 9, 20, dark, 0, .2f, 1, 1, 0, .1f, 0); break;
                     case "folded": if (a.Id == "rabbit") Ov(side, 3, 20, 19, 54, ear, ln); else Po(side, 8, 10, 28, 28, ear, ln, .55f, 1, 1, .55f, .5f, .35f, .05f, 0, .05f, .7f); break;
                     case "side": Ov(side, -5, 30, 28, 15, ear, ln); break;
+                    // 扁头的圆耳又小又靠下，贴在脸两侧，水獭就是这样；圆头的圆耳大，长在头顶
+                    case "round" when a.Head == "wide": Ov(side, 3, 29, 19, 19, ear, ln); Ov(side, 8, 34, 9, 9, dark, 0); break;
                     default: Ov(side, 11, 10, 29, 29, ear, ln); Ov(side, 18, 17, 15, 15, Mark("黑耳") ? dark : light, 0); break;
                 }
             }
@@ -52,7 +54,7 @@ namespace Paws.Flow
             {
                 case "wedge": Po(o, 13, 17, 74, 67, fur, ln, .22f, 1, .78f, 1, 1, .6f, .84f, .24f, .62f, 0, .38f, 0, .16f, .24f, 0, .6f); break;
                 case "block": Re(o, 16, 16, 68, 67, fur, ln, 15); break;
-                case "wide": Ov(o, 11, 20, 78, 63, fur, ln); break;
+                case "wide": Ov(o, 7, 23, 86, 58, fur, ln); Ov(o, 17, 49, 66, 30, light, 0); break;
                 case "broad": Ov(o, 10, 15, 80, 69, fur, ln); break;
                 case "slim": Ov(o, 22, 12, 56, 72, fur, ln); break;
                 case "flat": Ov(o, 8, 28, 84, 54, fur, ln); break;
@@ -74,6 +76,7 @@ namespace Paws.Flow
                 case "block": Re(o, 27, 48, 46, 34, light, ln * .8f, 8); Ov(o, 38, 53, 5, 7, dark, 0); Ov(o, 57, 53, 5, 7, dark, 0); nose = false; break;
                 case "snout": Ov(o, 33, 51, 34, 23, light, ln); Ov(o, 41, 58, 6, 9, dark, 0); Ov(o, 53, 58, 6, 9, dark, 0); nose = false; break;
                 case "wide": Ov(o, 16, 54, 68, 26, light, 0); Ov(o, 45, 55, 3, 3, dark, 0); Ov(o, 52, 55, 3, 3, dark, 0); nose = false; break;
+                case "short" when a.Head == "wide": Ov(o, 25, 50, 28, 23, light, ln * .8f); Ov(o, 47, 50, 28, 23, light, ln * .8f); Ov(o, 40, 48, 20, 12, dark, 0); nose = false; k.Add(V(50, 58), V(50, 68), 3 * u, ink); break;
                 default: Ov(o, 29, 50, 42, 30, light, ln * .8f); break;
             }
             if (Mark("门牙")) { Re(o, 43, 70, 7, 12, FlowStyle.Cream, ln * .6f, 1); Re(o, 50, 70, 7, 12, FlowStyle.Cream, ln * .6f, 1); }
@@ -83,7 +86,8 @@ namespace Paws.Flow
                 if (a.Muzzle == "wide") { k.Add(V(50, 68), V(50 + s * 20, 67), 3.4f * u, ink); k.Add(V(50 + s * 18, 67.5f), V(50 + s * 31, 60), 3.4f * u, ink); }
                 else if (a.Muzzle == "snout") k.Add(V(50, 78), V(50 + s * 10, 76), 3 * u, ink);
                 else { float my = nose ? ny + 16 : 71; k.Add(V(50, my), V(50 + s * 7, my + 3), 3 * u, ink); k.Add(V(50 + s * 6, my + 3), V(50 + s * 12, my - 2), 3 * u, ink); }
-                if (Mark("胡须") || a.Ears == "cat" || a.Ears == "tufted" || a.Ears == "pointed") for (int j = 0; j < 2; j++) k.Add(V(50 + s * 18, 64 + j * 5), V(50 + s * 36, 60 + j * 8), 1.8f * u, ink);
+                if (Mark("胡须")) for (int j = 0; j < 3; j++) k.Add(V(50 + s * 17, 59 + j * 4), V(50 + s * 45, 54 + j * 8), 2.2f * u, ink);
+                else if (a.Ears == "cat" || a.Ears == "tufted" || a.Ears == "pointed") for (int j = 0; j < 2; j++) k.Add(V(50 + s * 18, 64 + j * 5), V(50 + s * 36, 60 + j * 8), 1.8f * u, ink);
             }
 
             // 眼睛和眉毛
