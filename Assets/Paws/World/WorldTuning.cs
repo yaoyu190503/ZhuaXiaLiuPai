@@ -50,7 +50,7 @@ namespace Paws.World
 
         // ── 配色 ──
         /// <summary>自发光的颜色。发光通道按线性值算，直接写颜色会发白，这里先换算。</summary>
-        public static Material Glow(string hex, float power) => PawsMat.Glow(PawsMat.Hex(hex).linear, power);
+        public static Material Glow(string hex, float power) => PawsMat.Glow(PawsMat.Hex(hex), power);
         public static readonly Color Ink = PawsMat.Hex("#1D1628"), Cream = PawsMat.Hex("#E9D9B8"), Amber = PawsMat.Hex("#D8962F"), Brass = PawsMat.Hex("#B8863C");
         public static readonly Color Wood = PawsMat.Hex("#86573C"), WoodDark = PawsMat.Hex("#55301F"), WoodDeep = PawsMat.Hex("#3A2220");
         public static readonly Color Mat = PawsMat.Hex("#55796C"), MatTrim = PawsMat.Hex("#C9A866"), MatPrint = PawsMat.Hex("#7B9C8A");
