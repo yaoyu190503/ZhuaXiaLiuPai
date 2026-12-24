@@ -9,8 +9,8 @@ using Paws.Shared;
 
 namespace Paws.Tests.Hands
 {
-    /// <summary>每个动作全程采样：肘腕连续、不翻腕、不进桌子、不进头、两臂不打结、空手和带牌同一条路线。占位身体和正式动物各跑一遍。</summary>
-    [TestFixture("stub")] [TestFixture("fox")] [TestFixture("otter")]
+    /// <summary>每个动作全程采样：肘腕连续、不翻腕、不进桌子、不进头、两臂不打结、空手和带牌同一条路线。占位身体和狐狸全程跑；二十只动物的关键时刻在 HandsAnimalTests。</summary>
+    [TestFixture("stub")] [TestFixture("fox")]
     public class HandsMotionTests
     {
         readonly string body; public HandsMotionTests(string b) { body = b; }

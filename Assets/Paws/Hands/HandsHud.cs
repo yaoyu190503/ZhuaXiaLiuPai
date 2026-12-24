@@ -14,7 +14,7 @@ namespace Paws.Hands
         const float PanelWidth = 344, PanelHeight = 68, KeyWidth = 80, KeyHeight = 28;
 
         sealed class Side { public Text Phase, Tip; public CutBox[] Cells = new CutBox[4]; public Text[] Keys = new Text[4], Names = new Text[4]; public RectTransform Fill; public Image Bar; }
-        readonly HandsController hands; readonly Side[] sides = new Side[2]; readonly Text top, count, drop; readonly RectTransform dropZone; readonly Image[] dropEdge = new Image[4];
+        readonly HandsController hands; readonly Side[] sides = new Side[2]; readonly Text top, count, drop; readonly CanvasGroup hint; readonly RectTransform dropZone; readonly Image[] dropEdge = new Image[4];
         public Canvas Canvas { get; }
 
         public HandsHud(HandsController c, Camera cam, Transform parent)
@@ -26,8 +26,9 @@ namespace Paws.Hands
             dropZone = Box("DropZone", root, new Vector2(.5f, 0), new Vector2(0, 900 * HandsTuning.DropLine), new Vector2(900, 230), Color.clear); drop = Label(dropZone, "", 22, true, TextAnchor.MiddleCenter, new Vector2(0, -8), new Vector2(600, 32), new Vector2(.5f, 1)); var rim = drop.gameObject.AddComponent<Outline>(); rim.effectColor = ink; rim.effectDistance = new Vector2(2, -2);
             dropEdge[0] = Box("Top", dropZone, new Vector2(.5f, 1), Vector2.zero, new Vector2(900, 3), cream).GetComponent<Image>(); dropEdge[1] = Box("Bottom", dropZone, new Vector2(.5f, 0), Vector2.zero, new Vector2(900, 3), cream).GetComponent<Image>();
             dropEdge[2] = Box("Left", dropZone, new Vector2(0, .5f), Vector2.zero, new Vector2(3, 230), cream).GetComponent<Image>(); dropEdge[3] = Box("Right", dropZone, new Vector2(1, .5f), Vector2.zero, new Vector2(3, 230), cream).GetComponent<Image>();
-            var mid = Cut("Hint", root, new Vector2(.5f, 0), new Vector2(0, 10), new Vector2(520, 46), ground, 0, 7).rectTransform;
-            top = Label(mid, "", 17, true, TextAnchor.MiddleCenter, new Vector2(0, 9), new Vector2(510, 24), new Vector2(.5f, .5f)); count = Label(mid, "", 13, false, TextAnchor.MiddleCenter, new Vector2(0, -12), new Vector2(510, 18), new Vector2(.5f, .5f)); count.color = soft;
+            var mid = Cut("Hint", root, new Vector2(.5f, 0), new Vector2(0, 10), new Vector2(560, 34), PawsMat.Hex("#17121AE0"), 0, 7).rectTransform; hint = mid.gameObject.AddComponent<CanvasGroup>(); hint.alpha = 0;
+            top = Label(mid, "", 17, true, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(550, 30), new Vector2(.5f, .5f));
+            var tally = Cut("Count", root, new Vector2(1, 0), new Vector2(-16, HandsTuning.HudBottom + PanelHeight + 6), new Vector2(PanelWidth, 22), ground, 0, 6).rectTransform; count = Label(tally, "", 13, false, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(PanelWidth, 22), new Vector2(.5f, .5f)); count.color = soft;
             for (int i = 0; i < 2; i++) sides[i] = Build(root, (HandSide)i);
         }
 
@@ -47,9 +48,10 @@ namespace Paws.Hands
 
         public void Show(bool on) => Canvas.gameObject.SetActive(on);
 
-        public void Refresh()
+        public void Refresh(float dt)
         {
-            var m = hands.Model; Put(top, m.TopText()); Put(count, "手牌 " + m.Hand.Count + "　藏好 " + m.Hidden.Count + "　打出 " + m.Played.Count + (m.Pocket > .5f ? "　余牌在胸袋" : ""));
+            var m = hands.Model; bool news = m.HasNews; if (news) Put(top, m.TopText()); hint.alpha = Mathf.MoveTowards(hint.alpha, news ? 1 : 0, dt / (news ? .12f : .5f));   // 淡出时留着最后那句，不换字
+            Put(count, "手牌 " + m.Hand.Count + "　藏好 " + m.Hidden.Count + "　打出 " + m.Played.Count + (m.Pocket > .5f ? "　余牌在胸袋" : ""));
             for (int i = 0; i < 2; i++)
             {
                 var h = (HandSide)i; var v = sides[i]; var s = m[h]; Put(v.Phase, m.PhaseText(h)); Put(v.Tip, m.TipText(h));

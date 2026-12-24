@@ -23,7 +23,7 @@ namespace Paws.Hands
 
         public HandsDevPanel(HandsController c, HandsHud hud)
         {
-            hands = c; cam = c.Setup.Camera; var root = (RectTransform)hud.Canvas.transform; var corner = new Vector2(0, 1); panel = HandsHud.Box("DevPanel", root, corner, new Vector2(16, -16), new Vector2(330, 244), PawsMat.Hex("#1A1424E8"));
+            hands = c; cam = c.Setup.Camera; var root = (RectTransform)hud.Canvas.transform; var corner = new Vector2(0, 1); panel = HandsHud.Box("DevPanel", root, corner, new Vector2(16, -66), new Vector2(330, 244), PawsMat.Hex("#1A1424E8"));
             HandsHud.Label(panel, "开发面板　F1 开关", 18, true, TextAnchor.MiddleLeft, new Vector2(14, -8), new Vector2(300, 28), corner);
             Add("重置　R", 0, 0, 1, () => hands.ResetHands()); Add("慢放　L", 1, 0, 1, Slow);
             Add("换到下一个座位", 0, 1, 2, () => Sit(hands.Setup.Table.SeatCount, hands.Setup.Seat + 1));

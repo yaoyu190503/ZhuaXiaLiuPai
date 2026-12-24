@@ -45,18 +45,21 @@ namespace Paws.Hands
             if (m.Touch != null)
             {
                 if (!m.Dragging && (at - pressedAt).magnitude > HandsTuning.DragPixels * Screen.height / 900f) m.BeginDrag(now);
-                if (m.Dragging) { hands.DragTarget = DragPose(cam, view, m.TouchSide); m.DropReady = IsDrop(view); }
+                if (m.Dragging) { hands.DragTarget = DragPose(cam, hands.Setup.Rig.Root, view, m.TouchSide); m.DropReady = IsDrop(view); }
                 if (mouse.leftButton.wasReleasedThisFrame || !mouse.leftButton.isPressed) m.EndTouch(m.Dragging && IsDrop(view), now);
             }
         }
 
         public static bool IsDrop(Vector2 view) => view.y >= HandsTuning.DropLine && view.y <= 1 && view.x >= 0 && view.x <= 1;
 
-        /// <summary>鼠标所指方向上、伸手可及的地方，牌面朝自己。</summary>
-        public static Pose DragPose(Camera cam, Vector2 view, HandSide side)
+        /// <summary>
+        /// 鼠标所指方向上、伸手可及的地方。牌面只朝自己：不跟着鼠标左右转，也不伸得比邻座的眼睛更靠前，
+        /// 否则拖到一侧时，另一侧的人会看到牌面。
+        /// </summary>
+        public static Pose DragPose(Camera cam, Transform seat, Vector2 view, HandSide side)
         {
-            var ray = cam.ViewportPointToRay(view); var p = ray.GetPoint(HandsTuning.CarryDistance); var away = Vector3.Slerp(ray.direction, Vector3.ProjectOnPlane(ray.direction, Vector3.up).normalized, .45f);
-            return new Pose(p, Quaternion.LookRotation(away, Vector3.up) * Quaternion.Euler(0, 0, side == HandSide.Right ? 5 : -5));
+            var p = seat.InverseTransformPoint(cam.ViewportPointToRay(view).GetPoint(HandsTuning.CarryDistance)); p.z = Mathf.Min(p.z, HandsTuning.CarryDeepest);
+            return new Pose(seat.TransformPoint(p), seat.rotation * Quaternion.Euler(0, 0, side == HandSide.Right ? 5 : -5));
         }
     }
 }

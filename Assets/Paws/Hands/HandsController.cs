@@ -78,7 +78,7 @@ namespace Paws.Hands
         public void Advance(float dt)
         {
             double now = Model.Now + dt; if (performer != null && AutoPerform) performer.Tick(now); else Model.Step(now);
-            Animate(dt); hud?.Refresh();
+            Animate(dt); hud?.Refresh(dt);
         }
 
         // ================= 动画 =================
@@ -89,7 +89,7 @@ namespace Paws.Hands
         BodyPoints Points(HandSide side)
         {
             var r = Setup.Rig; Vector3 S(Vector3 v) => SeatMetrics.For(v, side);   // 换到右手一侧
-            return new BodyPoints { Fan = S(ToSeat(r.Anchor(RigAnchor.Fan))), Mouth = S(ToSeat(r.Anchor(RigAnchor.Mouth))), Chin = S(ToSeat(r.Anchor(RigAnchor.Chin))), Nape = S(ToSeat(r.Anchor(side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft))), Ashtray = SeatMetrics.Ashtray };
+            return new BodyPoints { Fan = S(ToSeat(r.Anchor(RigAnchor.Fan))) - Vector3.forward * Fan.TuckIn, Mouth = S(ToSeat(r.Anchor(RigAnchor.Mouth))), Chin = S(ToSeat(r.Anchor(RigAnchor.Chin))), Nape = S(ToSeat(r.Anchor(side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft))), Ashtray = SeatMetrics.Ashtray };
         }
 
         void Animate(float dt)
@@ -97,8 +97,10 @@ namespace Paws.Hands
             if (generation != Model.Generation) { generation = Model.Generation; flight = null; drag = 0; litSide = -1; foreach (var a in arms) { a.ResetFrom = a.Now; a.Reset = 1; a.Lungs = 0; } }
             if (performer != null) SwayHead();
             width = Mathf.MoveTowards(width, Mathf.Min(3f, Mathf.Max(0, (Model.Hand.Count - 1) / 2f)) / 3f, dt * 2.5f);
-            Fan.Lean = HandsTuning.FanLean * (Ease(arms[0].Out * 4) - Ease(arms[1].Out * 4)); Fan.Arrange(dt); MoveDraggedCard(dt);   // 左手离开就靠向右手
-            foreach (var a in arms) { var p = PoseOf(a, arms[1 - (int)a.Side].Out, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Now = p; Apply(a); }
+            float gone0 = Ease(arms[0].Out * 9), gone1 = Ease(arms[1].Out * 9), both = Mathf.Min(gone0, gone1), step = dt / HandsTuning.FanOpenSeconds;
+            Fan.Lean = Mathf.MoveTowards(Fan.Lean, HandsTuning.FanLean * (gone0 - gone1), HandsTuning.FanLean * step);   // 左手离开就靠向右手
+            Fan.Gather = Mathf.MoveTowards(Fan.Gather, both, both > Fan.Gather ? step * 2 : step); Fan.Arrange(dt); MoveDraggedCard(dt);
+            foreach (var a in arms) { var p = PoseOf(a, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Now = p; Apply(a); }
             foreach (var a in arms) { CarryCard(a); MoveCigarette(a, dt); }
             Cigarette.Tick(dt);
         }
@@ -122,9 +124,10 @@ namespace Paws.Hands
         }
 
         /// <summary>这只手此刻的姿势，座位坐标系。</summary>
-        HandPose PoseOf(Arm a, float otherOut, float dt)
+        HandPose PoseOf(Arm a, float dt)
         {
-            var side = a.Side; var h = Model[side]; var b = Points(side); a.OwnShift = Vector3.zero; var rest = HandPoses.Rest(b, Ease(otherOut * 4), width); HandPose p; a.Lungs = h.Action == HandAction.Smoke ? a.Lungs : 0;
+            var side = a.Side; var h = Model[side]; var b = Points(side); a.OwnShift = Vector3.zero; var rest = HandPoses.Rest(b, Mathf.Clamp01(Fan.Lean * (side == HandSide.Right ? 1 : -1) / HandsTuning.FanLean), width);   // 跟着牌扇实际靠过来多少，手和牌不会错开
+            HandPose p; a.Lungs = h.Action == HandAction.Smoke ? a.Lungs : 0;
             if (h.Action != HandAction.None)
             {
                 float q = Model.Progress(side), over = Model.HeldSeconds(side) - HandTiming.ActionSeconds; a.Out = q; var mate = Model[(HandSide)(1 - (int)side)].Action; float crowd = mate == HandAction.TouchChin || mate == HandAction.Smoke ? Ease(Model.Progress((HandSide)(1 - (int)side)) * 1.4f) : 0; p = HandPoses.Evaluate(h.Action, q, b, rest, a.Grip, crowd);
@@ -182,7 +185,7 @@ namespace Paws.Hands
             Fan.Attach(h.Card, GripOf(a), Ease((q - HandsTuning.GrabFrom) / (HandsTuning.GrabTo - HandsTuning.GrabFrom)));
             float tuck = h.Hides ? Ease((q - HandsTuning.TuckFrom) / (1 - HandsTuning.TuckFrom)) : 0; if (tuck <= 0) return;
             if (h.Action == HandAction.LowerHand) Fan.Attach(h.Card, World(SeatMetrics.For(new Vector3(.20f, .50f, .12f), a.Side), Quaternion.LookRotation(Vector3.up, Vector3.back)), tuck);   // 牌背朝上，塞进腿边时也不露牌面
-            else { var nape = Setup.Rig.Anchor(a.Side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft); Fan.Attach(h.Card, new Pose(nape.position - Setup.Rig.Root.up * .085f + Setup.Rig.Root.forward * .015f, Setup.Rig.Root.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up)), tuck); }
+            else { var nape = Setup.Rig.Anchor(a.Side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft); Fan.Attach(h.Card, new Pose(nape.position - Setup.Rig.Root.up * .085f + Setup.Rig.Root.forward * .015f, Setup.Rig.Root.rotation * Quaternion.LookRotation(Vector3.forward, Vector3.up)), tuck); }
         }
 
         void MoveDraggedCard(float dt)

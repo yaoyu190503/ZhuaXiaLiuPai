@@ -18,6 +18,10 @@ namespace Paws.Hands
         public Transform Root => root;
         /// <summary>牌扇往右（动物自己的右手）靠多少米，负数往左。</summary>
         public float Lean;
+        /// <summary>整副牌扇往自己怀里收多少米。</summary>
+        public readonly float TuckIn;
+        /// <summary>双手都离开时牌扇收拢（0–1）。手回到位以后才重新展开，这样小臂不会扫过外侧的牌。</summary>
+        public float Gather;
 
         public FanView(HandsModel m, HandsSetup setup, Transform parent)
         {
@@ -26,7 +30,7 @@ namespace Paws.Hands
             {
                 var i = items[c.Id] = new Item { Card = c, T = CardLook.Make(c, local, root) }; i.Skin = i.T.GetComponent<Renderer>(); i.Own = i.Skin.sharedMaterials; i.Public = new[] { i.Own[1], i.Own[1], i.Own[2] }; var label = i.T.Find("Label"); i.Label = label != null ? label.gameObject : null;
             }
-            generation = m.Generation;
+            generation = m.Generation; TuckIn = !local && setup.Table.SeatCount >= 6 ? HandsTuning.FanTuckIn : 0;
         }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
@@ -37,8 +41,8 @@ namespace Paws.Hands
         {
             if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Placed = false; } }
             float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
-            root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean, pocket.position, p); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
-            var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, p), R = HandsTuning.FanRadius;
+            root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean - rig.Root.forward * TuckIn, pocket.position, p) + rig.Root.TransformDirection(0, -.02f, .05f) * (4 * p * (1 - p)); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
+            var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, Mathf.Max(p, Ease(Gather))), R = HandsTuning.FanRadius;
             foreach (var i in items.Values) i.T.gameObject.SetActive(i.Fly >= 0);
             for (int n = 0; n < hand.Count; n++)
             {

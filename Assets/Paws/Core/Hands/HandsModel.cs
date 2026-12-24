@@ -280,6 +280,9 @@ namespace Paws.Core
             return "按住做动作　·　加 Shift 带牌";
         }
 
+        /// <summary>有话要说：开头几秒的操作说明、按错了、藏好了、打出或退回、正在拖牌、牌都出完了。其余时间中间那行可以淡出。</summary>
+        public bool HasNews => Dragging || Now < noticeUntil || hand.Count == 0;
+
         /// <summary>中间一行提示。</summary>
         public string TopText()
         {

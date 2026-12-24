@@ -20,6 +20,7 @@ namespace Paws.Tests.Hands
         public readonly HandsController C; public readonly int Seats; readonly GameObject host;
         /// <summary>每只手的凸包：手掌、四指、拇指；小臂和上臂各一个。</summary>
         public readonly MeshCollider[][] Hand = new MeshCollider[2][]; public readonly MeshCollider[] Fore = new MeshCollider[2], Upper = new MeshCollider[2];
+        readonly List<MeshCollider> skull = new List<MeshCollider>();
         readonly Dictionary<int, BoxCollider> cards = new Dictionary<int, BoxCollider>(), slabs = new Dictionary<int, BoxCollider>();
         public HandsModel M => C.Model;
 
@@ -27,7 +28,7 @@ namespace Paws.Tests.Hands
         {
             Seats = seats; host = new GameObject("Bench"); var table = StubTable.Create(host.transform, seats); var rig = new AnimalFactory().Create(animal, table.SeatRoot(0), 0);
             C = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = false, Cards = CardCatalog.BuildDeck().Take(7).ToList() }); C.AutoPerform = false;
-            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) Add(f, false);
+            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head)) skull.Add(m); }
             for (int s = 0; s < 2; s++) { var a = rig.Arm((HandSide)s); Hand[s] = a.Palm.GetComponentsInChildren<MeshFilter>().Where(f => f.gameObject.layer != HullLayer).Select(f => Add(f, true)).ToArray(); Fore[s] = Add(Own(a.Elbow), true); Upper[s] = Add(Own(a.Shoulder), true); }
             var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Object.DestroyImmediate(top.GetComponent<Collider>()); top.transform.SetParent(host.transform, false); top.transform.localPosition = Vector3.up * (SeatMetrics.TableTop - SeatMetrics.TableThickness / 2); top.transform.localScale = new Vector3(SeatMetrics.TableRadius * 2, SeatMetrics.TableThickness / 2, SeatMetrics.TableRadius * 2); Add(top.GetComponent<MeshFilter>(), false);
             foreach (var c in C.Setup.Cards) { cards[c.Id] = Box(RayLayer, .0002f); slabs[c.Id] = Box(HullLayer, SeatMetrics.CardThickness); }
@@ -44,6 +45,14 @@ namespace Paws.Tests.Hands
         {
             foreach (var c in C.Setup.Cards) { bool on = M.Hand.Contains(c); var p = C.Fan.PoseOf(c); foreach (var b in new[] { cards[c.Id], slabs[c.Id] }) { b.gameObject.SetActive(on); b.transform.SetPositionAndRotation(p.position, p.rotation); } }
             Physics.SyncTransforms();
+        }
+
+        // ---- 头 ----
+        /// <summary>这一点离头部表面多远（座位坐标系），负数是陷进去。从外面朝头心打一条线，看表面在哪里。</summary>
+        public float HeadGap(Vector3 p)
+        {
+            var root = C.Setup.Rig.Root; var d = p - SeatMetrics.HeadCenter; Vector3 center = root.TransformPoint(SeatMetrics.HeadCenter), dir = root.TransformDirection(d.normalized); float far = 0;
+            foreach (var m in skull) if (m.Raycast(new Ray(center + dir * .7f, -dir), out var hit, .7f)) far = Mathf.Max(far, .7f - hit.distance); return d.magnitude - far;
         }
 
         // ---- 穿插 ----

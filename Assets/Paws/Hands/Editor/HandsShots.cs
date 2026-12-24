@@ -32,10 +32,10 @@ namespace Paws.Hands.Editor
             public Stage Release(HandSide s, HandAction a) { M.Release(s, a, M.Now); return this; }
 
             /// <summary>从第 seat 个座位的眼睛看我。</summary>
-            public Camera From(int seat, float fov = 30, float side = 0)
+            public Camera From(int seat, float fov = 30, float side = 0, float high = .92f)
             {
                 Me.Setup.Rig.SetFirstPerson(false); All[seat].Setup.Rig.SetFirstPerson(true); Me.ShowPublic(true); if (Cam != null) Cam.enabled = false;
-                var c = new GameObject("Watcher").AddComponent<Camera>(); c.transform.position = Table.SeatRoot(seat).TransformPoint(SeatMetrics.Eye); c.transform.LookAt(Table.SeatRoot(0).TransformPoint(new Vector3(side, .92f, .16f))); c.fieldOfView = fov; Look(c); return c;
+                var c = new GameObject("Watcher").AddComponent<Camera>(); c.transform.position = Table.SeatRoot(seat).TransformPoint(SeatMetrics.Eye); c.transform.LookAt(Table.SeatRoot(0).TransformPoint(new Vector3(side, high, .16f))); c.fieldOfView = fov; Look(c); return c;
             }
         }
 
@@ -52,10 +52,22 @@ namespace Paws.Hands.Editor
         [PawsShot("hands_me_chin")] static Camera MeChin() => new Stage().Pick(1).Press(L, Chin, true).Run(1.3f).Cam;
         static Stage Both(float t) => new Stage().Press(L, Nape).Run(.6f).Press(R, Low).Run(t);
         [PawsShot("hands_me_pocket")] static Camera MePocket() => Both(.7f).Cam;
-        [PawsShot("hands_me_drag")] static Camera MeDrag() { var s = new Stage(); var v = new Vector2(.60f, .55f); s.M.BeginTouch(s.M.Hand[3].Id, R, s.M.Now); s.M.BeginDrag(s.M.Now); s.Me.DragTarget = HandsInput.DragPose(s.Cam, v, R); s.M.DropReady = HandsInput.IsDrop(v); return s.Run(.3f).Cam; }
+        [PawsShot("hands_me_drag")] static Camera MeDrag() { var s = new Stage(); var v = new Vector2(.60f, .55f); s.M.BeginTouch(s.M.Hand[3].Id, R, s.M.Now); s.M.BeginDrag(s.M.Now); s.Me.DragTarget = HandsInput.DragPose(s.Cam, s.Me.Setup.Rig.Root, v, R); s.M.DropReady = HandsInput.IsDrop(v); return s.Run(.3f).Cam; }
         [PawsShot("hands_me_played")] static Camera MePlayed() { var s = new Stage(); MeDragInto(s); s.M.EndTouch(true, s.M.Now); return s.Run(.45f).Cam; }
-        static void MeDragInto(Stage s) { s.M.BeginTouch(s.M.Hand[3].Id, R, s.M.Now); s.M.BeginDrag(s.M.Now); s.Me.DragTarget = HandsInput.DragPose(s.Cam, new Vector2(.6f, .55f), R); s.Run(.3f); }
+        static void MeDragInto(Stage s) { s.M.BeginTouch(s.M.Hand[3].Id, R, s.M.Now); s.M.BeginDrag(s.M.Now); s.Me.DragTarget = HandsInput.DragPose(s.Cam, s.Me.Setup.Rig.Root, new Vector2(.6f, .55f), R); s.Run(.3f); }
         [PawsShot("hands_me_others")] static Camera MeOthers() => new Stage(5, true).Run(9.3f).Cam;
+
+        /// <summary>六人桌，左右紧邻的人单手托牌：他们的牌扇不能像白板一样挡在画面边上。</summary>
+        static Stage Six(HandSide away, HandAction act) { var s = new Stage(6); foreach (var c in s.All) if (c != s.Me) c.Model.Press(away, act, false, c.Model.Now); return s.Run(2.4f); }
+        [PawsShot("hands_op_turn_14")] static Camera T14() => new Stage().Pick(4).Press(R, Nape, true).Run(1.4f).From(2, 18, .10f, 1.12f);
+        [PawsShot("hands_op_turn_16")] static Camera T16() => new Stage().Pick(4).Press(R, Nape, true).Run(1.6f).From(2, 18, .10f, 1.12f);
+        [PawsShot("hands_nb_turn_16")] static Camera N16() => new Stage().Pick(4).Press(R, Nape, true).Run(1.6f).From(3, 18, 0, 1.12f);
+        [PawsShot("hands_nb_turn_18")] static Camera N18() => new Stage().Pick(4).Press(R, Nape, true).Run(1.8f).From(3, 18, 0, 1.12f);
+        [PawsShot("hands_nb_turn_05")] static Camera N05() => new Stage().Pick(4).Press(R, Nape, true).Run(.5f).From(3, 22, 0, 1.0f);
+        [PawsShot("hands_op_turn_09")] static Camera T09() => new Stage().Pick(4).Press(R, Low, true).Run(.9f).From(2, 20);
+        [PawsShot("hands_me_six_a")] static Camera MeSixA() => Six(L, Smoke).Cam;
+        [PawsShot("hands_me_six_b")] static Camera MeSixB() => Six(R, Nape).Cam;
+        [PawsShot("hands_me_six_c")] static Camera MeSixC() { var s = new Stage(6); return s.Run(.5f).Cam; }
 
         // ---- 对座 ----
         [PawsShot("hands_op_fan")] static Camera OpFan() => new Stage().Pick(3).From(2);

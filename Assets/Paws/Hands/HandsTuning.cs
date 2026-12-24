@@ -23,14 +23,20 @@ namespace Paws.Hands
         // ── 夹在手里的牌 ──
         /// <summary>牌中心在手掌前方多远、歪多少度。越大露得越多。</summary>
         public const float GripForward = 0.074f, GripTwist = 13f, GripUnder = 0.033f;
+        /// <summary>摸后颈时牌从手边露出多少，越大露得越多。别人靠这一角抓牌，不能调到看不见。</summary>
+        public const float NapePeek = 0.004f;
         /// <summary>进度走到哪里开始夹牌、哪里夹稳。</summary>
         public const float GrabFrom = 0.11f, GrabTo = 0.19f;
         /// <summary>进度走到哪里开始把牌塞进领口或腿边。</summary>
         public const float TuckFrom = 0.93f;
 
         // ── 手臂 ──
-        /// <summary>另一只手离开后，牌扇往托牌的手靠多少，这只手再往牌扇中间托多少。两个数相近，手几乎不动，是牌靠过来。</summary>
-        public const float FanLean = 0.060f, LoneSupport = 0.058f;
+        /// <summary>另一只手离开后，牌扇往托牌的手靠多少，这只手再往牌扇中间托多少。托得太靠里，小臂会穿过最外侧那张牌。</summary>
+        public const float FanLean = 0.060f, LoneSupport = 0.024f;
+        /// <summary>手回到位以后，牌扇展开、靠过去各要多久。</summary>
+        public const float FanOpenSeconds = 0.12f;
+        /// <summary>6 人桌左右两边挨得近，别人的牌扇往他自己怀里收多少，免得贴着镜头挡画面。只影响别人的样子。</summary>
+        public const float FanTuckIn = 0.055f;
         public const float RestCurl = 8f;
         /// <summary>拇指：托牌时藏在牌后（不挡数字），做动作时绕到前面捏住。空手也一样。</summary>
         public const float ThumbRest = -4f, ThumbPinch = 27f, ThumbSmoke = 14f;
@@ -40,7 +46,7 @@ namespace Paws.Hands
         public const float DropLine = 0.38f;
         /// <summary>拖动多少像素（按 900 高）才算拖牌。</summary>
         public const float DragPixels = 9f;
-        public const float FlySeconds = 0.36f, CarryDistance = 0.47f, MaxReach = 0.520f;
+        public const float FlySeconds = 0.36f, CarryDistance = 0.47f, CarryDeepest = 0.50f, MaxReach = 0.520f;
 
         // ── 抽烟 ──
         public const float CigFilter = 0.026f, CigPaper = 0.058f, CigRadius = 0.0048f;
@@ -63,8 +69,8 @@ namespace Paws.Hands
         public const int PuffCount = 7; public const float PuffLife = 1.9f, PuffAlpha = 0.46f;
 
         // ── 界面 ──
-        /// <summary>左右按键面板离屏幕底边多远（按 900 高）。现在让开流程组左下角的“本机演示”标记；标记挪走后可以改成 12。</summary>
-        public const float HudBottom = 56f;
+        /// <summary>左右按键面板离屏幕底边多远（按 900 高）。</summary>
+        public const float HudBottom = 12f;
 
         // ── 其他座位 ──
         /// <summary>头轻轻转动的幅度（度）。</summary>
