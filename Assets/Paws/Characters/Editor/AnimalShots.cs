@@ -1,0 +1,86 @@
+using UnityEngine;
+using Paws.App.Shots;
+using Paws.Core;
+using Paws.Shared;
+
+namespace Paws.Characters.Editor
+{
+    /// <summary>动物组的截图。</summary>
+    static class AnimalShots
+    {
+        static Light Lamp(Vector3 at, Vector3 look, Color c, float power, float angle = 70, bool shadow = true)
+        {
+            var l = new GameObject("Light").AddComponent<Light>(); l.type = LightType.Spot; l.transform.position = at; l.transform.LookAt(look); l.color = c; l.intensity = power; l.range = 8; l.spotAngle = angle; l.innerSpotAngle = angle * .6f; l.shadowBias = .03f; l.shadowNormalBias = .4f; l.shadows = shadow ? LightShadows.Soft : LightShadows.None; return l;
+        }
+        static Camera Cam(Vector3 at, Vector3 look, float fov)
+        {
+            var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = at; c.transform.LookAt(look); c.fieldOfView = fov; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = PawsMat.Hex("#4B5468"); return c;
+        }
+        static void Studio(Vector3 look)
+        {
+            Lamp(look + new Vector3(.9f, 1.1f, 1.5f), look, new Color(1, .93f, .84f), 9); Lamp(look + new Vector3(-1.5f, .3f, 1.2f), look, new Color(.70f, .80f, 1f), 3.2f, 80, false); Lamp(look + new Vector3(-.3f, 1.2f, -1.4f), look, new Color(1, .85f, .7f), 7, 70, false);
+        }
+        /// <summary>摄影棚里的一只，双手抬到桌面高度，手掌朝下。</summary>
+        static ICharacterRig Sit(string id, Vector3 look) { Studio(look); return PawsFactories.Characters.Create(id, new GameObject("Seat").transform, 0); }
+
+        static Camera Front(string id) { Sit(id, new Vector3(0, 1.05f, 0)); return Cam(new Vector3(0, 1.14f, 2.1f), new Vector3(0, 1.055f, 0), 23); }
+        static Camera Side(string id) { Sit(id, new Vector3(0, 1.05f, 0)); return Cam(new Vector3(1.9f, 1.22f, .55f), new Vector3(0, 1.13f, .06f), 18); }
+        static Camera Hand(string id, bool palmSide)
+        {
+            var r = Sit(id, new Vector3(.21f, 1.0f, .5f)); r.SetFirstPerson(true); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
+            var p = arm.Palm.TransformPoint(new Vector3(0, 0, .01f)); var n = arm.Palm.up * (palmSide ? -1 : 1); var from = p + n * .42f + arm.Palm.forward * .10f + arm.Palm.right * (palmSide ? .10f : -.12f);
+            Lamp(p + n * .8f + Vector3.up * .5f + Vector3.right * .4f, p, new Color(1, .95f, .88f), 1.6f, 60); var c = Cam(from, p, 30); c.transform.rotation = Quaternion.LookRotation(p - from, arm.Palm.forward); return c;
+        }
+
+        [PawsShot("animal_fox_front")] static Camera FoxFront() => Front("fox");
+        [PawsShot("animal_otter_front")] static Camera OtterFront() => Front("otter");
+        [PawsShot("animal_fox_side")] static Camera FoxSide() => Side("fox");
+        [PawsShot("animal_otter_side")] static Camera OtterSide() => Side("otter");
+        [PawsShot("animal_fox_hand_back")] static Camera FoxBack() => Hand("fox", false);
+        [PawsShot("animal_fox_hand_palm")] static Camera FoxPalm() => Hand("fox", true);
+        [PawsShot("animal_otter_hand_back")] static Camera OtterBack() => Hand("otter", false);
+        [PawsShot("animal_otter_hand_palm")] static Camera OtterPalm() => Hand("otter", true);
+
+        [PawsShot("animal_fox_behind")] static Camera Behind() { Sit("fox", new Vector3(0, 1.05f, 0)); Lamp(new Vector3(-1, 2f, -1.6f), new Vector3(0, .95f, 0), Color.white, 6); return Cam(new Vector3(.9f, 1.35f, -1.9f), new Vector3(0, .98f, 0), 26); }
+        /// <summary>手指握拢，指间夹一张白卡，看牌会不会被手指穿过。</summary>
+        [PawsShot("animal_fox_hand_grip")] static Camera Grip()
+        {
+            var r = Sit("fox", new Vector3(.21f, 1.0f, .5f)); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
+            for (int i = 0; i < 5; i++) arm.Fingers[i].localRotation = Quaternion.Euler(26, 0, 0);
+            Prim.Make(PrimitiveType.Cube, "Card", arm.CardGrip, Vector3.zero, new Vector3(SeatMetrics.CardWidth, SeatMetrics.CardHeight, SeatMetrics.CardThickness), PawsMat.Lit("#DCE6F2")); var p = arm.Palm.position; Lamp(p + new Vector3(.7f, .6f, .9f), p, new Color(1, .95f, .88f), 1.6f, 60); return Cam(p + new Vector3(.36f, .12f, .32f), p + new Vector3(0, .02f, 0), 32);
+        }
+        /// <summary>本人视角：头壳和围巾藏起来，看得到自己的围裙、双臂和手。</summary>
+        [PawsShot("animal_fox_self")] static Camera Self()
+        {
+            var t = StubTable.Create(new GameObject("Table").transform, 5); var o = PawsFactories.Characters.Create("otter", t.SeatRoot(3), 3); Rest(o); var r = PawsFactories.Characters.Create("fox", t.SeatRoot(0), 0); Rest(r); r.SetFirstPerson(true);
+            var e = r.Anchor(RigAnchor.Eye).position; var c = Cam(e, e + new Vector3(0, -.62f, .9f), 62); c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+        }
+
+        /// <summary>二十只排成两排，比配色。没做头形的先用最接近的头。</summary>
+        [PawsShot("animal_lineup", Width = 1920, Height = 1080)] static Camera Lineup()
+        {
+            Studio(new Vector3(0, 1.1f, 0)); foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) { l.type = LightType.Directional; l.intensity *= .11f; l.shadows = LightShadows.None; }
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .60f, i < 10 ? .76f : 0, i < 10 ? -.6f : 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .76f + .36f, .30f - i * .6f), new Vector3(8, .72f, .2f), PawsMat.Lit("#3A3440"));
+            return Cam(new Vector3(0, 1.75f, 9f), new Vector3(0, 1.44f, 0), 21.5f);
+        }
+
+        /// <summary>坐在 0 号位看对面两只，用占位桌。</summary>
+        [PawsShot("animal_across")] static Camera Across()
+        {
+            var t = StubTable.Create(new GameObject("Table").transform, 5); int n = 0;
+            foreach (var id in new[] { "fox", "otter" }) { var r = PawsFactories.Characters.Create(id, t.SeatRoot(2 + n), 2 + n); n++; Rest(r); }
+            var p = SeatMetrics.Seat(0, 5); var c = Cam(p.position + p.rotation * SeatMetrics.Eye, new Vector3(0, .92f, .55f), 50); c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+        }
+        /// <summary>双手平放在桌面。</summary>
+        static void Rest(ICharacterRig r)
+        {
+            foreach (HandSide s in new[] { HandSide.Left, HandSide.Right })
+            {
+                var a = r.Arm(s); float m = s == HandSide.Right ? 1 : -1; Vector3 w = SeatMetrics.For(new Vector3(.17f, .765f, .36f), s), sh = SeatMetrics.For(SeatMetrics.Shoulder, s), d = w - sh; float L = d.magnitude;
+                float x = (L * L + a.UpperLength * a.UpperLength - a.ForeLength * a.ForeLength) / (2 * L), h = Mathf.Sqrt(Mathf.Max(0, a.UpperLength * a.UpperLength - x * x)); var pole = Vector3.ProjectOnPlane(new Vector3(m * .8f, -.6f, -.2f), d).normalized; var e = sh + d.normalized * x + pole * h;
+                Quaternion W(Vector3 f) => r.Root.rotation * Quaternion.LookRotation(f, Vector3.up); a.Shoulder.rotation = W(e - sh); a.Elbow.rotation = W(w - e); a.Wrist.rotation = W(new Vector3(-m * .25f, -.03f, 1));
+            }
+        }
+    }
+}

@@ -2,14 +2,40 @@ using System.Collections.Generic;
 
 namespace Paws.Core
 {
-    /// <summary>动物组负责。先放赤狐和水獭两条占位，动物组补满 20 条。</summary>
+    /// <summary>
+    /// 二十只动物的资料。编号按《分阶段开发指令》附录第 8 页的顺序，Id 永久不变。
+    /// 头形、耳朵、口鼻填的是零件名，对应 Characters/HeadParts.cs 里的零件库；库里还没有的会先用最接近的代替。
+    /// </summary>
     public static class AnimalCatalog
     {
         static readonly List<AnimalRecord> all = new List<AnimalRecord>
         {
-            new AnimalRecord { Number = 1, Id = "otter", DisplayName = "水獭", Trait = "圆耳、短胡须", Head = "round", Ears = "round", Muzzle = "short", Fur = "#7A5238", FurLight = "#E2C6A2", Accent = "#2B2430", Paw = "#5A3A28", Cloth = "#2F4C7A", Scarf = "#D9A441", ModelReady = true },
-            new AnimalRecord { Number = 2, Id = "fox", DisplayName = "赤狐", Trait = "尖耳、长口鼻", Head = "wedge", Ears = "pointed", Muzzle = "long", Fur = "#DD6B2F", FurLight = "#FBE9D2", Accent = "#2B2430", Paw = "#2B2430", Cloth = "#38746A", Scarf = "#A73535", ModelReady = true },
+            //   编号 Id          名字    特征                 头形      耳朵       口鼻       毛色       浅毛       深色花纹   手掌       围裙       围巾      头形做好了
+            Make( 1, "otter",    "水獭", "圆耳、短胡须",      "wide",   "round",   "short",  "#7A5238", "#E2C6A2", "#2E1D18", "#5A3A28", "#2F4C7A", "#D9A441", true),
+            Make( 2, "fox",      "赤狐", "尖耳、长口鼻",      "wedge",  "pointed", "long",   "#DD6B2F", "#FBE9D2", "#2B2430", "#2B2430", "#38746A", "#A73535", true),
+            Make( 3, "raccoon",  "浣熊", "黑眼圈",            "wedge",  "cat",     "medium", "#9AA0AA", "#E9E6E0", "#35313D", "#3E3A47", "#7A3E6E", "#E0B13C"),
+            Make( 4, "cat",      "橘猫", "断眉",              "round",  "cat",     "button", "#F2A23A", "#FFF0D8", "#B2521A", "#F2A23A", "#3D4F8F", "#4FA36B"),
+            Make( 5, "badger",   "獾",   "额头白纹",          "wedge",  "small",   "medium", "#4A4248", "#F1E6D0", "#1F1B22", "#2E272B", "#8A5A2E", "#5FA3B5"),
+            Make( 6, "shiba",    "柴犬", "卷眉",              "broad",  "cat",     "medium", "#D9A05B", "#FFF3DF", "#6B3E1E", "#FFF3DF", "#233F5C", "#E0483A"),
+            Make( 7, "beaver",   "河狸", "大门牙",            "broad",  "small",   "short",  "#8C4A2E", "#D9B48A", "#3A2017", "#4F3325", "#C98A2B", "#EFE2C0"),
+            Make( 8, "rabbit",   "兔子", "折耳",              "round",  "folded",  "button", "#F4EEE2", "#FFFFFF", "#8E7F86", "#F4EEE2", "#C4607A", "#5B7FC4"),
+            Make( 9, "capybara", "水豚", "方鼻",              "block",  "small",   "block",  "#A8835A", "#C9A97E", "#4B3626", "#6B4E38", "#5C7A3E", "#E88F3A"),
+            Make(10, "hedgehog", "刺猬", "刺冠",              "round",  "small",   "medium", "#E6CBA3", "#F7E8CF", "#5B463C", "#D9B48C", "#6C4A8C", "#8FC7A0"),
+            Make(11, "bear",     "棕熊", "小圆耳",            "broad",  "small",   "short",  "#A2632F", "#D9A871", "#4A2B1C", "#7E4A22", "#2E5E3E", "#E9D8B0"),
+            Make(12, "wolf",     "狼",   "斜眉",              "wedge",  "pointed", "long",   "#6F7A8C", "#D9DDE3", "#2A2F3A", "#4A5261", "#43333A", "#C8452F"),
+            Make(13, "goat",     "山羊", "短角",              "slim",   "side",    "medium", "#D3C6AE", "#F8F2E4", "#6B5A48", "#5C4A3C", "#4C6E8F", "#B8862E"),
+            Make(14, "pig",      "猪",   "圆鼻",              "broad",  "folded",  "snout",  "#F2A9A6", "#FAD0C8", "#A8504F", "#D98482", "#E5BE46", "#3F7F7A"),
+            Make(15, "ferret",   "雪貂", "细长脸",            "slim",   "small",   "button", "#EAD9B5", "#FFF8E8", "#4A3428", "#4A3428", "#A23B4E", "#6FB0D0"),
+            Make(16, "panda",    "熊猫", "黑耳、黑眼圈",      "broad",  "round",   "short",  "#F5F2EC", "#FFFFFF", "#24212B", "#2C2833", "#3F8F5F", "#E07A3A"),
+            Make(17, "lynx",     "猞猁", "耳尖一簇毛",        "wedge",  "tufted",  "button", "#BFA383", "#F3E9DA", "#3A2E2A", "#D8C4A6", "#2B5F78", "#8E4FA0"),
+            Make(18, "sloth",    "树懒", "垂眼",              "round",  "none",    "button", "#8F8A6A", "#E3D8B8", "#4E4030", "#6F6A50", "#D77A4A", "#3E6E8E"),
+            Make(19, "sheep",    "绵羊", "一头卷毛",          "slim",   "side",    "medium", "#4A3F48", "#EFE6D6", "#2B232B", "#3B3340", "#6E9AC8", "#C95A86"),
+            Make(20, "frog",     "蛙",   "凸眼、大嘴",        "flat",   "none",    "wide",   "#6FAE4A", "#DDE8A0", "#2F5A2A", "#5C9A3E", "#B5793A", "#D94F6A"),
         };
+
+        static AnimalRecord Make(int n, string id, string name, string trait, string head, string ears, string muzzle, string fur, string light, string accent, string paw, string cloth, string scarf, bool ready = false) =>
+            new AnimalRecord { Number = n, Id = id, DisplayName = name, Trait = trait, Head = head, Ears = ears, Muzzle = muzzle, Fur = fur, FurLight = light, Accent = accent, Paw = paw, Cloth = cloth, Scarf = scarf, ModelReady = ready };
+
         public static IReadOnlyList<AnimalRecord> All => all;
         public static AnimalRecord Find(string id) { foreach (var a in all) if (a.Id == id) return a; return all[0]; }
     }
