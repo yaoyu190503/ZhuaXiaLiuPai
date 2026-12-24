@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Paws.Core;
+
+namespace Paws.Flow
+{
+    /// <summary>一页界面。Build 里用 Ui 摆东西，坐标是 1600×900。</summary>
+    public abstract class Page
+    {
+        public FlowApp App; public RectTransform Root; public Backdrop Back; public Selectable First;
+        public abstract void Build();
+        public virtual void Tick(float dt) { }
+        /// <summary>按 Esc 或返回按钮。</summary>
+        public virtual void GoBack() { }
+        public virtual void Closed() { }
+
+        protected void Scene(Color sky, float lampX, float lampY, float angle, float size = 1, float tableY = 720, bool lamp = true) => Back = new Backdrop(App.BackLayer, sky, lampX, lampY, angle, size, tableY, lamp);
+        protected void Header(string title, string seal, string back = "← 返回")
+        {
+            Ui.Button(Root, back, 48, 40, 160, 60, Look.Night, GoBack, 26, "Back"); Ui.Title(Root, title, 240, 28, 760, 84, 54, FlowStyle.Cream);
+            Ui.Seal(Root, seal, 1500, 30, 50);
+        }
+    }
+
+    /// <summary>
+    /// 整套流程：当前在哪一页、房间、存档、进出牌桌。不依赖播放模式，测试和截图里也能直接用。
+    /// </summary>
+    public sealed class FlowApp
+    {
+        public const string DemoText = "本机演示，还没联机";
+
+        public readonly FlowStore Store; public readonly IRoomService Rooms; public readonly Canvas Canvas;
+        public readonly RectTransform BackLayer, PageLayer, DialogLayer, TopLayer;
+        public Page Page { get; private set; }
+        /// <summary>加入页打过的房间码，来回切页也留着。</summary>
+        public string JoinText = "";
+        public readonly List<string> Notes = new List<string>();
+        /// <summary>换场景、退出、调分辨率由外面接手，测试里换成记录用的函数。</summary>
+        public Action<string> LoadScene = _ => { }; public Action Quit = () => { }; public Action<GameSettings> ApplyScreen = _ => { };
+
+        Func<Page> afterBoot; Func<TableResult> tableResult; Action<bool> tableBlock; GameObject hint; bool started; int practiceSeats;
+        CanvasGroup pageGroup; Text toast; RectTransform toastBox; float toastLeft; GameObject lastFocus;
+
+        public PlayerProfile Me => Store.Profile;
+        public bool AtTable => tableResult != null;
+        public bool DialogOpen => DialogLayer.childCount > 0;
+
+        public FlowApp(Canvas canvas, FlowStore store, IRoomService rooms)
+        {
+            Canvas = canvas; Store = store; Rooms = rooms; BackLayer = Ui.Fill(canvas.transform, "BackLayer"); PageLayer = Ui.Fill(canvas.transform, "Pages"); DialogLayer = Ui.Fill(canvas.transform, "Dialogs"); TopLayer = Ui.Fill(canvas.transform, "Top");
+            pageGroup = PageLayer.gameObject.AddComponent<CanvasGroup>(); BuildTop();
+            rooms.Notice += n => { Notes.Add(n); if (Notes.Count > 30) Notes.RemoveAt(0); };
+            rooms.Started += s => EnterTable(s);
+        }
+
+        void BuildTop()
+        {
+            // 固定位置的演示标记，每一页和牌桌上都有
+            var tag = Ui.Rect(TopLayer, 0, 0, 250, 34, new Color(.08f, .07f, .11f, .86f), 0, 6, "DemoTag"); var r = tag.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.zero; r.anchoredPosition = new Vector2(20, 16);
+            Ui.Oval(tag.transform, 12, 11, 12, 12, FlowStyle.Lamp, 0); Ui.Label(tag.transform, DemoText, 34, 1, 210, 32, 19, FlowStyle.Cream);
+            var t = Ui.Rect(TopLayer, 0, 0, 760, 58, FlowStyle.Ink, 4, 9, "Toast"); t.Line = FlowStyle.Lamp; toastBox = t.rectTransform; toastBox.anchorMin = toastBox.anchorMax = new Vector2(.5f, 0); toastBox.anchoredPosition = new Vector2(0, 42);
+            toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false);
+        }
+
+        // ---- 切页 ----
+        public void Show(Page p)
+        {
+            CloseDialog(); Page?.Closed(); Ui.Clear(PageLayer); Ui.Clear(BackLayer); Page = p; lastFocus = null; if (p == null) return;
+            p.App = this; p.Root = Center(PageLayer, p.GetType().Name); p.Build();
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(p.First != null && (PawsButton.KeyboardMode || p.First is InputField) ? p.First.gameObject : null);
+        }
+        /// <summary>原地重画当前页，例如改了文字大小。</summary>
+        public void Redraw() { var p = Page; if (p == null) return; string focus = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null ? EventSystem.current.currentSelectedGameObject.name : null; Show(p); if (focus != null) foreach (var s in Reachable()) if (s.name == focus) { s.Select(); break; } }
+        static RectTransform Center(Transform parent, string name) { var r = Ui.Box(parent, name, 0, 0, FlowStyle.W, FlowStyle.H); r.anchorMin = r.anchorMax = new Vector2(.5f, .5f); r.anchoredPosition = Vector2.zero; return r; }
+
+        public void Toast(string text, float seconds = 3.2f) { toast.text = text; toastLeft = seconds; toastBox.gameObject.SetActive(true); }
+
+        // ---- 弹窗 ----
+        Action dialogCancel;
+        /// <summary>弹窗。最后一个按钮当作取消，Esc 也走它。</summary>
+        public void Ask(string title, string body, params (string Text, Look Look, Action Do)[] options)
+        {
+            CloseDialog(); pageGroup.interactable = false; var veil = Ui.Fill(DialogLayer, "Veil").gameObject.AddComponent<Image>(); veil.color = new Color(.05f, .04f, .08f, .72f);
+            var root = Center(DialogLayer, "Dialog"); float w = Mathf.Max(720, options.Length * 226 + 60), x = (FlowStyle.W - w) / 2; var card = Ui.Card(root, x, 268, w, 340, FlowStyle.Dusk);
+            Ui.Label(card, title, 36, 22, w - 96, 60, 38, FlowStyle.LampLight); Ui.Para(card, body, 36, 90, w - 96, 110, 25, FlowStyle.Cream);
+            float bw = (w - 96 - (options.Length - 1) * 18) / options.Length; Selectable first = null;
+            for (int i = 0; i < options.Length; i++) { var o = options[i]; var b = Ui.Button(card, o.Text, 36 + i * (bw + 18), 216, bw, 70, o.Look, () => { CloseDialog(); o.Do?.Invoke(); }, 26); if (i == options.Length - 1) first = b; }
+            dialogCancel = options[options.Length - 1].Do; lastFocus = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null; if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
+        }
+        public void CloseDialog() { if (!DialogOpen) return; Ui.Clear(DialogLayer); pageGroup.interactable = true; dialogCancel = null; if (lastFocus != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(lastFocus); }
+
+        // ---- 键盘 ----
+        public List<Selectable> Reachable() => (DialogOpen ? DialogLayer : PageLayer).GetComponentsInChildren<Selectable>(false).Where(s => s.IsInteractable()).ToList();
+        public void MoveFocus(int step)
+        {
+            var list = Reachable(); if (list.Count == 0 || EventSystem.current == null) return; PawsButton.SetKeyboardMode(true);
+            int i = list.FindIndex(s => s.gameObject == EventSystem.current.currentSelectedGameObject);
+            var next = i < 0 ? (Page?.First != null && list.Contains(Page.First) ? Page.First : list[step > 0 ? 0 : list.Count - 1]) : list[(i + step + list.Count) % list.Count]; next.Select();
+        }
+        public void Escape()
+        {
+            if (DialogOpen) { var c = dialogCancel; CloseDialog(); c?.Invoke(); }
+            else if (AtTable && Page == null) OpenTableMenu();
+            else Page?.GoBack();
+        }
+
+        public void Tick(float dt)
+        {
+            Rooms.Tick(dt); if (Page != null) { Page.Back?.Tick(dt); Page.Tick(dt); }
+            if (toastLeft > 0 && (toastLeft -= dt) <= 0) toastBox.gameObject.SetActive(false);
+        }
+
+        // ---- 启动 ----
+        /// <summary>启动场景准备好了。第一次进来是启动页；从牌桌回来时接着走结算或主菜单。</summary>
+        public void BootReady()
+        {
+            DetachTable();
+            if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); Show(new SplashPage()); if (Store.Warning != "") Toast(Store.Warning, 9); return; }
+            var next = afterBoot; afterBoot = null; Show(next != null ? next() : new MenuPage());
+        }
+        public void EnterFromSplash() { if (Me.Done) Show(new MenuPage()); else Show(new NamePage()); }
+        public void SaveProfile() { Me.Done = true; Store.SaveProfile(); if (Store.Warning != "") Toast(Store.Warning, 6); }
+        public void SaveSettings() { GameSettings.Apply(GameSettings.Current); Store.SaveSettings(); }
+
+        // ---- 牌桌 ----
+        public void Practice(int seats)
+        {
+            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var pool = AnimalCatalog.All.Where(a => a.ModelReady).ToList(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : pool[rng.Next(pool.Count)].Id, IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            EnterTable(s);
+        }
+        void EnterTable(TableSession s) { TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table); }
+
+        /// <summary>牌桌场景摆好了，把暂停菜单挂上去。直接打开牌桌场景时也走这里。</summary>
+        public void AttachTable(Func<TableResult> result, Action<bool> block)
+        {
+            if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); }
+            DetachTable(); tableResult = result ?? (() => new TableResult()); tableBlock = block; TableSession.Finished = FinishTable; Show(null);
+            var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, "Esc 菜单", 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
+        }
+        void DetachTable() { tableResult = null; tableBlock = null; if (hint != null) { Ui.Remove(hint); hint = null; } }
+
+        public void OpenTableMenu() { tableBlock?.Invoke(true); if (hint != null) hint.SetActive(false); Show(new TableMenuPage()); }
+        public void CloseTableMenu() { Show(null); if (hint != null) hint.SetActive(true); tableBlock?.Invoke(false); }
+        public void EndTable() => FinishTable(tableResult != null ? tableResult() : new TableResult());
+        void FinishTable(TableResult r) { DetachTable(); afterBoot = () => new ResultPage(r); Show(new LoadingPage()); LoadScene(PawsScenes.Boot); }
+        public void LeaveTable() { DetachTable(); Rooms.Leave(); practiceSeats = 0; afterBoot = () => new MenuPage(); Show(new LoadingPage()); LoadScene(PawsScenes.Boot); }
+
+        /// <summary>再来一局：有房间就回候场并清掉准备；练习就直接重开。</summary>
+        public void PlayAgain()
+        {
+            if (Rooms.Room != null) { Rooms.ReturnToLobby(); Show(new LobbyPage()); }
+            else Practice(practiceSeats > 0 ? practiceSeats : TableSession.Current != null ? TableSession.Current.SeatCount : 4);
+        }
+        public void BackToMenu() { Rooms.Leave(); practiceSeats = 0; Show(new MenuPage()); }
+    }
+}

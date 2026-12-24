@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UI;
+using Paws.Core;
+using Paws.Flow;
+
+namespace Paws.Tests.Flow
+{
+    public class FlowTests
+    {
+        string dir; GameObject canvas; FlowApp app; readonly List<string> scenes = new List<string>();
+        [SetUp] public void Up() { dir = Path.Combine(Path.GetTempPath(), "paws_test_" + System.Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); scenes.Clear(); Open(); }
+        [TearDown] public void Down() { Object.DestroyImmediate(canvas); Directory.Delete(dir, true); GameSettings.Current = new GameSettings(); TableSession.Current = null; TableSession.Finished = null; }
+        void Open() { if (canvas != null) Object.DestroyImmediate(canvas); var c = FlowRunner.MakeCanvas(null); canvas = c.gameObject; app = new FlowApp(c, new FlowStore(dir), new LocalRoomService(3)) { LoadScene = scenes.Add }; app.BootReady(); }
+        void Run(float sec) { for (float t = 0; t < sec; t += .05f) app.Tick(.05f); }
+        void Click(string name) { var b = app.Reachable().OfType<PawsButton>().FirstOrDefault(x => x.name == name); Assert.IsNotNull(b, "找不到能点的按钮 " + name + "，当前页 " + app.Page?.GetType().Name); b.onClick.Invoke(); }
+        void At<T>() where T : Page => Assert.IsInstanceOf<T>(app.Page);
+        void Type(string s) => app.PageLayer.GetComponentInChildren<InputField>().text = s;
+        void FirstRun(string name) { Click("Btn_进店"); At<NamePage>(); Type(name); Click("Next"); At<AnimalPage>(); Click("Animal_otter"); Click("Ok"); At<MenuPage>(); }
+
+        [Test] public void WholeRound_FromSplashToPlayAgain()
+        {
+            At<SplashPage>(); FirstRun("小🦊狐"); Click("Btn_创建房间"); Click("Seats5"); Click("Go"); Run(1); At<LobbyPage>(); Assert.AreEqual(5, app.Rooms.Room.SeatCount);
+            Run(40); Click("Ready"); Click("Start"); Run(3.3f); Assert.AreEqual(PawsScenes.Table, scenes.Last()); Assert.AreEqual(5, TableSession.Current.Players.Count); Assert.AreEqual("小🦊狐", TableSession.Current.Players[TableSession.Current.LocalSeat].Name); Assert.AreEqual("otter", TableSession.Current.Players[TableSession.Current.LocalSeat].AnimalId);
+            bool blocked = false; app.AttachTable(() => new TableResult { Played = 3 }, b => blocked = b); Assert.IsNull(app.Page); app.Escape(); At<TableMenuPage>(); Assert.IsTrue(blocked); app.Escape(); Assert.IsFalse(blocked); Assert.IsNull(app.Page);
+            app.Escape(); Click("End"); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); app.BootReady(); At<ResultPage>(); Click("Btn_再来一局"); At<LobbyPage>(); Assert.IsTrue(app.Rooms.Room.Players.All(p => !p.Ready));
+        }
+
+        [Test] public void Relaunch_SkipsNameAndAnimal() { FirstRun("阿珍"); Open(); Assert.AreEqual("阿珍", app.Me.Name); Assert.AreEqual("otter", app.Me.AnimalId); Click("Btn_进店"); At<MenuPage>(); }
+        [Test] public void EmptyName_BecomesDefault_BadNameStays() { Click("Btn_进店"); Type("猫"); Click("Next"); At<NamePage>(); Type("  "); Click("Next"); At<AnimalPage>(); Assert.AreEqual(Nickname.Default, app.Me.Name); }
+
+        [Test] public void LeaveTable_AsksFirst_ThenMenu()
+        {
+            FirstRun("阿珍"); Click("Btn_练习"); Click("Btn_6 人桌"); Assert.AreEqual(6, TableSession.Current.SeatCount); app.AttachTable(null, null); app.Escape(); Click("Leave"); Assert.IsTrue(app.DialogOpen); app.Escape(); Assert.IsFalse(app.DialogOpen); At<TableMenuPage>();
+            Click("Leave"); Click("Btn_离开"); app.BootReady(); At<MenuPage>();
+        }
+
+        [Test] public void JoinError_KeepsText_AndEveryPageGoesBack()
+        {
+            FirstRun("阿珍"); Click("Btn_输入房间码"); Type("FULL66"); Click("Join"); Run(1.5f); At<JoinPage>(); Assert.AreEqual("FULL66", app.PageLayer.GetComponentInChildren<InputField>().text); Click("Btn_自己开一桌"); At<CreatePage>(); app.Escape(); At<MenuPage>();
+            foreach (string b in new[] { "Btn_创建房间", "Btn_输入房间码", "Btn_个人资料", "Btn_设置" }) { Click(b); Assert.IsNotInstanceOf<MenuPage>(app.Page); Click("Back"); At<MenuPage>(); }
+        }
+
+        [Test] public void EditProfileInLobby_AppliesToSeat() { FirstRun("阿珍"); Click("Btn_创建房间"); Click("Go"); Run(1); Click("Ready"); Click("Btn_改资料"); Assert.IsFalse(app.Rooms.Room.Me.Ready); Type("老周头"); Click("Save"); At<LobbyPage>(); Assert.AreEqual("老周头", app.Rooms.Room.Me.Name); }
+
+        [TestCase("")] [TestCase("{ 坏掉")] [TestCase("\0\0\0\0")] [TestCase("[1,2]")]
+        public void BrokenSave_RestoresDefaults_AndSaysSo(string junk)
+        {
+            FirstRun("阿珍"); GameSettings.Current.TextSize = 2; app.SaveSettings(); File.WriteAllText(app.Store.ProfilePath, junk); File.WriteAllText(app.Store.SettingsPath, junk); Open();
+            Assert.IsNotEmpty(app.Store.Warning); Assert.IsFalse(app.Me.Done); Assert.AreEqual(1, GameSettings.Current.TextSize); Assert.IsTrue(File.Exists(app.Store.ProfilePath + ".bak")); FirstRun("阿珍"); Open(); Assert.IsEmpty(app.Store.Warning); Assert.AreEqual("阿珍", app.Me.Name);
+        }
+        [Test] public void OddSaveValues_AreClamped()
+        {
+            File.WriteAllText(app.Store.ProfilePath, "{\"Name\":\"x\",\"AnimalId\":\"dragon\",\"Done\":true}"); File.WriteAllText(app.Store.SettingsPath, "{\"Quality\":99,\"Width\":3,\"FieldOfView\":-5,\"TextSize\":-1,\"Smoke\":7}"); Open(); var s = GameSettings.Current;
+            Assert.IsFalse(app.Me.Done); Assert.AreEqual(AnimalCatalog.All[0].Id, app.Me.AnimalId); Assert.AreEqual(2, s.Quality); Assert.AreEqual(1600, s.Width); Assert.AreEqual(GameSettings.FovMin, s.FieldOfView); Assert.AreEqual(0, s.TextSize); Assert.AreEqual(1f, s.Smoke);
+        }
+        [Test] public void Settings_SurviveRelaunch() { GameSettings.Current.TextSize = 2; GameSettings.Current.Smoke = .25f; GameSettings.Current.Width = 1920; GameSettings.Current.Height = 1080; app.SaveSettings(); GameSettings.Current = new GameSettings(); Open(); Assert.AreEqual(2, GameSettings.Current.TextSize); Assert.AreEqual(.25f, GameSettings.Current.Smoke); Assert.AreEqual(1920, GameSettings.Current.Width); }
+    }
+}

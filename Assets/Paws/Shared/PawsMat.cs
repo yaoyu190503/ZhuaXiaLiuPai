@@ -26,7 +26,7 @@ namespace Paws.Shared
         {
             string k = "G" + ColorUtility.ToHtmlStringRGBA(c) + power.ToString("F2");
             if (cache.TryGetValue(k, out var m) && m != null) return m;
-            m = new Material(Base("BaseGlow")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); m.SetColor("_EmissionColor", c * power); return cache[k] = m;
+            m = new Material(Base("BaseGlow")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); m.SetColor("_EmissionColor", c.linear * power); return cache[k] = m;
         }
 
         /// <summary>半透明，做烟和玻璃。颜色的 A 就是不透明度。</summary>

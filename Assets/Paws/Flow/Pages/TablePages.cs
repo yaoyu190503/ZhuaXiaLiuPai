@@ -1,0 +1,83 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using Paws.Core;
+
+namespace Paws.Flow
+{
+    /// <summary>换场景时盖住画面。</summary>
+    public sealed class LoadingPage : Page
+    {
+        public override void Build() { Scene(FlowStyle.NightDeep, 800, 230, 0, 1.2f, 720); Ui.Title(Root, "收拾桌子…", 400, 420, 800, 110, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 7); }
+    }
+
+    /// <summary>牌桌上的暂停菜单。牌局不会停，只是不再接收你的操作。</summary>
+    public sealed class TableMenuPage : Page
+    {
+        public override void Build()
+        {
+            var veil = Ui.Fill(App.BackLayer, "Veil").gameObject.AddComponent<Image>(); veil.color = new Color(.05f, .04f, .08f, .66f);
+            var c = Ui.Card(Root, 540, 130, 520, 632, FlowStyle.NightDeep, "Menu"); Ui.Title(c, "歇一会儿", 36, 20, 340, 76, 48, FlowStyle.Cream); Ui.Seal(c, "暂歇", 420, 20, 42); Ui.Label(c, "牌局没停，只是先不收你的操作。", 38, 98, 420, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
+            First = Ui.Button(c, "继续", 38, 148, 420, 88, Look.Lamp, App.CloseTableMenu, 34); Ui.Button(c, "设置", 38, 254, 420, 74, Look.Cream, () => App.Show(new SettingsPage(() => App.Show(new TableMenuPage()))), 28);
+            Ui.Button(c, "结束这一局（演示）", 38, 346, 420, 74, Look.Night, App.EndTable, 28, "End"); Ui.Button(c, "离开牌桌", 38, 438, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Label(c, "按 Esc 也能继续", 38, 536, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false);
+        }
+        void Ask() => App.Ask("真的要离开？", App.Rooms.Room != null ? "会退出这个房间，回到主菜单。这一局的练习数据不会留下。" : "会回到主菜单，这一局的练习数据不会留下。", ("离开", Look.Brick, App.LeaveTable), ("留下", Look.Night, null));
+        public override void GoBack() => App.CloseTableMenu();
+    }
+
+    /// <summary>结算：这一版只有练习数据。</summary>
+    public sealed class ResultPage : Page
+    {
+        readonly TableResult data; public ResultPage(TableResult r) { data = r ?? new TableResult(); }
+        public override void Build()
+        {
+            Scene(FlowStyle.BrickDeep, 1090, 140, -16, 1.15f, 770); Ui.Title(Root, "这一局收了", 110, 60, 700, 120, 82, FlowStyle.Cream, TextAnchor.MiddleLeft, 7);
+            var a = AnimalCatalog.Find(App.Me.AnimalId); AnimalPortrait.Draw(Root, a, 130, 262, 390); Ui.Rect(Root, 130, 650, 390, 70, FlowStyle.NightDeep, 5, 9); Ui.Label(Root, string.IsNullOrEmpty(App.Me.Name) ? "我" : App.Me.Name, 150, 653, 350, 64, 34, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            // 一张点菜小票
+            var bill = Ui.Rect(Root, 640, 190, 460, 590, FlowStyle.Cream, 5, 6, "Bill"); bill.rectTransform.localRotation = Quaternion.Euler(0, 0, -1.6f); bill.Shadow = new Color(.04f, .03f, .06f, .75f); bill.ShadowOffset = new Vector2(8, -10); var b = bill.transform;
+            Ui.Label(b, "练习小票", 34, 18, 300, 60, 38, FlowStyle.Ink); Ui.Seal(b, "打烊", 376, 20, 44, 5); var cut = Ui.Box(b, "Lines", 0, 0, 460, 590).gameObject.AddComponent<Strokes>(); cut.raycastTarget = false;
+            void Row(int i, string k, string v) { float y = 112 + i * 62; Ui.Label(b, k, 36, y, 230, 54, 27, FlowStyle.Ink, TextAnchor.MiddleLeft, false); Ui.Label(b, v, 256, y, 168, 54, 34, FlowStyle.Ink, TextAnchor.MiddleRight); for (int d = 0; d < 26; d++) cut.Add(new Vector2(-196 + d * 15, 295 - y - 58), new Vector2(-186 + d * 15, 295 - y - 58), 2.5f, FlowStyle.CreamDim); }
+            Row(0, "打出", data.Played + " 张"); Row(1, "藏起来", data.Hidden + " 张"); Row(2, "手里还剩", data.Remaining + " 张"); Row(3, "抽烟", data.Smokes + " 次"); Row(4, "空手假动作", data.EmptyActs + " 次"); int s = Mathf.Max(0, Mathf.RoundToInt(data.Seconds)); Row(5, "坐了", s >= 60 ? s / 60 + " 分 " + s % 60 + " 秒" : s + " 秒");
+            Ui.Para(b, "这一版还没有胜负规则，\n上面只是练习数据。", 36, 496, 388, 76, 23, FlowStyle.BrickDeep, TextAnchor.MiddleLeft);
+            First = Ui.Button(Root, "再来一局", 1180, 420, 330, 104, Look.Lamp, App.PlayAgain, 40); Ui.Button(Root, "回主菜单", 1180, 546, 330, 76, Look.Night, App.BackToMenu, 29);
+            var room = App.Rooms.Room; Ui.Rect(Root, 1180, 640, 330, 88, new Color(.08f, .07f, .11f, .82f), 0, 6); Ui.Para(Root, room != null ? "房间还留着，\n回去后大家要重新准备。" : "练习会直接重新开桌。", 1194, 642, 302, 84, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
+        }
+        public override void GoBack() => App.BackToMenu();
+    }
+
+    /// <summary>设置。真正生效的当场生效，还没接上的明说。</summary>
+    public sealed class SettingsPage : Page
+    {
+        readonly Action back; public SettingsPage(Action onBack) { back = onBack; }
+        GameSettings S => GameSettings.Current; bool dirty;
+        static string Later(string field, string text = "稍后接入") => GameSettings.IsConnected(field) ? null : text;
+        public override void Build()
+        {
+            bool pending = false; foreach (string f in new[] { nameof(GameSettings.LookSpeed), nameof(GameSettings.FieldOfView), nameof(GameSettings.ReduceShake), nameof(GameSettings.Smoke) }) pending |= !GameSettings.IsConnected(f);
+            Scene(FlowStyle.Dusk, 1380, 110, -20, .95f, 806); Header("设置", "调灯");
+            var l = Ui.Card(Root, 60, 142, 730, 640, FlowStyle.NightDeep, "Left"); var r = Ui.Card(Root, 810, 142, 730, 640, FlowStyle.NightDeep, "Right"); Ui.Label(l, "画面", 34, 14, 400, 50, 31, FlowStyle.LampLight); Ui.Label(r, "手感", 34, 14, 400, 50, 31, FlowStyle.LampLight);
+            Choice(l, 0, "画质", null, new[] { "低", "中", "高" }, S.Quality, i => S.Quality = i); Choice(l, 1, "窗口", null, new[] { "窗口", "全屏" }, S.Fullscreen ? 1 : 0, i => S.Fullscreen = i == 1);
+            var sizes = FlowRunner.Resolutions(); int at = sizes.FindIndex(v => v.x == S.Width && v.y == S.Height); Name(l, 2, "分辨率", null); Ui.Button(l, "◀", 246, 296, 70, 60, Look.Cream, () => Res(sizes, at - 1), 24, "ResPrev").interactable = at > 0; Ui.Rect(l, 328, 296, 254, 60, FlowStyle.Dusk, 4, 7); Ui.Label(l, S.Width + " × " + S.Height, 332, 298, 246, 56, 26, FlowStyle.Cream, TextAnchor.MiddleCenter); Ui.Button(l, "▶", 594, 296, 70, 60, Look.Cream, () => Res(sizes, at + 1), 24, "ResNext").interactable = at < sizes.Count - 1;
+            Choice(l, 3, "文字大小", null, new[] { "小", "标准", "大" }, S.TextSize, i => { S.TextSize = i; App.Redraw(); }); Range(l, 4, "烟雾浓度", Later(nameof(GameSettings.Smoke)), 0, 1, S.Smoke, v => S.Smoke = v, v => Mathf.RoundToInt(v * 100) + "%");
+            Range(r, 0, "镜头速度", Later(nameof(GameSettings.LookSpeed)), GameSettings.LookMin, GameSettings.LookMax, S.LookSpeed, v => S.LookSpeed = v, v => v.ToString("0.0") + " 倍"); Range(r, 1, "视野角", Later(nameof(GameSettings.FieldOfView)), GameSettings.FovMin, GameSettings.FovMax, S.FieldOfView, v => S.FieldOfView = Mathf.Round(v), v => Mathf.RoundToInt(v) + "°"); Choice(r, 2, "减少晃动", Later(nameof(GameSettings.ReduceShake), "牌桌上稍后接入"), new[] { "关", "开" }, S.ReduceShake ? 1 : 0, i => S.ReduceShake = i == 1);
+            Ui.Rect(r, 34, 404, 638, 112, FlowStyle.Dusk, 3, 7); Ui.Para(r, "改动马上保存，不用点确定。" + (pending ? "\n标着“稍后接入”的几项先存下来，等牌桌那边接上才有效果。" : "\n在牌桌上按 Esc 也能改。"), 54, 408, 600, 104, 22, FlowStyle.CreamDim, TextAnchor.MiddleLeft);
+            Ui.Button(r, "恢复默认", 34, 536, 240, 56, Look.Night, () => App.Ask("恢复默认设置？", "名字和动物不受影响。", ("恢复", Look.Brick, () => { GameSettings.Current = new GameSettings(); Commit(); App.Redraw(); }), ("算了", Look.Night, null)), 23);
+        }
+        void Commit() { App.SaveSettings(); App.ApplyScreen(S); }
+        void Name(Transform p, int row, string name, string note) { float y = 78 + row * 104; Ui.Label(p, name, 34, y + 18, 200, 44, 27, FlowStyle.Cream); if (note != null) Ui.Label(p, note, 34, y + 60, 210, 30, 18, FlowStyle.Lamp, TextAnchor.MiddleLeft, false); }
+        void Choice(Transform p, int row, string name, string note, string[] opts, int cur, Action<int> set)
+        {
+            Name(p, row, name, note); float y = 78 + row * 104, w = (418 - (opts.Length - 1) * 12) / opts.Length; var made = new PawsButton[opts.Length];
+            for (int i = 0; i < opts.Length; i++) { int k = i; made[i] = Ui.Button(p, opts[i], 246 + i * (w + 12), y + 10, w, 60, Look.Night, () => { set(k); foreach (var b in made) if (b != null) b.Chosen = b == made[k]; Commit(); }, 25, name + i); made[i].Chosen = i == cur; if (row == 0 && i == cur && First == null) First = made[i]; }
+        }
+        void Range(Transform p, int row, string name, string note, float lo, float hi, float cur, Action<float> set, Func<float, string> show)
+        {
+            Name(p, row, name, note); float y = 78 + row * 104; var t = Ui.Label(p, show(cur), 566, y + 10, 100, 60, 24, FlowStyle.Cream, TextAnchor.MiddleRight); Ui.Slide(p, 258, y + 18, 290, 44, lo, hi, cur, v => { set(v); t.text = show(v); dirty = true; });
+        }
+        void Res(System.Collections.Generic.List<Vector2Int> all, int i) { if (i < 0 || i >= all.Count) return; S.Width = all[i].x; S.Height = all[i].y; Commit(); App.Redraw(); }
+        // 拖滑条时先不写硬盘，松手或离开这一页再写
+        public override void Tick(float dt) { if (dirty && (UnityEngine.InputSystem.Mouse.current == null || !UnityEngine.InputSystem.Mouse.current.leftButton.isPressed)) { dirty = false; Commit(); } }
+        public override void Closed() { if (dirty) { dirty = false; Commit(); } }
+        public override void GoBack() => back();
+    }
+}
