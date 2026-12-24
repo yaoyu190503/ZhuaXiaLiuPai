@@ -35,6 +35,10 @@ namespace Paws.Flow
             var pad = Ui.Fill(slot, "DragPad").gameObject; pad.AddComponent<HitArea>(); pad.AddComponent<DragPad>().Owner = this;
         }
 
+        ITalker mouth; bool talks;
+        /// <summary>自己对着麦克风说话时，预览里的嘴跟着动。语音关着就没有反应，也不会去开麦克风。</summary>
+        public bool Talks { get => talks; set { talks = value; PawsFactories.Voice?.Want(this, value); } }
+
         AnimalRecord want, making; AnimalLook wantLook, makingLook; Task job;
         /// <summary>正在后台算新的样子。</summary>
         public bool Working => job != null;
@@ -59,7 +63,7 @@ namespace Paws.Flow
         void Ready() { job = null; if (making.Id == AnimalId) Swap(making, makingLook); if (want != null) Brew(); }
         void Swap(AnimalRecord a, AnimalLook look)
         {
-            ClearRig(); rig = PawsFactories.Characters.Create(a.Id, seat, 0, look); rig.SetFirstPerson(false); foreach (var t in rig.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer; Rest(HandSide.Left); Rest(HandSide.Right); Pose(0);
+            ClearRig(); rig = PawsFactories.Characters.Create(a.Id, seat, 0, look); rig.SetFirstPerson(false); var gaze = rig.Root.GetComponentInChildren<IGaze>(true); if (gaze != null) gaze.Watch = cam.transform; mouth = rig.Root.GetComponentInChildren<ITalker>(true); foreach (var t in rig.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer; Rest(HandSide.Left); Rest(HandSide.Right); Pose(0);
         }
 
         /// <summary>凑近看头，或者退回去看半身。</summary>
@@ -100,7 +104,7 @@ namespace Paws.Flow
 
         public void Tick(float dt)
         {
-            if (job != null && job.IsCompleted) Ready();
+            if (job != null && job.IsCompleted) Ready(); var v = PawsFactories.Voice; if (talks && v != null && v.Talking && rig != null) mouth?.Say(v.Loud, v.Bright);
             float goal = close ? 1 : 0; if (zoom != goal) { zoom = GameSettings.Current.ReduceShake ? goal : Mathf.MoveTowards(zoom, goal, dt / ZoomSeconds); Aim(); }
             if (rig == null) return; if (dragging) { Pose(0); return; } bool still = GameSettings.Current.ReduceShake; if (hold > 0) { hold -= dt; if (hold <= 0) yaw = Mathf.DeltaAngle(0, yaw); Pose(still ? 0 : dt); return; }
             float want = still ? -12 : Mathf.Sin((clock += dt) / SwingSeconds * Mathf.PI * 2) * SwingAngle; yaw = Mathf.SmoothDamp(yaw, want, ref vel, EaseSeconds * .5f, Mathf.Infinity, dt); Pose(still ? 0 : dt);
@@ -117,7 +121,7 @@ namespace Paws.Flow
         void ClearRig() { if (rig != null && rig.Root != null) Ui.Remove(rig.Root.gameObject); rig = null; }
         public void Dispose()
         {
-            job = null; want = null; ClearRig(); if (cam != null) cam.targetTexture = null; if (stage != null) Ui.Remove(stage); stage = null; if (image != null) image.texture = null;
+            if (talks) Talks = false; job = null; want = null; ClearRig(); if (cam != null) cam.targetTexture = null; if (stage != null) Ui.Remove(stage); stage = null; if (image != null) image.texture = null;
             if (rt != null) { rt.Release(); if (Application.isPlaying) Object.Destroy(rt); else Object.DestroyImmediate(rt); rt = null; }
         }
     }

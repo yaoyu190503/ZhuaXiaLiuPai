@@ -34,6 +34,14 @@ namespace Paws.Shared
         void SetFirstPerson(bool on);
     }
 
+    /// <summary>会自己眨眼、看人的眼睛。Watch 不填就随便看看桌上的人；填了就多半盯着它，比如选角色时盯着镜头。</summary>
+    public interface IGaze
+    {
+        Transform Watch { get; set; }
+        /// <summary>看人时头想跟着转多少度，x 往自己右边，y 往上。管头的人自己加上去。</summary>
+        Vector2 Turn { get; }
+    }
+
     public static class CharacterExtensions
     {
         /// <summary>

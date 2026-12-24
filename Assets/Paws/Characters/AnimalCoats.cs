@@ -40,7 +40,7 @@ namespace Paws.Characters
         static CoatPlan Long(float len, float arm = .034f) => new CoatPlan { Kind = CoatKind.Long, Under = .0050f, Layers = 9, Long = len, Arm = arm };
         static readonly Dictionary<string, Func<CoatPlan>> all = new Dictionary<string, Func<CoatPlan>>
         {
-            ["fox"] = () => Long(.046f), ["wolf"] = () => Long(.050f), ["raccoon"] = () => Long(.044f), ["badger"] = () => Long(.036f, .030f),
+            ["fox"] = () => Long(.046f), ["wolf"] = () => Long(.050f), ["raccoon"] = () => Long(.044f), ["badger"] = () => { var c = Long(.036f, .030f); c.Cover = 2.0f; return c; },
             ["lynx"] = () => Long(.044f),
             ["goat"] = () => { var c = Long(.040f); c.Face = .42f; c.Crown = .6f; c.Droop = .8f; c.Extra = Beard; return c; },
             ["sloth"] = () => { var c = Long(.040f, .044f); c.Droop = .9f; c.Extra = Mop; return c; },

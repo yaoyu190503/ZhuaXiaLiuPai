@@ -30,6 +30,14 @@ namespace Paws.Shared
             m = new Material(Base("BaseFur")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); return cache[k] = m;
         }
 
+        /// <summary>眼珠。iris、pupil 是角度，lid 是上眼皮边缘的角度，wide 是瞳孔的横向比例。</summary>
+        public static Material Eye(Color white, Color iris, float irisSize, float pupil, float wide, float lid)
+        {
+            string k = "E" + ColorUtility.ToHtmlStringRGBA(white) + ColorUtility.ToHtmlStringRGBA(iris) + irisSize.ToString("F0") + "_" + pupil.ToString("F0") + "_" + wide.ToString("F2") + "_" + lid.ToString("F0");
+            if (cache.TryGetValue(k, out var m) && m != null) return m;
+            m = new Material(Base("BaseEye")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", white); m.SetColor("_Iris", iris); m.SetFloat("_IrisSize", irisSize * Mathf.Deg2Rad); m.SetFloat("_Pupil", pupil * Mathf.Deg2Rad); m.SetFloat("_PupilWide", wide); m.SetFloat("_Lid", Mathf.Sin(lid * Mathf.Deg2Rad)); return cache[k] = m;
+        }
+
         public static Material Glow(Color c, float power = 1.5f)
         {
             string k = "G" + ColorUtility.ToHtmlStringRGBA(c) + power.ToString("F2");

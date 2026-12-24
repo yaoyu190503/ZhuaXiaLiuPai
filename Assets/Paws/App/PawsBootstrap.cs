@@ -8,7 +8,7 @@ namespace Paws.App
         public static void Register()
         {
             Paws.World.WorldModule.Register(); Paws.Characters.CharactersModule.Register();
-            Paws.Hands.HandsModule.Register(); Paws.Flow.FlowModule.Register();
+            Paws.Hands.HandsModule.Register(); Paws.Flow.FlowModule.Register(); if (Application.isPlaying) VoiceHub.Ensure();
         }
     }
 }

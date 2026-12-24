@@ -76,6 +76,8 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_10_table_leave")] static Camera S11B() => OverTable(a => { a.OpenTableMenu(); Click("Leave"); });
         [PawsShot("flow_11_result")] static Camera S12() => Make(Result);
         [PawsShot("flow_12_settings")] static Camera S13() => Make(a => a.Show(new SettingsPage(() => { })));
+        [PawsShot("flow_12_voice")] static Camera S13V() => Make(a => a.Show(new VoicePage(() => { })));
+        [PawsShot("flow_12_voice_bigtext")] static Camera S13W() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new VoicePage(() => { })); });
         [PawsShot("flow_12_settings_bigtext")] static Camera S13B() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new SettingsPage(() => { })); });
         [PawsShot("flow_13_profile")] static Camera S14() => Make(a => a.Show(new ProfilePage()));
         static readonly AnimalLook smart = new AnimalLook { Hat = "fedora", Glasses = "round", Earring = "hoop", Neck = "bowtie", Outfit = "vest", Trim = "#2F4C7A" };

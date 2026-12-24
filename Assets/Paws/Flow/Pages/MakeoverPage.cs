@@ -30,7 +30,7 @@ namespace Paws.Flow
             for (int i = 0; i < Tabs.Length; i++) { int k = i; tabs.Add(Ui.Button(Root, Tabs[i], 650 + i * 224, 136, 212, 66, Look.Night, () => Open(k), 29, "Tab" + i)); }
             body = Ui.Card(Root, 650, 216, 890, 560, FlowStyle.NightDeep, "Body");
             Ui.Button(Root, "还原本来的样子", 650, 798, 280, 70, Look.Night, Reset, 25, "Reset"); Ui.Button(Root, "随机打扮", 946, 798, 200, 70, Look.Cream, Shuffle, 25, "Shuffle"); First = Ui.Button(Root, confirm, 1180, 790, 360, 84, Look.Lamp, () => done(look), 33, "Done");
-            Open(tab); Preview.Show(animal, look);
+            Open(tab); Preview.Show(animal, look); Preview.Talks = true;
         }
 
         void Open(int k)
@@ -48,11 +48,11 @@ namespace Paws.Flow
             }
             else if (k == 2)
             {
-                float y = Chips("款式", LookCatalog.Outfits, () => look.Outfit, v => look.Outfit = v, 18, "outfit"); y = Swatches("衣服颜色", LookCatalog.ClothColors, animal.Cloth, () => look.Cloth, v => look.Cloth = v, y + 4, 8, "cloth"); Swatches("帽子和围巾的颜色", LookCatalog.ClothColors, animal.Scarf, () => look.Trim, v => look.Trim = v, y + 8, 16, "trim");
+                float y = Chips("款式", LookCatalog.Outfits, () => look.OutfitFor(animal), v => look.Outfit = v, 18, "outfit"); y = Swatches("衣服颜色", LookCatalog.ClothColors, animal.Cloth, () => look.Cloth, v => look.Cloth = v, y + 4, 8, "cloth"); Swatches("帽子和围巾的颜色", LookCatalog.ClothColors, animal.Scarf, () => look.Trim, v => look.Trim = v, y + 8, 16, "trim");
             }
             else
             {
-                float y = Swatches(animal.Id == "frog" ? "皮肤颜色" : "毛色", LookCatalog.FurColors, animal.Fur, () => look.Fur, v => look.Fur = v, 18, 8, "fur"); Swatches(animal.Id == "frog" ? "肚皮颜色" : "脸颊和肚子的浅色毛", LookCatalog.FurColors, animal.FurLight, () => look.Light, v => look.Light = v, y + 10, 8, "light");
+                float y = Swatches(animal.Id == "frog" ? "皮肤颜色（头、身体和手）" : "毛色（头、身体和手）", LookCatalog.FurColors, animal.Fur, () => look.Fur, v => look.Fur = v, 18, 8, "fur"); Swatches(animal.Id == "frog" ? "肚皮颜色" : "脸颊和肚子的浅色毛", LookCatalog.FurColors, animal.FurLight, () => look.Light, v => look.Light = v, y + 10, 8, "light");
             }
         }
 
@@ -91,7 +91,7 @@ namespace Paws.Flow
         void Shuffle()
         {
             string One(IReadOnlyList<LookItem> l, float chance) => Rng.value < chance ? l[Rng.Range(1, l.Count)].Id : ""; float Near(LookRange r) => Mathf.Round(Mathf.Lerp(r.Min, r.Max, (Rng.value + Rng.value) / 2) * 20) / 20f; string before = look.Key;
-            do look = new AnimalLook { Hat = One(LookCatalog.Hats, .75f), Earring = One(LookCatalog.Earrings, .35f), Glasses = One(LookCatalog.Glasses, .4f), Neck = One(LookCatalog.Necks, .6f), Outfit = One(LookCatalog.Outfits, .75f), Cloth = One(LookCatalog.ClothColors, .8f), Trim = One(LookCatalog.ClothColors, .8f), Fur = One(LookCatalog.FurColors, .45f), Eyes = Near(LookCatalog.Eyes), Nose = Near(LookCatalog.Nose), Ears = Near(LookCatalog.Ears) }; while (look.Key == before);
+            do look = new AnimalLook { Hat = One(LookCatalog.Hats, .75f), Earring = One(LookCatalog.Earrings, .35f), Glasses = One(LookCatalog.Glasses, .4f), Neck = One(LookCatalog.Necks, .6f), Outfit = LookCatalog.Outfits[Rng.Range(0, LookCatalog.Outfits.Count)].Id, Cloth = One(LookCatalog.ClothColors, .8f), Trim = One(LookCatalog.ClothColors, .8f), Fur = One(LookCatalog.FurColors, .45f), Eyes = Near(LookCatalog.Eyes), Nose = Near(LookCatalog.Nose), Ears = Near(LookCatalog.Ears) }; while (look.Key == before);
             Open(tab); Changed();
         }
         public override void GoBack() { if (look.Key == was.Key) back(); else App.Ask("不要这身打扮了？", "刚才改的还没保存。", ("不要了", Look.Brick, back), ("接着打扮", Look.Night, null)); }

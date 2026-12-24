@@ -22,7 +22,15 @@ namespace Paws.Flow
             Shape Re(Transform p, float px, float py, float w, float h, Color c, float l, float cut) => Ui.Rect(p, px * u, py * u, w * u, h * u, c, l, cut * u);
 
             // 身子
-            Po(o, 5, 77, 90, 35, cloth, ln, .24f, 1, .76f, 1, .95f, .66f, 1, 0, 0, 0, .05f, .66f);
+            string wear = look.OutfitFor(a); bool sleeves = wear is "tee" or "stripe" or "aloha" or "overtee" or "apron" or "sweater"; Color plain = FlowStyle.Mix(C("#F1E8D6"), dark, .10f);
+            Po(o, 5, 77, 90, 35, !sleeves ? Mark("卷毛") ? light : fur : wear is "stripe" or "overtee" or "apron" ? plain : cloth, ln, .24f, 1, .76f, 1, .95f, .66f, 1, 0, 0, 0, .05f, .66f);
+            if (!sleeves) Ov(o, 33, 78, 34, 34, light, 0);
+            if (wear == "stripe") for (int i = 0; i < 3; i++) Re(o, i == 0 ? 15 : 8, 86 + i * 9, i == 0 ? 70 : 84, 4, cloth, 0, 0);
+            if (wear == "aloha") for (int i = 0; i < 6; i++) Ov(o, 13 + i * 13.4f, 90 + i % 2 * 10, 6, 6, plain, 0);
+            if (wear == "sweater") Re(o, 9, 97, 82, 5, scarf, 0, 0);
+            if (wear == "vest") Po(o, 21, 77.5f, 58, 34.5f, cloth, ln * .8f, .10f, 1, .24f, 1, .5f, .30f, .76f, 1, .90f, 1, 1, 0, 0, 0);
+            if (wear is "overalls" or "overtee" or "apron") { Re(o, 27, 78, 7, 20, cloth, ln * .7f, 0); Re(o, 66, 78, 7, 20, cloth, ln * .7f, 0); Re(o, 24, 95, 52, 17, cloth, ln * .8f, 2); }
+            if (wear == "bare") Po(o, 22, 78, 40, 34, cloth, 0, 0, 1, .18f, 1, 1, 0, .82f, 0);
 
             // 头后面：刺冠、卷毛
             if (Mark("刺"))

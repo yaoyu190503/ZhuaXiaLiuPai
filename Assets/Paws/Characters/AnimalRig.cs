@@ -24,12 +24,12 @@ namespace Paws.Characters
             Color fur = PawsMat.Hex(a.Fur), light = PawsMat.Hex(a.FurLight), accent = PawsMat.Hex(a.Accent), paw = PawsMat.Hex(a.Paw), cloth = PawsMat.Hex(a.Cloth), scarf = PawsMat.Hex(a.Scarf);
             Color dark = PawsMat.Hex("#231B22"), cream = PawsMat.Hex("#F3E6CC"), rose = PawsMat.Hex("#D98F88");
             void Set(Ink i, Color c, float s = .06f) => mats[(int)i] = PawsMat.Lit(c, s); Color Mix(Color x, Color y, float t) => Color.Lerp(x, y, t);
-            Set(Ink.Fur, fur); Set(Ink.Light, light); Set(Ink.Accent, accent); Set(Ink.Paw, paw); Set(Ink.Claw, PawsMat.Hex("#EFE2C6"), .35f);
+            Set(Ink.Fur, fur); Set(Ink.Light, light); Set(Ink.Accent, accent); Set(Ink.Paw, paw); var body = AnimalBodies.For(a.Id); Set(Ink.Toe, body.Toe == Ink.Light ? light : body.Toe == Ink.Accent ? accent : paw); Set(Ink.Claw, PawsMat.Hex(body.ClawHex), .35f);
             float dim = paw.grayscale; Set(Ink.Pad, dim < .35f ? Mix(PawsMat.Hex("#C08E90"), paw, .10f) : Mix(rose, paw, .25f), .22f); // 深色手配灰粉肉垫，浅色手配粉色肉垫
             Set(Ink.Shirt, Mix(PawsMat.Hex("#E8DAC0"), cloth, .16f)); Set(Ink.Apron, cloth, .08f); Set(Ink.Pocket, Mix(cloth, Color.white, .13f), .08f); Set(Ink.Trim, Mix(scarf, cream, .15f), .08f);
             Set(Ink.Scarf, scarf); Set(Ink.ScarfDark, Mix(scarf, cream, .72f)); Set(Ink.Trousers, Mix(PawsMat.Hex("#3A3540"), cloth, .15f));
             Set(Ink.EyeWhite, PawsMat.Hex("#FBF5E6"), .55f); Set(Ink.Iris, PawsMat.Hex(plan.Eye.IrisHex), .6f); Set(Ink.Pupil, PawsMat.Hex("#17111A"), .75f); mats[(int)Ink.Glint] = PawsMat.Glow(new Color(1, .98f, .92f), .55f);
-            Set(Ink.Lid, plan.DarkLids ? Mix(accent, light, .12f) : Mix(fur, accent, .22f)); Set(Ink.Brow, plan.BrowHex != null ? PawsMat.Hex(plan.BrowHex) : fur.grayscale - accent.grayscale > .12f ? Mix(accent, dark, .25f) : light); Set(Ink.Nose, PawsMat.Hex(plan.NoseHex), plan.NoseHex == "#231B22" ? .55f : .3f); Set(Ink.Mouth, dark, .1f);
+            Set(Ink.Lid, plan.DarkLids ? Mix(accent, light, .12f) : Mix(fur, accent, .11f)); Set(Ink.Brow, plan.BrowHex != null ? PawsMat.Hex(plan.BrowHex) : fur.grayscale - accent.grayscale > .12f ? Mix(accent, dark, .25f) : light); Set(Ink.Nose, PawsMat.Hex(plan.NoseHex), plan.NoseHex == "#231B22" ? .55f : .3f); Set(Ink.Mouth, dark, .1f); Set(Ink.Tongue, PawsMat.Hex("#D9707A"), .3f);
             Set(Ink.Hat, scarf, .10f); Set(Ink.HatBand, scarf.grayscale > .55f ? Mix(scarf, dark, .62f) : Mix(scarf, cream, .70f), .10f); Set(Ink.HatPale, PawsMat.Hex("#F7F1E4"), .08f); Set(Ink.Straw, PawsMat.Hex("#E4BF72"), .10f); Set(Ink.Gold, PawsMat.Hex("#EDB43A"), .62f); Set(Ink.Pearl, PawsMat.Hex("#F6EFE8"), .80f); Set(Ink.Frame, PawsMat.Hex("#2A2026"), .55f); Set(Ink.Lens, PawsMat.Hex("#14121A"), .90f);
             Set(Ink.EarInner, Mix(rose, fur, .30f)); Set(Ink.EarTip, accent); Set(Ink.Horn, PawsMat.Hex("#CDB58A"), .25f); Set(Ink.Tooth, PawsMat.Hex("#FFF6DD"), .4f);
         }
@@ -44,37 +44,82 @@ namespace Paws.Characters
         public Transform Anchor(RigAnchor a) => anchors[a];
         public void SetFirstPerson(bool on) { foreach (var g in hiddenForSelf) g.SetActive(!on); }
 
-        readonly AnimalLook look; readonly bool plain;
-        // 网格的名字。衣服、手臂和各种戴的东西所有动物共用；头和头上的毛跟着五官大小走
+        readonly AnimalLook look; readonly bool plain; readonly BodyPlan body; readonly string wear; readonly Sleeve sleeve; readonly int q;
+        // 网格的名字。各种戴的东西所有动物共用；身体和手臂有自己的花纹，每只动物每种衣服一份；头和头上的毛跟着五官大小走
         static string HeadKey(AnimalRecord a, AnimalLook l) => "head_" + a.Id + "_" + l.ShapeKey;
         static string FurKey(AnimalRecord a, AnimalLook l, int q) => "fur_head_" + a.Id + "_" + l.ShapeKey + "_q" + q;
-        /// <summary>毛一样长的动物，手臂和手上的毛共用一份。</summary>
-        static string Wool(CoatPlan c) => c.Kind + "_" + Mathf.RoundToInt(c.Under * 1e4f) + "_" + Mathf.RoundToInt(c.Lie * 100) + "_" + Mathf.RoundToInt(c.Long > 0 ? c.Arm * 1e4f : 0) + "_" + c.Layers;
+        static string EarKey(AnimalRecord a, AnimalLook l, int side) => "ear_" + a.Id + "_" + l.ShapeKey + (side > 0 ? "_R" : "_L");
+        static string MouthKey(AnimalRecord a, AnimalLook l) => "mouth_" + a.Id + "_" + l.ShapeKey;
+        /// <summary>毛一样长的动物，手上的毛共用一份。</summary>
+        static string Wool(CoatPlan c) => c.Kind == CoatKind.None ? "none" : c.Kind + "_" + Mathf.RoundToInt(c.Under * 1e4f) + "_" + Mathf.RoundToInt(c.Lie * 100) + "_" + Mathf.RoundToInt(c.Long > 0 ? c.Arm * 1e4f : 0) + "_" + c.Layers;
 
         /// <summary>在后台把这一位要用的头和毛先算好，之后 Create 就快了。返回的任务完成时说明都算好了。</summary>
         public static Task Warm(AnimalRecord a, AnimalLook look)
         {
             int q = GameSettings.Current.Quality; var shell = MeshBank.Warm(HeadKey(a, look), () => HeadModel.For(a, look).Build()); var fur = MeshBank.Warm(FurKey(a, look, q), () => HeadModel.For(a, look).BuildCoat(q), shell);
-            var coat = AnimalCoats.For(a.Id).At(q); var arm = MeshBank.Warm("fur_fore_" + Wool(coat), () => BodyShapes.BuildForeCoat(coat)); return Task.WhenAll(shell, fur, arm);
+            var coat = AnimalCoats.For(a.Id).At(q); var body = AnimalBodies.For(a.Id); string wear = look.OutfitFor(a); var sleeve = Tailor.SleeveOf(wear); Task W(string key, System.Func<object> make) => MeshBank.Warm(key, make);
+            var plan = HeadModel.For(a, look); var ears = plan.Plan.Ear == null ? Task.CompletedTask : Task.WhenAll(W(EarKey(a, look, -1), () => plan.BuildEar(-1)), W(EarKey(a, look, 1), () => plan.BuildEar(1)), W("fur_" + EarKey(a, look, -1) + "_q" + q, () => plan.BuildEarCoat(-1, q)), W("fur_" + EarKey(a, look, 1) + "_q" + q, () => plan.BuildEarCoat(1, q)));
+            return Task.WhenAll(shell, fur, ears, W(MouthKey(a, look), () => plan.BuildMouth()), W("body_torso_" + a.Id + "_" + wear, () => BodyShapes.BuildTorso(body, wear)), W("fur_torso_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildTorsoCoat(coat, body, wear)), W("fur_upper_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildUpperCoat(coat, body, sleeve)), W("fur_fore_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildForeCoat(coat, body, sleeve)),
+                look.Neck == "" ? Task.CompletedTask : W("fur_neck_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildNeckCoat(coat, body, wear)));
         }
 
         public AnimalRig(AnimalRecord a, AnimalLook looks, Transform seat)
         {
-            AnimalId = a.Id; look = looks; plain = look.PlainShape; int q = GameSettings.Current.Quality; var head = HeadModel.For(a, look); ink = new Palette(look.Dress(a), head.Plan); coat = head.Plan.Coat.At(q); Root = Prim.Node("Rig_" + a.Id, seat);
-            Part("Torso", Root, "body_torso_" + look.Outfit, () => BodyShapes.BuildTorso(look.Outfit));
+            AnimalId = a.Id; look = looks; plain = look.PlainShape; q = GameSettings.Current.Quality; body = AnimalBodies.For(a.Id); wear = look.OutfitFor(a); sleeve = Tailor.SleeveOf(wear); bool usual = wear == a.Outfit; var head = HeadModel.For(a, look); ink = new Palette(look.Dress(a), head.Plan); coat = head.Plan.Coat.At(q); Root = Prim.Node("Rig_" + a.Id, seat);
+            Hair(Part("Torso", Root, "body_torso_" + a.Id + "_" + wear, () => BodyShapes.BuildTorso(body, wear), usual), "fur_torso_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildTorsoCoat(coat, body, wear), usual);
             Head = Prim.Node("Head", Root, SeatMetrics.HeadCenter);
-            var shell = Part("Shell", Head, HeadKey(a, look), head.Build, plain); Hair(shell, FurKey(a, look, q), () => head.BuildCoat(q), plain); hiddenForSelf.Add(shell);
+            var shell = Part("Shell", Head, HeadKey(a, look), head.Build, plain); Hair(shell, FurKey(a, look, q), () => head.BuildCoat(q), plain); hiddenForSelf.Add(shell); Eyes(head, shell.transform); Mouth(a, head, shell.transform); var ears = Ears(a, head, shell.transform);
             // 戴的东西。全挂在头或脖子上，本人视角里和头壳一起藏起来，不会挡自己的视线
-            var neck = Part(look.Neck == "" ? "Scarf" : "Neck", Root, "body_neck_" + look.Neck, () => Wardrobe.Neck(look.Neck)); if (look.Neck != "") Hair(neck, "fur_neck_" + Wool(coat), () => BodyShapes.BuildNeckCoat(coat)); hiddenForSelf.Add(neck);
+            var neck = Part(look.Neck == "" ? "Scarf" : "Neck", Root, "body_neck_" + look.Neck + (wear == "apron" ? "_shirt" : ""), () => Wardrobe.Neck(look.Neck, wear == "apron")); if (look.Neck != "") Hair(neck, "fur_neck_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildNeckCoat(coat, body, wear), false); hiddenForSelf.Add(neck);
             if (look.Hat != "") { var m = Wardrobe.HatPlace(look.Hat, head); var hat = Part("Hat", Head, "hat_" + look.Hat, () => Wardrobe.Hat(look.Hat)); hat.transform.localPosition = m.GetColumn(3); hat.transform.localRotation = m.rotation; hat.transform.localScale = m.lossyScale; hiddenForSelf.Add(hat); }
-            if (look.Earring != "") for (int side = -1; side <= 1; side += 2) { var ring = Part("Earring", Head, "earring_" + look.Earring, () => Wardrobe.Earring(look.Earring)); ring.transform.localPosition = Wardrobe.EarringPlace(head, side); hiddenForSelf.Add(ring); }
+            if (look.Earring != "") for (int side = -1; side <= 1; side += 2) { var ring = Part("Earring", Head, "earring_" + look.Earring, () => Wardrobe.Earring(look.Earring)); ring.transform.localPosition = Wardrobe.EarringPlace(head, side); if (ears != null) ring.transform.SetParent(ears.Ears[side < 0 ? 0 : 1].Base, true); hiddenForSelf.Add(ring); } // 挂在耳朵上，跟着耳朵动
             if (look.Glasses != "") hiddenForSelf.Add(Part("Glasses", Head, "glasses_" + look.Glasses + "_" + a.Id + "_" + look.ShapeKey, () => Wardrobe.Glasses(look.Glasses, head), false));
 
             void Put(RigAnchor k, Transform parent, Vector3 local) => anchors[k] = Prim.Node(k.ToString(), parent, local);
             Put(RigAnchor.Eye, Head, SeatMetrics.Eye - SeatMetrics.HeadCenter); // 所有动物眼高相同，不影响公平
             Put(RigAnchor.Mouth, Head, head.Mouth); Put(RigAnchor.Chin, Head, head.Chin); Put(RigAnchor.NapeRight, Head, head.NapeRight); Put(RigAnchor.NapeLeft, Head, head.NapeLeft);
             Put(RigAnchor.ChestPocket, Root, SeatMetrics.ChestPocket); Put(RigAnchor.Fan, Root, SeatMetrics.Fan);
-            arms[0] = BuildArm(HandSide.Left); arms[1] = BuildArm(HandSide.Right);
+            arms[0] = BuildArm(HandSide.Left); arms[1] = BuildArm(HandSide.Right); EyeLife.Meet(this);
+        }
+
+        /// <summary>眼珠和上下眼皮单独做，挂在头壳下面，由 EyeLife 转动和眨眼。</summary>
+        void Eyes(HeadModel head, Transform shell)
+        {
+            var e = head.Plan.Eye; var life = shell.gameObject.AddComponent<EyeLife>(); life.Rig = this; life.Slow = e.Slow;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float open = e.Open - (side < 0 ? e.DropLeft : 0); var m = head.EyeAt(side); var at = Prim.Node("Eye", shell, m.GetColumn(3), m.rotation); at.localScale = m.lossyScale; string lid = AnimalId + "_" + Mathf.RoundToInt(open);
+                Transform P(string name, string key, System.Func<Shape> make) { var g = Part(name, at, key, make); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g.transform; }
+                var ball = P("Ball", "eye_ball", EyeShapes.Ball); ball.GetComponent<MeshRenderer>().sharedMaterial = PawsMat.Eye(PawsMat.Hex("#FBF5E6"), PawsMat.Hex(e.IrisHex), e.Iris, e.Pupil, e.PupilWide, open);
+                life.Eyes.Add(new EyeLife.One { Ball = ball, Up = P("LidUp", "eye_up_" + lid, () => EyeShapes.Up(open, e.Low)), Low = P("LidLow", "eye_low_" + AnimalId, () => EyeShapes.Low(e.Low)), Side = side, Open = open, Lower = e.Low, Slant = e.Slant, Yaw = e.Yaw, Look = e.Look });
+            }
+            life.Pose(0);
+        }
+
+        /// <summary>说话时才露出来的嘴，挂在头壳下面，由 MouthLife 张合。</summary>
+        void Mouth(AnimalRecord a, HeadModel head, Transform shell)
+        {
+            var at = Prim.Node("Talk", shell); var mesh = MeshBank.Get(MouthKey(a, look), head.BuildMouth, out var inks, at.gameObject, plain); if (mesh == null) return; var r = at.gameObject.AddComponent<SkinnedMeshRenderer>(); r.sharedMesh = mesh; var box = mesh.bounds; box.Expand(.12f); r.localBounds = box;
+            var m = new Material[inks.Length]; for (int i = 0; i < m.Length; i++) m[i] = ink[inks[i]]; r.sharedMaterials = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.enabled = false; shell.gameObject.AddComponent<MouthLife>().Skin = r;
+        }
+
+        /// <summary>两只耳朵单独做，挂在头壳下面，由 EarLife 抖和晃。第 0 只是左耳。</summary>
+        EarLife Ears(AnimalRecord a, HeadModel head, Transform shell)
+        {
+            if (head.Plan.Ear == null) return null; var life = shell.gameObject.AddComponent<EarLife>(); life.Slow = head.Plan.Eye.Slow;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int s = side; string key = EarKey(a, look, side); var at = head.EarAt(side); var ear = head.EarOf(side); var b = head.EarJoints(side); var hold = Prim.Node("Ear", shell, at.position, at.rotation);
+                var one = new EarLife.One { Plan = ear, Bones = b, Holder = hold, Side = side }; one.Base = Prim.Node("Base", hold); one.Mid = Prim.Node("Mid", one.Base, b.Mid); one.End = Prim.Node("End", one.Mid, b.End - b.Mid); var bones = new[] { hold, one.Base, one.Mid, one.End }; life.Ears.Add(one);
+                Skin(hold, key, () => head.BuildEar(s), true); var fur = Prim.Node("Fur", hold); if (!Skin(fur, "fur_" + key + "_q" + q, () => head.BuildEarCoat(s, q), false)) Object.DestroyImmediate(fur.gameObject);
+                bool Skin(Transform on, string name, System.Func<object> make, bool hide)
+                {
+                    var mesh = MeshBank.Get(name, make, out var inks, on.gameObject, plain); if (mesh == null) return false; on.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; // 网格也挂一份在这里，量头有多大、手会不会碰到头时用
+                    var r = on.gameObject.AddComponent<SkinnedMeshRenderer>(); r.sharedMesh = mesh; r.bones = bones; r.rootBone = hold; r.quality = SkinQuality.Bone2; var box = mesh.bounds; box.Expand(ear.Height * .8f); r.localBounds = box;
+                    var m = new Material[inks.Length]; for (int i = 0; i < m.Length; i++) m[i] = hide ? ink[inks[i]] : ink.Fur(inks[i]); r.sharedMaterials = m; r.shadowCastingMode = hide ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; return true;
+                }
+            }
+            return life;
         }
 
         /// <summary>keep=false 的是给这一位单独做的，用完会放掉。</summary>
@@ -93,10 +138,10 @@ namespace Paws.Characters
 
         ArmRig BuildArm(HandSide side)
         {
-            var r = new ArmRig(); float s = side == HandSide.Right ? 1 : -1; string tag = side.ToString(), wool = Wool(coat);
-            r.Shoulder = Prim.Node("Shoulder_" + side, Root, SeatMetrics.For(SeatMetrics.Shoulder, side), Quaternion.Euler(60, 0, 0)); Part("Upper", r.Shoulder, "arm_upper_" + look.Outfit, () => BodyShapes.BuildUpper(look.Outfit));
-            r.Elbow = Prim.Node("Elbow", r.Shoulder, Vector3.forward * r.UpperLength, Quaternion.Euler(-70, 0, 0)); Hair(Part("Fore", r.Elbow, "arm_fore_" + look.Outfit, () => BodyShapes.BuildFore(look.Outfit)), "fur_fore_" + wool, () => BodyShapes.BuildForeCoat(coat));
-            r.Wrist = Prim.Node("Wrist", r.Elbow, Vector3.forward * r.ForeLength); r.Palm = Prim.Node("Palm", r.Wrist, new Vector3(0, 0, .045f)); Hair(Part("PalmMesh", r.Palm, "hand_palm_" + tag, () => BodyShapes.BuildPalm(s)), "fur_palm_" + tag + wool, () => BodyShapes.BuildPalmCoat(s, coat));
+            var r = new ArmRig(); float s = side == HandSide.Right ? 1 : -1; string tag = side.ToString(), wool = Wool(coat); float toe = body.Toe == Ink.Paw ? 1 : body.ToeFrom; string hand = tag + Mathf.RoundToInt(toe * 1000);
+            r.Shoulder = Prim.Node("Shoulder_" + side, Root, SeatMetrics.For(SeatMetrics.Shoulder, side), Quaternion.Euler(60, 0, 0)); Hair(Part("Upper", r.Shoulder, "arm_upper_" + AnimalId + "_" + wear, () => BodyShapes.BuildUpper(body, wear)), "fur_upper_" + AnimalId + sleeve + "_q" + q, () => BodyShapes.BuildUpperCoat(coat, body, sleeve));
+            r.Elbow = Prim.Node("Elbow", r.Shoulder, Vector3.forward * r.UpperLength, Quaternion.Euler(-70, 0, 0)); Hair(Part("Fore", r.Elbow, "arm_fore_" + AnimalId + "_" + (sleeve == Sleeve.Long ? wear : "bare"), () => BodyShapes.BuildFore(body, wear)), "fur_fore_" + AnimalId + sleeve + "_q" + q, () => BodyShapes.BuildForeCoat(coat, body, sleeve));
+            r.Wrist = Prim.Node("Wrist", r.Elbow, Vector3.forward * r.ForeLength); r.Palm = Prim.Node("Palm", r.Wrist, new Vector3(0, 0, .045f)); Hair(Part("PalmMesh", r.Palm, "hand_palm_" + hand, () => BodyShapes.BuildPalm(s, toe)), "fur_palm_" + hand + wool, () => BodyShapes.BuildPalmCoat(s, toe, coat));
             // Fingers[0..3] 按手掌局部 X 从小到大排（和占位身体一样），Fingers[4] 是拇指。每根骨头的初始旋转都是零，张开的角度放在外面的 Base 上。
             r.Fingers = new Transform[5];
             for (int i = 0; i < 4; i++)

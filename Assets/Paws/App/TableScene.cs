@@ -19,6 +19,8 @@ namespace Paws.App
         public DrawPileView PileView { get; private set; }
         /// <summary>警长抓人。双手没接上时是 null。</summary>
         public SheriffDirector Sheriff { get; private set; }
+        /// <summary>语音聊天。</summary>
+        public VoiceTable Voice { get; private set; }
         TableSession session; float began;
 
         void Start()
@@ -47,6 +49,7 @@ namespace Paws.App
                 if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null, DrawPile = PileView.Top }));
             }
             Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam, Pile);
+            Voice = VoiceTable.Create(transform, session, Rigs, players, Cam, PawsFactories.Voice);
         }
 
         static List<CardItem> Shuffled(int seed)

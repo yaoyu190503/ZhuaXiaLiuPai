@@ -7,12 +7,12 @@ using UnityEngine;
 namespace Paws.Characters
 {
     /// <summary>
-    /// 网格仓库：同一个名字只做一次。原样的动物一直留着；调过五官的头没人用了就放掉，只留最近几个，免得来回拖滑条把内存占满。
+    /// 网格仓库：同一个名字只做一次。原样的动物一直留着；调过五官的头、换过衣服的身子没人用了就放掉，只留最近几个，免得来回试把内存占满。
     /// 做头和长毛要两三百毫秒，可以先用 Warm 放到后台算，等真要用时再拿。
     /// </summary>
     public static class MeshBank
     {
-        const int Spare = 3; // 没人用的定制头最多留几套（头、毛、眼镜各算一份，所以乘三）
+        const int Spare = 20; // 没人用的定制网格最多留几份（头、头上的毛、两只耳朵和耳朵的毛、眼镜、换了衣服的身子和身上的毛各算一份）
         sealed class Entry { public Mesh Mesh; public Ink[] Inks = new Ink[0]; public bool Keep, Bald; public int Users, Stamp; }
         static readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>(); static readonly Dictionary<string, Task<object>> brewing = new Dictionary<string, Task<object>>(); static int clock;
 
@@ -38,7 +38,7 @@ namespace Paws.Characters
         internal static void Return(string key) { if (all.TryGetValue(key, out var e)) e.Users--; }
         static void Sweep()
         {
-            foreach (var old in all.Where(p => !p.Value.Keep && p.Value.Users <= 0).OrderByDescending(p => p.Value.Stamp).Skip(Spare * 3).ToList()) { if (old.Value.Mesh != null) { if (Application.isPlaying) UnityEngine.Object.Destroy(old.Value.Mesh); else UnityEngine.Object.DestroyImmediate(old.Value.Mesh); } all.Remove(old.Key); }
+            foreach (var old in all.Where(p => !p.Value.Keep && p.Value.Users <= 0).OrderByDescending(p => p.Value.Stamp).Skip(Spare).ToList()) { if (old.Value.Mesh != null) { if (Application.isPlaying) UnityEngine.Object.Destroy(old.Value.Mesh); else UnityEngine.Object.DestroyImmediate(old.Value.Mesh); } all.Remove(old.Key); }
         }
     }
 

@@ -153,11 +153,11 @@ namespace Paws.Characters
         }
 
         // ---------- 脖子。座位坐标，和围巾一样 ----------
-        public static Shape Neck(string id)
+        public static Shape Neck(string id, bool shirt = false)
         {
             if (id == "") return BodyShapes.BuildScarf(); var s = new Shape(); var T = BodyShapes.Torso; float Front(float y) => T.Hit(V(0, y, .5f), Vector3.back).z;
             Shape Band(Ink ink, float y, float rx, float rz, float thick, float tall, float dip) => Shape.Sheet(ink, 26, 6, true, (u, v) => { float a = u * Mathf.PI * 2, b = v * Mathf.PI * 2; var d = V(Mathf.Sin(a), 0, Mathf.Cos(a)); return V(d.x * rx, -dip * d.z, d.z * rz) + d * (Mathf.Cos(b) * thick) + Vector3.up * (Mathf.Sin(b) * tall); }).Move(V(0, y, 0));
-            if (id != "collar") // 衬衫领子：一圈立领，前面两片尖角
+            if (id == "bare" ? shirt : id != "collar") // 衬衫领子：一圈立领，前面两片尖角
             {
                 s.Add(Band(Ink.Shirt, 1.020f, .090f, .084f, .010f, .020f, .016f)); var tip = Shape.Sheet(Ink.Shirt, 8, 4, true, (u, v) => { float a = u * Mathf.PI * 2, k = 1 - v; return V(Mathf.Cos(a) * .024f * k + .010f * v, -.050f * v, Mathf.Sin(a) * .006f * (.4f + .6f * k)); }).Move(V(.036f, 1.016f, .098f), new Vector3(16, 10, 14)); s.Add(tip).Add(tip.Mirrored());
             }

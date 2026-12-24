@@ -36,7 +36,7 @@ namespace Paws.Tests.Flow
         AnimalLook Wearing => ((MakeoverPage)app.Page).Current;
         [Test] public void Makeover_IsSaved_AndReachesTheTable()
         {
-            FirstRun("阿珍"); Click("Btn_自定义角色"); At<MakeoverPage>(); Click("hat_2"); Click("earring_1"); Click("glasses_1"); Click("neck_1"); Click("trim_3"); Click("Tab2"); Click("outfit_1"); Click("cloth_4"); Click("Tab3"); Click("fur_12"); Click("light_1");
+            FirstRun("阿珍"); Click("Btn_自定义角色"); At<MakeoverPage>(); Click("hat_2"); Click("earring_1"); Click("glasses_1"); Click("neck_1"); Click("trim_3"); Click("Tab2"); Click("outfit_5"); Click("cloth_4"); Click("Tab3"); Click("fur_12"); Click("light_1");
             Click("Tab1"); foreach (var s in app.PageLayer.GetComponentsInChildren<Slider>()) s.value = s.maxValue; Click("ears_same"); string key = Wearing.Key; Assert.AreEqual(1.25f, Wearing.Eyes, .001f); Assert.AreEqual(1.4f, Wearing.Nose, .001f); Assert.AreEqual(1, Wearing.Ears); Click("Done"); At<MenuPage>();
             Assert.AreEqual("fedora", app.Me.Look.Hat); Assert.AreEqual("vest", app.Me.Look.Outfit); Assert.AreEqual(LookCatalog.FurColors[11].Id, app.Me.Look.Fur); Open(); Assert.AreEqual(key, app.Me.Look.Key, "重开以后打扮还在"); Click("Btn_进店");
             Click("Btn_练习"); Click("Btn_4 人桌"); Assert.AreEqual(key, TableSession.Current.Players[0].Look.Key); Assert.IsTrue(TableSession.Current.Players.Skip(1).All(p => p.Look.Plain)); app.Show(new CreatePage()); Click("Go"); Run(1); At<LobbyPage>(); Assert.AreEqual(key, app.Rooms.Room.Me.Look.Key);

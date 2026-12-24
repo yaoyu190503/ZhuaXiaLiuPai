@@ -15,6 +15,10 @@ namespace Paws.Core
         public int TextSize = 1;                      // 0 小，1 标准，2 大
         public float Smoke = 1f;                      // 0–1
         public float Volume = 0.8f;                   // 0–1，现在只有警长的哨声
+        public int Voice = 0;                         // 语音聊天：0 关，1 一直开着，2 按住 T 才说。默认关，玩家自己打开才会用麦克风
+        public string Mic = "";                       // 用哪个麦克风，空的就用 Windows 默认的
+        public float VoiceVolume = 1f;                // 0–1，别人说话的音量
+        public bool VoiceParrot = true;               // 还没联机时，让对面的陪练把我的话学一遍
 
         public const float LookMin = 0.3f, LookMax = 2f, FovMin = 50f, FovMax = 80f;
 
@@ -36,7 +40,7 @@ namespace Paws.Core
             var d = new GameSettings();
             Quality = Math.Max(0, Math.Min(2, Quality)); TextSize = Math.Max(0, Math.Min(2, TextSize));
             if (Width < 800 || Height < 450 || Width > 16000 || Height > 9000) { Width = d.Width; Height = d.Height; }
-            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Volume = In(Volume, 0, 1, d.Volume);
+            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Volume = In(Volume, 0, 1, d.Volume); Voice = Math.Max(0, Math.Min(2, Voice)); VoiceVolume = In(VoiceVolume, 0, 1, d.VoiceVolume); Mic = Mic ?? "";
         }
         static float In(float v, float lo, float hi, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : Math.Max(lo, Math.Min(hi, v));
     }

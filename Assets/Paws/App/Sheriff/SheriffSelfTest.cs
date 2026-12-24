@@ -60,6 +60,8 @@ namespace Paws.App
         IEnumerator Walk()
         {
             yield return Wait(.5f); yield return Table(4, true); GameSettings.Current.Volume = .12f; Expect("坐下就是警长", D != null && D.IsMe(G.Sheriff) && G.Phase == SheriffPhase.Watching); yield return Point(Nobody, false); yield return Wait(.5f);
+            var lively = FindObjectsByType<Paws.Characters.EyeLife>(FindObjectsSortMode.None); var shutBefore = new bool[lively.Length]; var flappy = FindObjectsByType<Paws.Characters.EarLife>(FindObjectsSortMode.None); float flap = 0; int blinks = 0; float lowest = 99, highest = -99; for (float t = 0; t < 7; t += Time.deltaTime) { for (int i = 0; i < lively.Length; i++) { bool now = lively[i].Shut > .7f; if (now && !shutBefore[i]) blinks++; shutBefore[i] = now; lowest = Mathf.Min(lowest, lively[i].Gaze.x); highest = Mathf.Max(highest, lively[i].Gaze.x); } foreach (var f in flappy) for (int i = 0; i < f.Count; i++) flap = Mathf.Max(flap, f.Bent(i)); yield return null; }
+            Expect("别人的耳朵自己在动，最多歪 " + flap.ToString("0") + " 度", flappy.Length >= 2 && flap > 4); Expect("邻座 7 秒里一共眨了 " + blinks + " 次眼，眼珠转了 " + (highest - lowest).ToString("0") + " 度", lively.Length == 3 && blinks >= 3 && highest - lowest > 10); yield return Shot("大家的眼睛");
             var eye = T.Cam.Camera.transform; float Turned() => Mathf.DeltaAngle(H(0).Setup.Rig.Seat().eulerAngles.y, eye.eulerAngles.y); yield return Point(new Vector2(Screen.width * .97f, Screen.height * .55f), false); yield return Wait(.6f); Expect("鼠标移到右边，头往右转了 " + Turned().ToString("0") + " 度", Turned() > 30); yield return Shot("看右边"); yield return Point(Nobody, false); yield return Wait(.6f); Expect("鼠标回到中间，头也转回来", Mathf.Abs(Turned()) < 1);
 
             // 抓对：对面在藏牌，自己同时在抽烟

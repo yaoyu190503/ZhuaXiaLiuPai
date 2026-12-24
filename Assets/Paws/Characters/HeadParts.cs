@@ -26,6 +26,8 @@ namespace Paws.Characters
         public float MouthY, ChinZ;
         /// <summary>两边嘴角一起抬高（正，笑）或压低（负，不高兴）。Philtrum 是鼻子到嘴的那条竖线。</summary>
         public float Smile; public bool Philtrum = true;
+        /// <summary>说话时最多张开多高、多宽（从正中到一边），下唇多厚，单位米。</summary>
+        public float Gape = .030f, GapeWide = .044f, GapeLip = .0062f;
         public int Whiskers; public float WhiskerLength, WhiskerThick = .0022f, WhiskerDroop; public Vector3 WhiskerAt;
     }
     /// <summary>耳朵：一片有厚度的瓢。</summary>
@@ -38,6 +40,8 @@ namespace Paws.Characters
         public float Fold, FoldSide, FoldFrom = .35f, FoldTo = .75f;
         /// <summary>耳尖换色的部分占的比例。Tassel 是耳尖那簇长毛的长度。</summary>
         public float DarkTip, Tassel; public bool InnerFluff; public int Rows = 8;
+        /// <summary>晃起来的样子：Spring 是一秒晃几下（长耳朵慢），Damp 是停得多快，Most 是最多歪多少度。见 EarLife。</summary>
+        public float Spring = 5.2f, Damp = .22f, Most = 24;
         public Ink Back = Ink.Fur, Inner = Ink.EarInner, Tip = Ink.EarTip;
     }
     /// <summary>眼睛：眼球、虹膜、瞳孔、上下眼皮。</summary>
@@ -50,6 +54,8 @@ namespace Paws.Characters
         public float Slant; public float Iris = 38, Pupil = 20; public string IrisHex = "#6B4326"; public Vector2 Look;
         /// <summary>瞳孔的横向比例：1 圆，小于 1 是猫的竖瞳，大于 1 是羊和蛙的横瞳。DropLeft 是左眼皮多垂下来的角度。</summary>
         public float PupilWide = 1, DropLeft;
+        /// <summary>眨眼和转眼珠有多慢：1 平常，树懒那种慢性子大一些。</summary>
+        public float Slow = 1;
     }
     /// <summary>眉毛：从内到外的一笔。</summary>
     public sealed class BrowPart
@@ -135,20 +141,20 @@ namespace Paws.Characters
             },
             ["wide"] = () => new MuzzlePart
             {
-                Root = V(0, -.036f, .070f), Tip = V(0, -.040f, .084f), RootR = .060f, TipR = .056f, MouthY = -.046f, ChinZ = .085f, Philtrum = false,
+                Root = V(0, -.036f, .070f), Tip = V(0, -.040f, .084f), RootR = .060f, TipR = .056f, MouthY = -.046f, ChinZ = .085f, Philtrum = false, Gape = .036f, GapeWide = .088f, GapeLip = .0075f,
                 Mouth = new[] { V(0, -.046f, .150f), V(.045f, -.049f, .130f), V(.090f, -.043f, .100f), V(.128f, -.028f, .060f), V(.152f, -.010f, .020f) },
             },
         };
         static readonly Dictionary<string, Func<EarPart>> ears = new Dictionary<string, Func<EarPart>>
         {
-            ["round"] = () => new EarPart { At = V(.143f, .052f, -.030f), Euler = V(0, 12, -60), Height = .046f, Width = .034f, Depth = .011f, Cup = .34f },
-            ["small"] = () => new EarPart { At = V(.104f, .112f, -.022f), Euler = V(0, 14, -34), Height = .050f, Width = .040f, Depth = .013f, Cup = .34f },
+            ["round"] = () => new EarPart { At = V(.143f, .052f, -.030f), Euler = V(0, 12, -60), Height = .046f, Width = .034f, Depth = .011f, Cup = .34f, Spring = 7.5f, Damp = .30f, Most = 16 },
+            ["small"] = () => new EarPart { At = V(.104f, .112f, -.022f), Euler = V(0, 14, -34), Height = .050f, Width = .040f, Depth = .013f, Cup = .34f, Spring = 7f, Damp = .28f, Most = 17 },
             ["pointed"] = () => new EarPart { At = V(.082f, .112f, -.022f), Euler = V(-4, 14, -15), Height = .148f, Width = .055f, Depth = .012f, Cup = .36f, Point = 1, DarkTip = .30f, InnerFluff = true },
-            ["cat"] = () => new EarPart { At = V(.092f, .104f, -.018f), Euler = V(-4, 16, -20), Height = .100f, Width = .056f, Depth = .013f, Cup = .36f, Point = .95f },
+            ["cat"] = () => new EarPart { At = V(.092f, .104f, -.018f), Euler = V(-4, 16, -20), Height = .100f, Width = .056f, Depth = .013f, Cup = .36f, Point = .95f, Spring = 5.6f, Most = 22 },
             ["tufted"] = () => new EarPart { At = V(.088f, .108f, -.020f), Euler = V(-4, 14, -18), Height = .112f, Width = .050f, Depth = .012f, Cup = .36f, Point = 1, DarkTip = .26f, InnerFluff = true, Tassel = .056f },
-            ["folded"] = () => new EarPart { At = V(.092f, .110f, -.004f), Euler = V(4, 12, -22), Height = .120f, Width = .058f, Depth = .012f, Cup = .22f, Point = 1, Fold = 120, FoldFrom = .30f, FoldTo = .60f, Rows = 12 },
-            ["lop"] = () => new EarPart { At = V(.054f, .122f, -.024f), Euler = V(-4, 8, -10), Height = .190f, Width = .040f, Depth = .012f, Cup = .30f, Point = .25f, FoldSide = 125, FoldFrom = .42f, FoldTo = .62f, Rows = 16 },
-            ["side"] = () => new EarPart { At = V(.092f, .052f, -.024f), Euler = V(0, 22, -98), Height = .100f, Width = .032f, Depth = .010f, Cup = .36f, Point = .55f },
+            ["folded"] = () => new EarPart { At = V(.092f, .110f, -.004f), Euler = V(4, 12, -22), Height = .120f, Width = .058f, Depth = .012f, Cup = .22f, Point = 1, Fold = 120, FoldFrom = .30f, FoldTo = .60f, Rows = 12, Spring = 4.0f, Damp = .18f, Most = 26 },
+            ["lop"] = () => new EarPart { At = V(.054f, .122f, -.024f), Euler = V(-4, 8, -10), Height = .190f, Width = .040f, Depth = .012f, Cup = .30f, Point = .25f, FoldSide = 125, FoldFrom = .42f, FoldTo = .62f, Rows = 16, Spring = 2.9f, Damp = .16f, Most = 32 },
+            ["side"] = () => new EarPart { At = V(.092f, .052f, -.024f), Euler = V(0, 22, -98), Height = .100f, Width = .032f, Depth = .010f, Cup = .36f, Point = .55f, Spring = 3.8f, Damp = .19f, Most = 26 },
         };
 
         public static HeadPlan For(AnimalRecord a, AnimalLook look)

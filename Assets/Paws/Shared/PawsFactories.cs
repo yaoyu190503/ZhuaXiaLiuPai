@@ -37,6 +37,8 @@ namespace Paws.Shared
         public static Func<HandsSetup, IHandsDriver> Hands;
         /// <summary>牌桌上的暂停菜单。参数：取结算数据；菜单开关时通知外面。</summary>
         public static Action<Func<TableResult>, Action<bool>> TableMenu;
+        /// <summary>自己的麦克风。没登记时是 null，用之前先看一眼。</summary>
+        public static IVoice Voice;
         /// <summary>从启动页开始整套流程。</summary>
         public static Action StartFlow;
     }

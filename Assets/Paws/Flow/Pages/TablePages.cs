@@ -36,7 +36,7 @@ namespace Paws.Flow
             Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
             Say(60, "怎么藏牌", FlowStyle.BrickDeep, "Hide", "点一张牌，按住 Shift 加动作键。\n按满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏。\n最后一张不能藏，只能打出。");
             Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 空格。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n一按下藏牌动作就能抓，不用等。\n指对交出警徽，指错罚摸 1 张。");
-            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "F1", "开发面板"); Tip(rest, 5, "F2", "要回警徽");
+            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "F1", "开发面板"); Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
         }
         void Say(float x, string title, Color color, string name, string text) { var c = Ui.Card(Root, x, 538, 480, 244, color, name); Ui.Label(c, title, 26, 8, 400, 46, 30, FlowStyle.LampLight); Ui.Para(c, text, 26, 58, 420, 156, 24, FlowStyle.Cream); }
         void Hand(float x, string title, string note, string[] keys)
@@ -84,7 +84,7 @@ namespace Paws.Flow
         public override void Build()
         {
             bool pending = false; foreach (string f in new[] { nameof(GameSettings.LookSpeed), nameof(GameSettings.FieldOfView), nameof(GameSettings.ReduceShake), nameof(GameSettings.Smoke) }) pending |= !GameSettings.IsConnected(f);
-            Scene(FlowStyle.Dusk, 1380, 110, -20, .95f, 806); Header("设置", "调灯");
+            Scene(FlowStyle.Dusk, 1380, 110, -20, .95f, 806); Header("设置", "调灯"); Ui.Button(Root, "语音聊天", 1216, 40, 240, 60, Look.Lamp, () => App.Show(new VoicePage(() => App.Show(new SettingsPage(back)))), 26, "Voice");
             var l = Ui.Card(Root, 60, 142, 730, 640, FlowStyle.NightDeep, "Left"); var r = Ui.Card(Root, 810, 142, 730, 640, FlowStyle.NightDeep, "Right"); Ui.Label(l, "画面", 34, 14, 400, 50, 31, FlowStyle.LampLight); Ui.Label(r, "手感", 34, 14, 400, 50, 31, FlowStyle.LampLight);
             Choice(l, 0, "画质", null, new[] { "低", "中", "高" }, S.Quality, i => S.Quality = i); Choice(l, 1, "窗口", null, new[] { "窗口", "全屏" }, S.Fullscreen ? 1 : 0, i => S.Fullscreen = i == 1);
             var sizes = FlowRunner.Resolutions(); int at = sizes.FindIndex(v => v.x == S.Width && v.y == S.Height); Name(l, 2, "分辨率", null); Ui.Button(l, "◀", 246, 296, 70, 60, Look.Cream, () => Res(sizes, at - 1), 24, "ResPrev").interactable = at > 0; Ui.Rect(l, 328, 296, 254, 60, FlowStyle.Dusk, 4, 7); Ui.Label(l, S.Width + " × " + S.Height, 332, 298, 246, 56, 26, FlowStyle.Cream, TextAnchor.MiddleCenter); Ui.Button(l, "▶", 594, 296, 70, 60, Look.Cream, () => Res(sizes, at + 1), 24, "ResNext").interactable = at < sizes.Count - 1;

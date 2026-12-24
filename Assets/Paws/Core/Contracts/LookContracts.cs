@@ -17,6 +17,9 @@ namespace Paws.Core
         /// <summary>装饰和衣服的编号，见 LookCatalog。</summary>
         public string Hat = "", Earring = "", Glasses = "", Neck = "", Outfit = "";
 
+        /// <summary>身上穿的是哪件：没挑过就是这只动物平常穿的。</summary>
+        public string OutfitFor(AnimalRecord a) => Outfit != "" ? Outfit : a.Outfit;
+
         public AnimalLook Clone() => (AnimalLook)MemberwiseClone();
         /// <summary>两份打扮一样不一样，也用来判断要不要重新搭模型。</summary>
         public string Key => ShapeKey + "|" + Fur + "|" + Light + "|" + Cloth + "|" + Trim + "|" + Hat + "|" + Earring + "|" + Glasses + "|" + Neck + "|" + Outfit;
@@ -64,7 +67,8 @@ namespace Paws.Core
         public static readonly IReadOnlyList<LookItem> Earrings = new[] { I("", "不戴"), I("hoop", "金耳环"), I("pearl", "珍珠"), I("star", "星星"), I("bell", "铃铛") };
         public static readonly IReadOnlyList<LookItem> Glasses = new[] { I("", "不戴"), I("round", "圆眼镜"), I("shades", "墨镜"), I("monocle", "单片镜") };
         public static readonly IReadOnlyList<LookItem> Necks = new[] { I("", "围巾"), I("bowtie", "领结"), I("tie", "领带"), I("collar", "铃铛圈"), I("bare", "不戴") };
-        public static readonly IReadOnlyList<LookItem> Outfits = new[] { I("", "围裙"), I("vest", "马甲"), I("stripe", "条纹衫"), I("sweater", "毛衣") };
+        /// <summary>衣服没有“空”这一项：存档里是空的就穿动物平常那件（AnimalRecord.Outfit）。</summary>
+        public static readonly IReadOnlyList<LookItem> Outfits = new[] { I("overalls", "背带裤"), I("tee", "T 恤"), I("stripe", "条纹 T 恤"), I("aloha", "花衬衫"), I("overtee", "T 恤背带裤"), I("vest", "马甲"), I("apron", "围裙"), I("sweater", "毛衣"), I("bare", "不穿") };
         /// <summary>色板。每一行第一格是“本色”，界面自己加。</summary>
         public static readonly IReadOnlyList<LookItem> FurColors = new[]
         {

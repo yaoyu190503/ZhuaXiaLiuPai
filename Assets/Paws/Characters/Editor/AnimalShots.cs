@@ -114,6 +114,83 @@ namespace Paws.Characters.Editor
         [PawsShot("look_ears", Width = 1920, Height = 1080)] static Camera Earrings() => Rack(i => new AnimalLook { Earring = At(LookCatalog.Earrings, i), Glasses = At(LookCatalog.Glasses, i), Neck = LookCatalog.Necks[1 + i % 4].Id, Outfit = At(LookCatalog.Outfits, i) });
         [PawsShot("look_sizes", Width = 1920, Height = 1080)] static Camera Sizes() => Rack(i => new AnimalLook { Eyes = i % 2 == 0 ? 1.25f : .8f, Nose = i % 2 == 0 ? 1.4f : .7f, Ears = i % 2 == 0 ? 1.3f : .7f, Fur = LookCatalog.FurColors[(i * 4 + 11) % 15].Id, Cloth = LookCatalog.ClothColors[(i * 3 + 1) % 15].Id, Trim = LookCatalog.ClothColors[(i * 5 + 7) % 15].Id, Outfit = LookCatalog.Outfits[i % 4].Id });
 
+        // ---------- 身体、衣服和眼睛 ----------
+        /// <summary>两排五只站在一起看上半身。turn 是整体转多少度，180 看后背。</summary>
+        static Camera Bodies(int from, float turn, System.Func<int, AnimalLook> look, System.Func<int, string> who = null, bool rest = true)
+        {
+            var o = new Vector3(0, .9f, 0); Lamp(o + new Vector3(2.2f, 2.0f, 4), o, new Color(1, .94f, .86f), 34, 80).range = 14; Lamp(o + new Vector3(-3.4f, .8f, 3.4f), o, new Color(.72f, .82f, 1f), 13, 80, false).range = 14; Lamp(o + new Vector3(0, 2.4f, -3), o, new Color(1, .85f, .7f), 14, 90, false).range = 14;
+            for (int i = 0; i < 10; i++)
+            {
+                var seat = new GameObject("Seat").transform; seat.SetPositionAndRotation(new Vector3((2 - i % 5) * .70f, i < 5 ? .78f : 0, i < 5 ? -.7f : 0), Quaternion.Euler(0, turn, 0)); string id = who != null ? who(i) : AnimalCatalog.All[(from + i) % 20].Id; var r = PawsFactories.Characters.Create(id, seat, 0, look(i)); if (rest) Rest(r);
+                foreach (var t in r.Root.GetComponentsInChildren<MeshRenderer>()) if (i < 5 && t.name == "Torso") t.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .78f + .32f, .46f - i * .7f), new Vector3(8, .72f, .1f), PawsMat.Lit("#3A3440")); return Cam(new Vector3(0, 1.55f, 8.6f), new Vector3(0, 1.40f, 0), 11.6f);
+        }
+        static AnimalLook Bare(int i) => new AnimalLook { Outfit = "bare", Neck = "bare" };
+        [PawsShot("body_bare_a", Width = 1920, Height = 1000)] static Camera BareA() => Bodies(0, 0, Bare);
+        [PawsShot("body_bare_b", Width = 1920, Height = 1000)] static Camera BareB() => Bodies(10, 0, Bare);
+        [PawsShot("body_back_a", Width = 1920, Height = 1000)] static Camera BackA() => Bodies(0, 150, Bare);
+        [PawsShot("body_back_b", Width = 1920, Height = 1000)] static Camera BackB() => Bodies(10, 150, Bare);
+        [PawsShot("body_usual_a", Width = 1920, Height = 1000)] static Camera UsualA() => Bodies(0, 12, i => null);
+        [PawsShot("body_usual_b", Width = 1920, Height = 1000)] static Camera UsualB() => Bodies(10, 12, i => null);
+        static readonly string[] wearers = { "fox", "cat", "bear", "raccoon", "panda", "wolf", "shiba", "rabbit", "sheep", "frog" };
+        static AnimalLook Wear(int i) => new AnimalLook { Outfit = LookCatalog.Outfits[i % LookCatalog.Outfits.Count].Id, Neck = "bare" };
+        [PawsShot("body_wear", Width = 1920, Height = 1000)] static Camera WearFront() => Bodies(0, 14, Wear, i => wearers[i]);
+        [PawsShot("body_wear_back", Width = 1920, Height = 1000)] static Camera WearBack() => Bodies(0, 160, Wear, i => wearers[i]);
+
+        /// <summary>同一只的眼睛：平常、看左、看右下、半闭、闭上。</summary>
+        static Camera EyeRow(params string[] ids)
+        {
+            var o = new Vector3(0, 1.2f, 0); Lamp(o + new Vector3(1.6f, 1.8f, 3.4f), o, new Color(1, .94f, .86f), 22, 80).range = 14; Lamp(o + new Vector3(-2.6f, .6f, 3f), o, new Color(.72f, .82f, 1f), 8, 80, false).range = 14;
+            for (int row = 0; row < ids.Length; row++) for (int i = 0; i < 5; i++)
+            {
+                var seat = new GameObject("Seat").transform; seat.position = new Vector3((2 - i) * .46f, (ids.Length - 1 - row) * .42f, 0); var r = PawsFactories.Characters.Create(ids[row], seat, 0, new AnimalLook { Neck = "bare" }); var e = r.Root.GetComponentInChildren<EyeLife>();
+                foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>()) if (!m.transform.IsChildOf(r.Head)) m.enabled = false;
+                if (i > 0) e.Hold(i == 1 ? new Vector2(-20, 2) : i == 2 ? new Vector2(16, -15) : Vector2.zero, i == 3 ? .55f : i == 4 ? 1 : 0);
+            }
+            float mid = 1.2f + (ids.Length - 1) * .21f; return Cam(new Vector3(0, mid, 9f), new Vector3(0, mid, 0), ids.Length * 2.75f);
+        }
+        [PawsShot("eyes_a", Width = 1920, Height = 1380)] static Camera EyesA() => EyeRow("fox", "cat", "rabbit", "sloth");
+        [PawsShot("eyes_b", Width = 1920, Height = 1380)] static Camera EyesB() => EyeRow("frog", "goat", "panda", "beaver");
+
+        /// <summary>同一只的耳朵：平常、头刚从左边甩过来、刚从右边甩过来、点头、抖右耳。</summary>
+        static Camera EarRow(params string[] ids)
+        {
+            var o = new Vector3(0, 1.2f, 0); Lamp(o + new Vector3(1.6f, 1.8f, 3.4f), o, new Color(1, .94f, .86f), 22, 80).range = 14; Lamp(o + new Vector3(-2.6f, .6f, 3f), o, new Color(.72f, .82f, 1f), 8, 80, false).range = 14;
+            for (int row = 0; row < ids.Length; row++) for (int i = 0; i < 5; i++)
+            {
+                var seat = new GameObject("Seat").transform; seat.position = new Vector3((2 - i) * .52f, (ids.Length - 1 - row) * .46f, 0); var r = PawsFactories.Characters.Create(ids[row], seat, 0, new AnimalLook { Neck = "bare", Earring = row == 0 ? "hoop" : "" }); var e = r.Root.GetComponentInChildren<EarLife>(); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>()) if (!m.transform.IsChildOf(r.Head)) m.enabled = false;
+                var from = i == 1 ? new Vector3(0, -60, 0) : i == 2 ? new Vector3(0, 60, 0) : i == 3 ? new Vector3(-38, 0, 0) : Vector3.zero; r.Head.localEulerAngles = from; for (int k = 0; k < 10; k++) e.Advance(1 / 60f, false); if (i == 4) e.Flick(1); for (int k = 1; k <= (i == 4 ? 4 : 13); k++) { r.Head.localRotation = Quaternion.Euler(from * (1 - Mathf.Clamp01(k / 11f))); e.Advance(1 / 60f, false); }
+            }
+            float mid = 1.26f + (ids.Length - 1) * .23f; return Cam(new Vector3(0, mid, 9f), new Vector3(0, mid, 0), ids.Length * 3.1f);
+        }
+        [PawsShot("ears_a", Width = 1920, Height = 1380)] static Camera EarsA() => EarRow("fox", "rabbit", "goat", "pig");
+        [PawsShot("ears_b", Width = 1920, Height = 1380)] static Camera EarsB() => EarRow("lynx", "cat", "bear", "wolf");
+
+        /// <summary>同一只的嘴：闭着、小声、大声、收圆、侧面看大声。</summary>
+        static Camera MouthRow(params string[] ids)
+        {
+            var o = new Vector3(0, 1.2f, 0); Lamp(o + new Vector3(1.6f, 1.8f, 3.4f), o, new Color(1, .94f, .86f), 22, 80).range = 14; Lamp(o + new Vector3(-2.6f, .6f, 3f), o, new Color(.72f, .82f, 1f), 8, 80, false).range = 14;
+            for (int row = 0; row < ids.Length; row++) for (int i = 0; i < 5; i++)
+            {
+                var seat = new GameObject("Seat").transform; seat.position = new Vector3((2 - i) * .46f, (ids.Length - 1 - row) * .42f, 0); var r = PawsFactories.Characters.Create(ids[row], seat, 0, new AnimalLook { Neck = "bare" }); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>()) if (!m.transform.IsChildOf(r.Head)) m.enabled = false;
+                r.Root.GetComponentInChildren<MouthLife>().Hold(i == 0 ? 0 : i == 1 ? .4f : 1, i == 3 ? 1 : 0); if (i == 4) r.Head.localRotation = Quaternion.Euler(0, 42, 0);
+            }
+            float mid = 1.2f + (ids.Length - 1) * .21f; return Cam(new Vector3(0, mid, 9f), new Vector3(0, mid, 0), ids.Length * 2.75f);
+        }
+        [PawsShot("mouth_a", Width = 1920, Height = 1500)] static Camera MouthA() => MouthRow("otter", "fox", "raccoon", "cat", "badger");
+        [PawsShot("mouth_b", Width = 1920, Height = 1500)] static Camera MouthB() => MouthRow("shiba", "beaver", "rabbit", "capybara", "hedgehog");
+        [PawsShot("mouth_c", Width = 1920, Height = 1500)] static Camera MouthC() => MouthRow("bear", "wolf", "goat", "pig", "ferret");
+        [PawsShot("mouth_d", Width = 1920, Height = 1500)] static Camera MouthD() => MouthRow("panda", "lynx", "sloth", "sheep", "frog");
+
+        /// <summary>八只动物的右手背，比毛色和毛的长短。</summary>
+        [PawsShot("body_hands", Width = 1920, Height = 900)] static Camera Hands()
+        {
+            string[] ids = { "fox", "cat", "raccoon", "panda", "sheep", "lynx", "pig", "frog", "bear", "shiba", "ferret", "sloth" }; var o = new Vector3(0, 1.0f, 0); Lamp(o + new Vector3(1.2f, 2.6f, 2f), o, new Color(1, .94f, .86f), 16, 80).range = 9; Lamp(o + new Vector3(-2, 1.4f, 2.2f), o, new Color(.72f, .82f, 1f), 7, 80, false).range = 9;
+            for (int i = 0; i < 12; i++) { var seat = new GameObject("Seat").transform; var r = PawsFactories.Characters.Create(ids[i], seat, 0, new AnimalLook { Outfit = "bare" }); r.SetFirstPerson(true); var a = r.Arm(HandSide.Right); a.Shoulder.SetPositionAndRotation(new Vector3((i % 6 - 2.5f) * -.27f, i < 6 ? 1.32f : .72f, 0), Quaternion.LookRotation(Vector3.up, Vector3.forward)); a.Elbow.localRotation = a.Wrist.localRotation = Quaternion.identity; foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>()) if (!m.transform.IsChildOf(a.Shoulder)) m.enabled = false; }
+            return Cam(new Vector3(0, 1.40f, 6f), new Vector3(0, 1.40f, 0), 12.6f);
+        }
+
         /// <summary>二十只排成两排，比配色。没做头形的先用最接近的头。</summary>
         [PawsShot("animal_lineup", Width = 1920, Height = 1080)] static Camera Lineup()
         {

@@ -125,11 +125,11 @@ namespace Paws.Characters
 
         // ---------- 卷毛 ----------
 
-        /// <summary>一个小卷：从外圈往里绕着爬高，像蜗牛壳。c 是贴着皮肤的中心，up 朝外，size 是外圈半径。</summary>
-        public Coat Curl(Ink ink, Vector3 c, Vector3 up, float size)
+        /// <summary>simple 是身上用的，面少一半。一个小卷：从外圈往里绕着爬高，像蜗牛壳。c 是贴着皮肤的中心，up 朝外，size 是外圈半径。</summary>
+        public Coat Curl(Ink ink, Vector3 c, Vector3 up, float size, bool simple = false)
         {
             float turns = R(1.5f, 2.1f), phase = R(0, Mathf.PI * 2), hand = R() < .5f ? -1 : 1, thick = size * R(.27f, .33f), tone = R(); var e1 = Flat(new Vector3(R(-1, 1), R(-1, 1), R(-1, 1)), up); var e2 = Vector3.Cross(up, e1); var lean = (e1 * R(-1, 1) + e2 * R(-1, 1)) * .22f;
-            int along = Mathf.RoundToInt(11 * turns); const int around = 6; var t = tris[(int)ink]; int first = v.Count;
+            int along = Mathf.RoundToInt((simple ? 8 : 11) * turns), around = simple ? 4 : 6; var t = tris[(int)ink]; int first = v.Count;
             Vector3 P(float h) { float a = phase + hand * turns * Mathf.PI * 2 * h, r = (size - thick) * Mathf.Pow(1 - h, .75f), y = size * (.10f + .62f * Mathf.Pow(h, .8f)); return c + e1 * (Mathf.Cos(a) * r) + e2 * (Mathf.Sin(a) * r) + (up + lean) * y; }
             for (int i = 0; i <= along; i++)
             {
@@ -150,10 +150,21 @@ namespace Paws.Characters
         static uint Small(Vector3 d, float w) { uint B(float x) => (byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(x, -1, 1) * 127); return B(d.x) | B(d.y) << 8 | B(d.z) << 16 | B(w) << 24; }
         static ulong Half(Vector4 a) => Mathf.FloatToHalf(a.x) | (ulong)Mathf.FloatToHalf(a.y) << 16 | (ulong)Mathf.FloatToHalf(a.z) << 32 | (ulong)Mathf.FloatToHalf(a.w) << 48;
 
+        // 会动的零件上的毛：每根毛整根跟着毛根走。后台就算好，做网格时不用再等
+        EarBones bones; BoneWeight[] tied;
+        public Coat Tie(EarBones b)
+        {
+            bones = b; tied = new BoneWeight[v.Count]; var known = new Dictionary<Vector3, BoneWeight>(); for (int i = 0; i < tied.Length; i++) { Vector3 p = root[i]; if (!known.TryGetValue(p, out var w)) known[p] = w = EarBones.Weigh(b.Along(p)); tied[i] = w; } return this;
+        }
+
         public Mesh ToMesh(string name, out Ink[] inks)
         {
             var used = new List<Ink>(); for (int i = 0; i < Inks; i++) if (tris[i].Count > 0) used.Add((Ink)i);
             var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            if (tied != null) // 要跟着骨头动的网格，显卡只认整精度
+            {
+                m.SetVertices(v); m.SetNormals(n); m.SetTangents(tan); m.SetUVs(0, root); m.SetUVs(1, info); m.boneWeights = tied; m.bindposes = bones.Binds; m.subMeshCount = used.Count; for (int i = 0; i < used.Count; i++) m.SetTriangles(tris[(int)used[i]], i, false); m.RecalculateBounds(); inks = used.ToArray(); return m;
+            }
             var data = new Packed[v.Count]; for (int i = 0; i < data.Length; i++) data[i] = new Packed { P = v[i], N = Small(n[i], 0), T = Small(tan[i], 1), Root = Half(root[i]), Info = Half(info[i]) };
             m.SetVertexBufferParams(data.Length, layout); m.SetVertexBufferData(data, 0, 0, data.Length); m.subMeshCount = used.Count; for (int i = 0; i < used.Count; i++) m.SetTriangles(tris[(int)used[i]], i, false);
             m.RecalculateBounds(); m.UploadMeshData(Application.isPlaying); inks = used.ToArray(); return m;

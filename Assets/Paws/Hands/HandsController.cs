@@ -33,7 +33,7 @@ namespace Paws.Hands
         public Vector3? PointAt;
 
         readonly Arm[] arms = new Arm[2]; HandsPerformer performer; HandsInput input; HandsHud hud; HandsDevPanel dev;
-        int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; Pose ownPlace = Pose.identity; bool blocked, publicView;
+        int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; IGaze gaze; float free = 1; Pose ownPlace = Pose.identity; bool blocked, publicView;
 
         public static IHandsDriver Create(HandsSetup s)
         {
@@ -42,7 +42,7 @@ namespace Paws.Hands
 
         void Init(HandsSetup s)
         {
-            Setup = s; Model = new HandsModel(s.Cards); generation = Model.Generation; headBase = s.Rig.Head.localRotation; All.RemoveAll(x => x == null); All.Add(this);
+            Setup = s; Model = new HandsModel(s.Cards); generation = Model.Generation; headBase = s.Rig.Head.localRotation; gaze = s.Rig.Head.GetComponentInChildren<IGaze>(true); All.RemoveAll(x => x == null); All.Add(this);
             for (int i = 0; i < 2; i++) arms[i] = MakeArm((HandSide)i);
             Fan = new FanView(Model, s, transform); Cigarette = new CigaretteView(s);
             if (!s.IsLocal) performer = new HandsPerformer(Model, s.Seat * 7919 + 17);
@@ -98,7 +98,7 @@ namespace Paws.Hands
         void Animate(float dt)
         {
             if (generation != Model.Generation) { generation = Model.Generation; flight = null; drag = 0; litSide = -1; foreach (var a in arms) { a.ResetFrom = a.Now; a.Reset = 1; a.Lungs = 0; } }
-            if (performer != null) SwayHead();
+            if (performer != null) SwayHead(dt);
             RaiseToPoint(dt); width = Mathf.MoveTowards(width, Mathf.Min(3f, Mathf.Max(0, (Model.Hand.Count - 1) / 2f)) / 3f, dt * 2.5f);
             float gone0 = Ease(arms[0].Out * 9), gone1 = Ease(arms[1].Out * 9), both = Mathf.Min(gone0, gone1), step = dt / HandsTuning.FanOpenSeconds;
             Fan.Lean = Mathf.MoveTowards(Fan.Lean, HandsTuning.FanLean * (gone0 - gone1), HandsTuning.FanLean * step);   // 左手离开就靠向右手
@@ -123,11 +123,12 @@ namespace Paws.Hands
             }
         }
 
-        /// <summary>其他座位的头轻轻转动，看起来像活的。本人的头由镜头管。</summary>
-        void SwayHead()
+        /// <summary>其他座位的头轻轻转动，看谁就朝谁转一点。手正摸着脸或后颈时少转。本人的头由镜头管。</summary>
+        void SwayHead(float dt)
         {
             float t = (float)Model.Now, k = HandsTuning.HeadSway, s = Setup.Seat * 13.7f;
-            Setup.Rig.Head.localRotation = headBase * Quaternion.Euler((Mathf.PerlinNoise(t * .21f, s) - .5f) * k, (Mathf.PerlinNoise(t * .16f, s + 40) - .5f) * 2 * k, (Mathf.PerlinNoise(t * .13f, s + 80) - .5f) * k * .6f);
+            var look = gaze != null ? gaze.Turn : Vector2.zero; bool busy = Model[HandSide.Left].Action != HandAction.None || Model[HandSide.Right].Action != HandAction.None; free = Mathf.MoveTowards(free, busy ? .3f : 1, dt * 1.6f);
+            Setup.Rig.Head.localRotation = headBase * Quaternion.Euler(-look.y * free, look.x * free, 0) * Quaternion.Euler((Mathf.PerlinNoise(t * .21f, s) - .5f) * k, (Mathf.PerlinNoise(t * .16f, s + 40) - .5f) * 2 * k, (Mathf.PerlinNoise(t * .13f, s + 80) - .5f) * k * .6f);
         }
 
         /// <summary>这只手此刻的姿势，座位坐标系。</summary>

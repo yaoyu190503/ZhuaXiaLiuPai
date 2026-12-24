@@ -59,13 +59,13 @@ namespace Paws.Tests.App
         [Test] public void NumberKeys_GoFromLeftToRight([Values(4, 5, 6)] int seats, [Values(0, 2)] int me)
         {
             Sit(seats, -1, me); Assert.AreEqual(seats - 1, d.Others.Count); var root = d.RootOf(me); float last = -180; foreach (int s in d.Others) { var p = root.InverseTransformPoint(d.RootOf(s).position); float a = Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg; Assert.Greater(a, last); last = a; }
-            Tap(Key.Space); Wait(1.3f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
+            Tap(Key.Space); Wait(SheriffTiming.ShoutSeconds + .1f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
         }
 
         [Test] public void Wrong_FliesACardFromThePile([Values(4, 5, 6)] int seats, [Values(false, true)] bool mine)
         {
             Sit(seats, mine ? -1 : 2); int s = d.Game.Sheriff, left = 80 - seats * 7; string All() => string.Join("|", d.GetComponentsInChildren<UnityEngine.UI.Text>().Select(x => x.text)); Assert.AreEqual(left, t.Pile.Count); float high = t.PileView.Top.position.y;
-            d.Game.Blow(s); Wait(1.2f); d.Game.Accuse(mine ? d.Others[0] : 0); t.PileView.Refresh(); Frame(); Assert.AreEqual(8, H(s).Model.Hand.Count); Assert.AreEqual(left - 1, t.Pile.Count); Assert.Less(t.PileView.Top.position.y, high); StringAssert.Contains(mine ? "罚你摸 1 张牌" : "警长罚摸 1 张牌", All());
+            d.Game.Blow(s); Wait(SheriffTiming.ShoutSeconds + .05f); d.Game.Accuse(mine ? d.Others[0] : 0); t.PileView.Refresh(); Frame(); Assert.AreEqual(8, H(s).Model.Hand.Count); Assert.AreEqual(left - 1, t.Pile.Count); Assert.Less(t.PileView.Top.position.y, high); StringAssert.Contains(mine ? "罚你摸 1 张牌" : "警长罚摸 1 张牌", All());
             var card = H(s).Model.Hand[7]; Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, t.PileView.Top.position), .002f, "先停在牌堆上"); Wait(1.75f); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "判完之前就到手"); Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, H(s).Fan.PoseOf(H(s).Model.Hand[6]).position), .04f);
             Assert.AreEqual(mine, H(s).Fan.Root.GetComponentsInChildren<Transform>().Any(x => x.name == "Card_" + card.Face.ArtName), "别人的牌连名字都不带牌面"); H(s).ResetHands(); Wait(.1f); Assert.AreEqual(7, H(s).Model.Hand.Count); Assert.AreEqual(left, t.Pile.Count); Assert.AreEqual(7, H(s).Fan.Root.Cast<Transform>().Count(x => x.gameObject.activeSelf), "还回去的牌不留在手上");
         }
@@ -77,7 +77,7 @@ namespace Paws.Tests.App
 
         [Test] public void Menu_StopsTheClock_AndKeysDoNothing()
         {
-            Sit(4); Tap(Key.Space); Wait(1.3f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);
+            Sit(4); Tap(Key.Space); Wait(SheriffTiming.ShoutSeconds + .1f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);
         }
         [Test] public void SpaceThatClosedTheMenu_DoesNotBlow() { Sit(4); d.InputBlocked = true; Frame(); d.InputBlocked = false; Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); }
 
@@ -100,8 +100,12 @@ namespace Paws.Tests.App
 
         [Test] public void Whistle_SoundsLikeOne()
         {
-            const int rate = 44100; var s = Whistle.Samples(rate); float peak = s.Max(x => Mathf.Abs(x)); Assert.IsFalse(s.Any(float.IsNaN)); Assert.That(peak, Is.InRange(.7f, .9f), "不破音"); Assert.That(s.Length / (float)rate, Is.InRange(.5f, 1.2f)); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f, "头尾不能有啪的一声");
-            int from = rate / 5, n = rate / 2, cross = 0; for (int i = from; i < from + n; i++) if (s[i] <= 0 && s[i + 1] > 0) cross++; float pitch = cross / .5f; Debug.Log($"PAWS 哨声 音高约 {pitch:F0} 赫兹，最响 {peak:F2}"); Assert.That(pitch, Is.InRange(2400f, 3200f));
+            const int rate = 44100; var s = Whistle.Samples(rate); float peak = s.Max(x => Mathf.Abs(x)); Assert.IsFalse(s.Any(float.IsNaN)); Assert.That(peak, Is.InRange(.7f, .9f), "不破音"); Assert.That(s.Length / (float)rate, Is.InRange(1f, 2f), "一两秒"); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f, "头尾不能有啪的一声");
+            // 一口气吹到底：每 20 毫秒量一次响度，从吹响到收尾都差不多响，中间不能断、不能一抖一抖
+            int w = rate / 50; var loud = Enumerable.Range(2, (int)(1.25f * 50) - 2).Select(k => Mathf.Sqrt(s.Skip(k * w).Take(w).Average(x => x * x))).ToList(); Assert.Greater(loud.Min() / loud.Max(), .85f, "中间断了或者在抖"); Assert.Greater(loud.Average(), .42f, "不够响");
+            Debug.Log($"PAWS 哨声 响度 {loud.Min():F2}–{loud.Max():F2}，最响 {peak:F2}");
+            string to = System.Environment.GetEnvironmentVariable("PAWS_WAV"); if (string.IsNullOrEmpty(to)) return; // 想听的时候才写成文件
+            using (var f = new System.IO.BinaryWriter(System.IO.File.Create(to))) { void T(string x) => f.Write(System.Text.Encoding.ASCII.GetBytes(x)); T("RIFF"); f.Write(36 + s.Length * 2); T("WAVEfmt "); f.Write(16); f.Write((short)1); f.Write((short)1); f.Write(rate); f.Write(rate * 2); f.Write((short)2); f.Write((short)16); T("data"); f.Write(s.Length * 2); foreach (float x in s) f.Write((short)(x * 32767)); }
         }
     }
 }

@@ -10,7 +10,10 @@ namespace Paws.Characters
         Fur, Light, Accent, Paw, Pad, Claw, Shirt, Apron, Pocket, Trim, Scarf, ScarfDark, Trousers,
         EyeWhite, Iris, Pupil, Glint, Lid, Brow, Nose, Mouth, EarInner, EarTip, Horn, Tooth,
         // 戴的东西
-        Hat, HatBand, HatPale, Straw, Gold, Pearl, Frame, Lens
+        Hat, HatBand, HatPale, Straw, Gold, Pearl, Frame, Lens,
+        // 手指，可以和手掌不同色
+        Toe,
+        Tongue
     }
 
     /// <summary>代码生成的网格。先做出形状，再按函数上色、鼓起或抬高，最后变成 Mesh。</summary>
@@ -18,6 +21,10 @@ namespace Paws.Characters
     {
         static readonly int Inks = Enum.GetValues(typeof(Ink)).Length;
         public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
+        /// <summary>会动的零件才有，见 EarBones。</summary>
+        public EarBones Bones;
+        /// <summary>另外几个姿势：每个点挪到哪。点的顺序和 V 一样，见 MouthLife。</summary>
+        public List<Vector3[]> Poses;
         readonly List<int>[] tris = new List<int>[Inks];
         public Shape() { for (int i = 0; i < Inks; i++) tris[i] = new List<int>(); }
         /// <summary>某种颜色的三角面，三个一组，是 V 里的编号。</summary>
@@ -27,7 +34,8 @@ namespace Paws.Characters
         // ---------- 做形状 ----------
 
         /// <summary>参数曲面。u 绕一圈（ring=true 时首尾相接），v 沿长度。原点要在曲面内侧，朝向会自动判断。</summary>
-        public static Shape Sheet(Ink ink, int nu, int nv, bool ring, Func<float, float, Vector3> f)
+        /// <param name="face">不写就当成包着原点的壳；一片单独的面写它朝哪边。</param>
+        public static Shape Sheet(Ink ink, int nu, int nv, bool ring, Func<float, float, Vector3> f, Vector3? face = null)
         {
             var s = new Shape(); int w = ring ? nu : nu + 1;
             for (int j = 0; j <= nv; j++) for (int i = 0; i < w; i++) s.V.Add(f((float)i / nu, (float)j / nv));
@@ -36,7 +44,7 @@ namespace Paws.Characters
             {
                 int a = j * w + i, b = j * w + (i + 1) % w, c = a + w, d = b + w; s.Tri(t, a, c, b); s.Tri(t, b, c, d);
             }
-            float vol = 0; for (int i = 0; i < t.Count; i += 3) vol += Vector3.Dot(s.V[t[i]], Vector3.Cross(s.V[t[i + 1]], s.V[t[i + 2]]));
+            float vol = 0; for (int i = 0; i < t.Count; i += 3) vol += face.HasValue ? Vector3.Dot(face.Value, Vector3.Cross(s.V[t[i + 1]] - s.V[t[i]], s.V[t[i + 2]] - s.V[t[i]])) : Vector3.Dot(s.V[t[i]], Vector3.Cross(s.V[t[i + 1]], s.V[t[i + 2]]));
             if (vol < 0) Flip(t); s.Smooth(); return s;
         }
         void Tri(List<int> t, int a, int b, int c) { if (Vector3.Cross(V[b] - V[a], V[c] - V[a]).sqrMagnitude > 1e-16f) { t.Add(a); t.Add(b); t.Add(c); } }
@@ -221,7 +229,8 @@ namespace Paws.Characters
                 for (int i = 0; i < t.Length; i++) { int k = t[i]; if (map[k] < 0) { map[k] = v.Count; v.Add(V[k]); n.Add(N[k]); } t[i] = map[k]; }
             }
             var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.SetVertices(v); m.SetNormals(n); m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateBounds(); inks = used.ToArray(); return m;
+            m.SetVertices(v); m.SetNormals(n); m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateBounds(); if (Bones != null) { m.boneWeights = v.ConvertAll(p => EarBones.Weigh(Bones.Along(p))).ToArray(); m.bindposes = Bones.Binds; }
+            if (Poses != null) for (int p = 0; p < Poses.Count; p++) { var d = new Vector3[v.Count]; for (int i = 0; i < map.Length; i++) if (map[i] >= 0) d[map[i]] = Poses[p][i] - V[i]; m.AddBlendShapeFrame("pose" + p, 100, d, null, null); } inks = used.ToArray(); return m;
         }
     }
 }
