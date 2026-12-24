@@ -1,0 +1,33 @@
+using System;
+
+namespace Paws.Core
+{
+    /// <summary>玩家设置。各组想接上某一项，就读 GameSettings.Current，并监听 Changed。</summary>
+    [Serializable]
+    public sealed class GameSettings
+    {
+        public int Quality = 2;                       // 0 低，1 中，2 高
+        public bool Fullscreen; public int Width = 1600, Height = 900;
+        public float LookSpeed = 1f;                  // 倍数
+        public float FieldOfView = 62f;               // 竖直视野角，度
+        public bool ReduceShake;
+        public int TextSize = 1;                      // 0 小，1 标准，2 大
+        public float Smoke = 1f;                      // 0–1
+
+        public const float LookMin = 0.3f, LookMax = 2f, FovMin = 50f, FovMax = 80f;
+
+        public static GameSettings Current = new GameSettings();
+        public static event Action Changed;
+        public static void Apply(GameSettings s) { s.Clamp(); Current = s; Changed?.Invoke(); }
+
+        /// <summary>存档被改坏时，把离谱的数值拉回范围内。</summary>
+        public void Clamp()
+        {
+            var d = new GameSettings();
+            Quality = Math.Max(0, Math.Min(2, Quality)); TextSize = Math.Max(0, Math.Min(2, TextSize));
+            if (Width < 800 || Height < 450 || Width > 16000 || Height > 9000) { Width = d.Width; Height = d.Height; }
+            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke);
+        }
+        static float In(float v, float lo, float hi, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : Math.Max(lo, Math.Min(hi, v));
+    }
+}
