@@ -4,7 +4,7 @@ using Paws.Shared;
 
 namespace Paws.World
 {
-    /// <summary>贴在物体表面的字。用世界画布，会被前面的手和牌正常挡住；太长的名字自动缩小。</summary>
+    /// <summary>贴在物体表面的字。用世界画布，会被前面的手和牌正常挡住；太长的名字自动缩小，再长就分两行。</summary>
     static class Label
     {
         /// <summary>out 是字面朝外的方向，up 是字的上方，都在 parent 的局部空间。</summary>
@@ -18,8 +18,9 @@ namespace Paws.World
         }
         public static void Write(Text x, string text)
         {
-            const int Size = 68; x.text = text; x.fontSize = Size; float room = ((RectTransform)x.transform.parent).sizeDelta.x, need = x.preferredWidth;
-            if (need > room) x.fontSize = Mathf.Max(8, Mathf.FloorToInt(Size * room / need));
+            const int Size = 68, Twin = 42; x.text = text; x.fontSize = Size; x.lineSpacing = .8f; float room = ((RectTransform)x.transform.parent).sizeDelta.x, need = x.preferredWidth; if (need <= room) return;
+            if (need > room * 1.35f && text.Length > 3) { int half = (text.Length + 1) / 2; x.text = text.Substring(0, half) + "\n" + text.Substring(half); x.fontSize = Twin; need = x.preferredWidth; if (need > room) x.fontSize = Mathf.FloorToInt(Twin * room / need); }
+            else x.fontSize = Mathf.FloorToInt(Size * room / need);
         }
     }
 }

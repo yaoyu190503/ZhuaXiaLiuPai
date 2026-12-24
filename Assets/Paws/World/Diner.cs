@@ -23,6 +23,7 @@ namespace Paws.World
             Door(Prim.Node("Door", r, new Vector3(1.35f, 0, -Z)));
             Booth(Prim.Node("Booth", r, new Vector3(-X, 0, -.1f), Quaternion.Euler(0, 90, 0)));
             var night = Prim.Node("NightFill", r, new Vector3(0, 2.4f, 2f), Quaternion.Euler(28, 198, 0)).gameObject.AddComponent<Light>(); night.type = LightType.Directional; night.color = T.NightColor; night.intensity = T.NightPower; night.shadows = LightShadows.None;
+            Shapes.Weld("Diner", r);
         }
 
         // 以下每一段的局部坐标都一样：原点在墙脚，+Z 朝屋里，+X 沿着墙
@@ -125,10 +126,11 @@ namespace Paws.World
         }
     }
 
-    /// <summary>让雨痕慢慢往下流。</summary>
+    /// <summary>让雨痕慢慢往下流。打开“减少晃动”时停住。</summary>
     sealed class RainDrift : MonoBehaviour
     {
         Material m; void Start() => m = GetComponent<Renderer>().sharedMaterial;
-        void Update() => m.SetTextureOffset("_BaseMap", new Vector2(0, Mathf.Repeat(Time.time * .045f, 1f)));
+        float at;
+        void Update() { if (Core.GameSettings.Current.ReduceShake) return; at = Mathf.Repeat(at + Time.deltaTime * .045f, 1f); m.SetTextureOffset("_BaseMap", new Vector2(0, at)); }
     }
 }

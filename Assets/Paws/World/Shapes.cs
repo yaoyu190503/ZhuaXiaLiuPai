@@ -103,6 +103,30 @@ namespace Paws.World
             m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateNormals(); m.RecalculateBounds(); return m;
         });
 
+        /// <summary>
+        /// 把 root 下面不会动的零件按材质焊成几块，少很多次绘制。key 相同就共用同一份网格，所以同一个 key 的零件和顺序必须一样。
+        /// 会动的东西（雨、要转向的铭牌）先别放进来，或者焊完再加。
+        /// </summary>
+        public static void Weld(string key, Transform root)
+        {
+            var groups = new List<(Material mat, UnityEngine.Rendering.ShadowCastingMode shadow, int layer, List<MeshFilter> parts)>();
+            foreach (var f in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if (f.GetComponent<RainDrift>() != null) continue; var r = f.GetComponent<MeshRenderer>(); int i = groups.FindIndex(x => x.mat == r.sharedMaterial && x.shadow == r.shadowCastingMode && x.layer == f.gameObject.layer);
+                if (i < 0) { i = groups.Count; groups.Add((r.sharedMaterial, r.shadowCastingMode, f.gameObject.layer, new List<MeshFilter>())); } groups[i].parts.Add(f);
+            }
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var g = groups[i]; var mesh = Cached("Weld" + key + i, () =>
+                {
+                    var c = new CombineInstance[g.parts.Count]; for (int k = 0; k < c.Length; k++) c[k] = new CombineInstance { mesh = g.parts[k].sharedMesh, transform = root.worldToLocalMatrix * g.parts[k].transform.localToWorldMatrix };
+                    var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.CombineMeshes(c, true, true); m.RecalculateBounds(); return m;
+                });
+                foreach (var f in g.parts) if (f.transform.childCount == 0) UnityEngine.Object.DestroyImmediate(f.gameObject); else { UnityEngine.Object.DestroyImmediate(f.GetComponent<MeshRenderer>()); UnityEngine.Object.DestroyImmediate(f); }
+                Put("Weld" + i, root, mesh, g.mat, shadow: g.shadow == UnityEngine.Rendering.ShadowCastingMode.On).gameObject.layer = g.layer;
+            }
+        }
+
         public static Transform Put(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos = default, Quaternion? rot = null, bool shadow = true)
         {
             var t = Prim.Node(name, parent, pos, rot); t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;

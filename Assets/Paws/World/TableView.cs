@@ -30,7 +30,7 @@ namespace Paws.World
             for (int i = 0; i < count; i++)
             {
                 var p = M.Seat(i, count); var s = Prim.Node("Seat" + i, Root, p.position, p.rotation); seats.Add(s);
-                BuildChair(s, T.Cushions[i % T.Cushions.Length]); BuildPlace(s); plates.Add(BuildPlate(s));
+                var fixedPart = Prim.Node("Furniture", s); BuildChair(fixedPart, T.Cushions[i % T.Cushions.Length]); BuildPlace(fixedPart); Shapes.Weld("Seat", fixedPart); plates.Add(BuildPlate(s));
             }
         }
         static void Remove(GameObject g)
@@ -49,6 +49,7 @@ namespace Paws.World
             Shapes.Put("Inlay", t, Ring("Inlay", R - .021f, R - .013f, .0012f), dark, new Vector3(0, M.TableTop - .0002f, 0), shadow: false);
             Shapes.Put("Apron", t, Shapes.Turned("Apron", 72, false, false, new Vector3(R - .13f, 0), new Vector3(R - .10f, .05f, .02f), new Vector3(R - .10f, .07f)), dark, new Vector3(0, M.TableTop - H - .07f, 0));
             Shapes.Put("Pedestal", t, Shapes.Turned("Pedestal", 40, true, false, new Vector3(.30f, 0), new Vector3(.335f, 0, .015f), new Vector3(.335f, .035f, .02f), new Vector3(.12f, .075f, .06f), new Vector3(.065f, .15f, .05f), new Vector3(.095f, .27f, .08f), new Vector3(.055f, .40f, .06f), new Vector3(.06f, .52f, .03f), new Vector3(.26f, .60f)), dark);
+            Shapes.Weld("Table", t);
         }
         static Mesh Ring(string key, float r0, float r1, float h) => Shapes.Turned("Ring" + key, 96, false, false, new Vector3(r1, 0), new Vector3(r1, h), new Vector3(r0, h), new Vector3(r0, 0));
 
@@ -61,23 +62,23 @@ namespace Paws.World
             PlayPile = Prim.Node("PlayPile", Root, new Vector3(0, M.TableTop + .0036f, 0));
 
             // 账盘的样子就是牌角上的点数标：琥珀底、米色边，一只圆一只方
-            Vector3[] rim = { new Vector3(.080f, 0), new Vector3(.090f, 0, .003f), new Vector3(.098f, .017f, .006f), new Vector3(.098f, .021f, .003f), new Vector3(.088f, .021f, .003f), new Vector3(.083f, .010f, .004f), new Vector3(.078f, .009f) };
+            const float S = T.TraySize; Vector3[] rim = { new Vector3(S - .018f, 0), new Vector3(S - .008f, 0, .003f), new Vector3(S, .017f, .006f), new Vector3(S, .021f, .003f), new Vector3(S - .009f, .021f, .003f), new Vector3(S - .014f, .010f, .004f), new Vector3(S - .019f, .009f) };
             var round = Shapes.Cached("RoundTray", () => Shapes.Loft(Shapes.Circle(64), Shapes.Side(rim)));
-            var side = new Vector3[rim.Length]; for (int i = 0; i < rim.Length; i++) side[i] = new Vector3(rim[i].x - .072f, rim[i].y, rim[i].z);
-            var square = Shapes.Cached("SquareTray", () => Shapes.Loft(Shapes.RoundRect(.144f + .052f - .028f, .144f + .052f - .028f, .012f, 5), Shapes.Side(side)));
-            Tray("TrayRound", c, -T.TrayX, round, Shapes.Turned("TrayDisc", 64, false, true, new Vector3(.0745f, 0), new Vector3(.0745f, .0016f, .001f), new Vector3(.0730f, .0016f)), "圆", cream, amber);
-            Tray("TraySquare", c, T.TrayX, square, Shapes.Block(.146f, .0016f, .146f, .010f, .0008f), "方", cream, amber);
+            var side = new Vector3[rim.Length]; for (int i = 0; i < rim.Length; i++) side[i] = new Vector3(rim[i].x - S + .026f, rim[i].y, rim[i].z);
+            var square = Shapes.Cached("SquareTray", () => Shapes.Loft(Shapes.RoundRect(S * 2 - .028f, S * 2 - .028f, .012f, 5), Shapes.Side(side)));
+            Tray("TrayRound", c, -T.TrayX, round, Shapes.Turned("TrayDisc", 64, false, true, new Vector3(S - .0235f, 0), new Vector3(S - .0235f, .0016f, .001f), new Vector3(S - .025f, .0016f)), "圆", cream, amber);
+            Tray("TraySquare", c, T.TrayX, square, Shapes.Block(S * 2 - .050f, .0016f, S * 2 - .050f, .010f, .0008f), "方", cream, amber);
 
             var bell = Prim.Node("Bell", c, new Vector3(0, 0, T.BellZ));
             Shapes.Put("Base", bell, Shapes.Turned("BellBase", 40, true, true, new Vector3(.040f, 0), new Vector3(.046f, 0, .003f), new Vector3(.046f, .007f, .003f), new Vector3(.036f, .011f, .003f), new Vector3(.030f, .011f)), ink);
             Shapes.Put("Dome", bell, Shapes.Turned("BellDome", 40, true, true, new Vector3(.034f, 0), new Vector3(.039f, 0, .002f), new Vector3(.039f, .004f, .002f), new Vector3(.033f, .026f, .018f), new Vector3(.010f, .032f, .006f), new Vector3(.004f, .032f)), PawsMat.Lit(T.Brass, .5f), new Vector3(0, .013f, 0));
             Shapes.Put("Button", bell, Shapes.Turned("BellButton", 20, false, true, new Vector3(.0035f, 0), new Vector3(.0035f, .006f), new Vector3(.0085f, .007f, .002f), new Vector3(.0085f, .011f, .003f), new Vector3(.002f, .012f)), cream, new Vector3(0, .044f, 0));
-            foreach (var t in c.GetComponentsInChildren<Transform>()) t.gameObject.layer = PendantLamp.CentreLayer;
+            Shapes.Weld("Centre", c); foreach (var t in c.GetComponentsInChildren<Transform>()) t.gameObject.layer = PendantLamp.CentreLayer;
         }
         static void Tray(string name, Transform c, float x, Mesh dish, Mesh floor, string text, Material body, Material inside)
         {
             var t = Prim.Node(name, c, new Vector3(x, 0, 0)); Shapes.Put("Dish", t, dish, body); Shapes.Put("Floor", t, floor, inside, new Vector3(0, .0085f, 0), shadow: false);
-            Label.Put("Text", t, new Vector3(0, .0106f, 0), Vector3.up, Vector3.forward, .12f, .118f, T.Ink, text).transform.parent.gameObject.AddComponent<TurnToViewer>();
+            Label.Put("Text", t, new Vector3(0, .0106f, 0), Vector3.up, Vector3.forward, .11f, .104f, T.Ink, text).transform.parent.gameObject.AddComponent<TurnToViewer>();
         }
 
         // ── 每席：桌垫、浅缝、手掌停点、烟灰缸、铭牌 ──
@@ -107,17 +108,17 @@ namespace Paws.World
             Shapes.Put("Dish", ash, dish, PawsMat.Lit("#5D8090", .5f)); Shapes.Put("Ash", ash, Shapes.Turned("Ash", 32, false, true, new Vector3(.027f, 0), new Vector3(.025f, .0015f)), PawsMat.Lit("#2A2630", 0f), new Vector3(0, .006f, 0), shadow: false);
         }
 
-        /// <summary>桌牌：上窄下宽的小木条，两面都写名字，自己和对面都能正着读。</summary>
+        /// <summary>桌牌：上窄下宽的小木条，正反都写名字。本人坐下后，整桌的牌子都转过来正对他。</summary>
         static Text[] BuildPlate(Transform seat)
         {
-            const float Tall = .034f, In = .024f, Deep = .060f, Edge = .028f; var t = Prim.Node("NamePlate", seat, new Vector3(0, M.TableTop, M.SeatDistance - T.PlateRadius));
-            Shapes.Put("Foot", t, Shapes.Block(.240f, .003f, Deep + .010f, .033f, .0012f), PawsMat.Lit(T.Brass, .4f));
-            Shapes.Put("Body", t, Shapes.Cached("NamePlate", () => Shapes.Loft(Shapes.RoundRect(.230f, Deep, Edge), Shapes.Side(new Vector3(Edge - .002f, 0), new Vector3(Edge, 0, .002f), new Vector3(Edge - In, Tall, .003f), new Vector3(.001f, Tall)))), PawsMat.Lit(T.Ink, .25f), new Vector3(0, .002f, 0));
+            const float Tall = .034f, In = .024f, Deep = .060f, Edge = .028f, Wide = .186f; var t = Prim.Node("NamePlate", seat, new Vector3(0, M.TableTop, M.SeatDistance - T.PlateRadius)); t.gameObject.AddComponent<TurnToViewer>().Upright = true;
+            Shapes.Put("Foot", t, Shapes.Block(Wide + .008f, .0036f, Deep + .008f, .032f, .0014f), PawsMat.Lit(T.Brass, .4f));
+            Shapes.Put("Body", t, Shapes.Cached("NamePlate", () => Shapes.Loft(Shapes.RoundRect(Wide, Deep, Edge), Shapes.Side(new Vector3(Edge - .002f, 0), new Vector3(Edge, 0, .002f), new Vector3(Edge - In, Tall, .003f), new Vector3(.001f, Tall)))), PawsMat.Lit(T.Ink, .25f), new Vector3(0, .0026f, 0));
             float lean = Mathf.Atan2(In, Tall); var o = new Text[2];
             for (int i = 0; i < 2; i++)
             {
                 float z = i == 0 ? -1 : 1; var face = new Vector3(0, Mathf.Sin(lean), Mathf.Cos(lean) * z); var up = new Vector3(0, Mathf.Cos(lean), -Mathf.Sin(lean) * z);
-                o[i] = Label.Put(i == 0 ? "NameOwn" : "NameOut", t, new Vector3(0, .002f + Tall / 2, (Deep / 2 - In / 2) * z) + face * .0008f, face, up, .190f, .037f, T.Cream, "");
+                o[i] = Label.Put(i == 0 ? "NameFront" : "NameBack", t, new Vector3(0, .0026f + Tall / 2, (Deep / 2 - In / 2) * z) + face * .0008f, face, up, .150f, .038f, T.Cream, "");
             }
             return o;
         }
@@ -136,12 +137,14 @@ namespace Paws.World
         }
     }
 
-    /// <summary>平放在桌上的字。每位玩家只看得到自己的画面，所以坐下时把字转到正对本人。</summary>
+    /// <summary>每位玩家只看得到自己的画面，所以坐下时把桌上的字和铭牌转到正对本人。</summary>
     sealed class TurnToViewer : MonoBehaviour
     {
+        /// <summary>true：立着的牌子，-Z 面朝本人。false：平放在桌面的字。</summary>
+        public bool Upright;
         public void Face(Vector3 eye)
         {
-            var d = transform.position - eye; d.y = 0; if (d.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(Vector3.down, d);
+            var d = transform.position - eye; d.y = 0; if (d.sqrMagnitude > 1e-6f) transform.rotation = Upright ? Quaternion.LookRotation(d) : Quaternion.LookRotation(Vector3.down, d);
         }
     }
 }
