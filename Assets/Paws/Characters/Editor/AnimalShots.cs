@@ -55,6 +55,8 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_face_sloth", Width = 640, Height = 720)] static Camera Face_sloth() => Bust("sloth");
         [PawsShot("animal_face_sheep", Width = 640, Height = 720)] static Camera Face_sheep() => Bust("sheep");
         [PawsShot("animal_face_frog", Width = 640, Height = 720)] static Camera Face_frog() => Bust("frog");
+        [PawsShot("animal_face_fox", Width = 640, Height = 720)] static Camera Face_fox() => Bust("fox");
+        [PawsShot("animal_face_otter", Width = 640, Height = 720)] static Camera Face_otter() => Bust("otter");
         [PawsShot("animal_turn_fox", Width = 640, Height = 720)] static Camera Turn_fox() => Turn("fox");
         [PawsShot("animal_turn_raccoon", Width = 640, Height = 720)] static Camera Turn_raccoon() => Turn("raccoon");
         [PawsShot("animal_turn_cat", Width = 640, Height = 720)] static Camera Turn_cat() => Turn("cat");
@@ -74,8 +76,6 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_turn_sloth", Width = 640, Height = 720)] static Camera Turn_sloth() => Turn("sloth");
         [PawsShot("animal_turn_sheep", Width = 640, Height = 720)] static Camera Turn_sheep() => Turn("sheep");
         [PawsShot("animal_turn_frog", Width = 640, Height = 720)] static Camera Turn_frog() => Turn("frog");
-        [PawsShot("animal_tmp_noshadow", Width = 640, Height = 720)] static Camera Tmp() { var c = Bust("cat"); foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None; return c; }
-        [PawsShot("animal_tmp_fox", Width = 640, Height = 720)] static Camera Tmp2() => Bust("fox");
         [PawsShot("animal_fox_side")] static Camera FoxSide() => Side("fox");
         [PawsShot("animal_otter_side")] static Camera OtterSide() => Side("otter");
         [PawsShot("animal_fox_hand_back")] static Camera FoxBack() => Hand("fox", false);
@@ -108,12 +108,12 @@ namespace Paws.Characters.Editor
         }
 
         /// <summary>二十只的黑色剪影，顺序同资料编号，看不靠颜色能不能分出来。</summary>
-        [PawsShot("animal_silhouette", Width = 1920, Height = 420)] static Camera Silhouette()
+        [PawsShot("animal_silhouette", Width = 1920, Height = 480)] static Camera Silhouette()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = Color.black; RenderSettings.reflectionIntensity = 0; var black = PawsMat.Glow(Color.black, 0);
-            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .47f, i < 10 ? .50f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .47f, i < 10 ? .56f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
             foreach (var m in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) { var l = m.sharedMaterials; for (int i = 0; i < l.Length; i++) l[i] = black; m.sharedMaterials = l; m.enabled = m.name == "Shell" || m.name == "Scarf"; }
-            var c = Cam(new Vector3(0, 1.44f, 20f), new Vector3(0, 1.44f, 0), 3.0f); c.backgroundColor = new Color(.86f, .85f, .82f); return c;
+            var c = Cam(new Vector3(0, 1.485f, 20f), new Vector3(0, 1.485f, 0), 3.6f); c.backgroundColor = new Color(.86f, .85f, .82f); return c;
         }
 
         /// <summary>正式餐馆的六人桌，从 0 号位平时的视角看过去。第一个是自己，后面五只按座位顺序。</summary>

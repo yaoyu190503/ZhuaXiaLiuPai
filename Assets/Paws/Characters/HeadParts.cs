@@ -12,7 +12,7 @@ namespace Paws.Characters
     {
         public Vector3 Size, At, Cheek, CheekAt, Jaw, JawAt;
         /// <summary>两颊翘出来的毛簇长度，0 是没有。</summary>
-        public float Tuft; public Vector3 TuftFrom = new Vector3(.104f, -.030f, .010f), TuftDir = new Vector3(1, -.55f, -.22f);
+        public float Tuft; public Vector3 TuftFrom = new Vector3(.104f, -.030f, .010f), TuftDir = new Vector3(1, -.55f, -.50f);
     }
     /// <summary>口鼻：一根从脸伸出来的锥柱，加左右两片胡须垫和下巴。</summary>
     public sealed class MuzzlePart

@@ -35,7 +35,7 @@ namespace Paws.Characters
         /// <summary>第 i 簇颊毛：从 a 长到 e，方向 d。粗的一段是头壳的一部分，所以和脸连着；只有尖是另外接的。</summary>
         static void TuftLine(SkullPart k, int i, out Vector3 a, out Vector3 e, out Vector3 d)
         {
-            d = (k.TuftDir.normalized + Vector3.up * (.34f - .34f * i)).normalized; a = k.TuftFrom + new Vector3(-.030f, .020f - .020f * i, 0); e = a + d * k.Tuft * (i == 1 ? .82f : .70f);
+            d = (k.TuftDir.normalized + Vector3.up * (.20f - .27f * i)).normalized; a = k.TuftFrom + new Vector3(-.030f, .020f - .020f * i, 0); e = a + d * k.Tuft * (i == 1 ? .82f : .70f);
         }
         Vector3 Face(float x, float y) => Field.Hit(new Vector3(x, y, .6f), Vector3.back);
 
@@ -63,7 +63,7 @@ namespace Paws.Characters
             if (m.Nose.x > 0) s.Add(Shape.Ball(Ink.Glint, c + new Vector3(-m.Nose.x * .30f, m.Nose.y * .62f, m.Nose.z * .62f), new Vector3(m.Nose.x * .22f, m.Nose.y * .15f, m.Nose.z * .16f), 6, 4));
             if (m.Mouth != null)
             {
-                if (m.Philtrum) s.Add(Shape.Tube(Ink.Mouth, new[] { Field.Snap(new Vector3(0, m.NoseY - m.Nose.y * .7f, c.z), .0010f), Field.Snap((new Vector3(0, m.NoseY, c.z) + m.Mouth[0]) * .5f, .0010f), Field.Snap(m.Mouth[0], .0010f) }, t => .0021f, 5, 4));
+                if (m.Philtrum) { var l = new Vector3[6]; float y0 = m.NoseY - m.Nose.y * .7f; for (int i = 0; i < 6; i++) l[i] = Face(0, Mathf.Lerp(y0, m.Mouth[0].y, i / 5f)) + Vector3.forward * .0010f; s.Add(Shape.Tube(Ink.Mouth, l, t => .0024f, 6, 8)); }
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var p = new Vector3[m.Mouth.Length]; for (int i = 0; i < p.Length; i++) { float t = (float)i / (p.Length - 1); var q = m.Mouth[i]; q.x *= side; q.y += ((side > 0 ? 1 : -.3f) * m.Smirk + m.Smile) * t * t; p[i] = Field.Snap(q, .0010f); }
@@ -114,11 +114,11 @@ namespace Paws.Characters
             var gl = Quaternion.Euler(-Mathf.Min(e.Pupil * .75f, open - 13 - e.Look.y), -e.Pupil * .8f, 0) * Vector3.forward * R; ball.Add(Shape.Ball(Ink.Glint, gl, Vector3.one * R * .135f, 6, 4));
             g.Add(ball.Move(Vector3.zero, new Vector3(-e.Look.y, e.Look.x - e.Yaw * side * .75f, 0)));
             // 眼皮：绕左右眼角的轴转开。深色的边就是眼线
-            Shape Lid(Ink ink, float from, float to, float r) => Shape.Sheet(ink, 10, 4, false, (u, v) =>
+            Shape Lid(Ink ink, float from, float to, float r) => Shape.Sheet(ink, 10, 5, false, (u, v) =>
             {
-                float th = u * Mathf.PI, rr = v <= 0 ? .97f : r, f = Mathf.Lerp(from, to, Mathf.Max(0, (v - .25f) / .75f)) * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(f), Mathf.Sin(th) * Mathf.Cos(f)) * R * rr;
+                float th = u * Mathf.PI, rr = v <= 0 ? .97f : r, f = Mathf.Lerp(from, to, Mathf.Max(0, (v - .2f) / .8f)) * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(f), Mathf.Sin(th) * Mathf.Cos(f)) * R * rr;
             });
-            var up = Lid(Ink.Lid, open + 9, 170, 1.10f).Add(Lid(Ink.Mouth, open, open + 14, 1.135f)); var low = Lid(Ink.Lid, -e.Low, -165, 1.07f);
+            var up = Lid(Ink.Lid, open + 9, 128, 1.10f).Add(Lid(Ink.Mouth, open, open + 14, 1.135f)); var low = Lid(Ink.Lid, -e.Low, -165, 1.07f);
             g.Add(up.Move(Vector3.zero, new Vector3(0, 0, e.Slant * side))).Add(low.Move(Vector3.zero, new Vector3(0, 0, e.Slant * .4f * side)));
             s.Add(g.Move(Matrix4x4.TRS(hit + Vector3.back * R * e.Sink, Quaternion.Euler(0, e.Yaw * side, 0), new Vector3(e.Wide, e.Tall, 1))));
         }
