@@ -30,9 +30,18 @@ namespace Paws.Flow
             var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); var ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
             // 启动场景里没有镜头，这里放一个只负责清屏
             bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
-            app = new FlowApp(c, new FlowStore(Application.persistentDataPath), new LocalRoomService()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
+            app = new FlowApp(c, new FlowStore(SaveFolder()), new LocalRoomService()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
             SceneManager.sceneLoaded += (sc, _) => { if (bootCamera != null) bootCamera.gameObject.SetActive(sc.name == PawsScenes.Boot); };
             bootCamera.gameObject.SetActive(SceneManager.GetActiveScene().name == PawsScenes.Boot);
+        }
+
+        /// <summary>平时存在系统给的存档目录；自动走流程时存到别处，不碰玩家的存档。</summary>
+        string SaveFolder()
+        {
+#if DEVELOPMENT_BUILD
+            string test = FlowSelfTest.Folder(); if (test != null) { gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
+#endif
+            return Application.persistentDataPath;
         }
 
         public static Canvas MakeCanvas(Transform parent)

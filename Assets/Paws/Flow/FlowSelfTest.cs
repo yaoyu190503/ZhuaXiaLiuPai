@@ -1,0 +1,66 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
+using Paws.Core;
+
+namespace Paws.Flow
+{
+    /// <summary>
+    /// 只在开发版里有。用 -flowSelfTest 文件夹 启动程序，会用模拟的鼠标和键盘把整套流程走一遍，
+    /// 截图和结果写进那个文件夹，然后自己退出。存档也写在那里。
+    /// </summary>
+    public sealed class FlowSelfTest : MonoBehaviour
+    {
+        public string Out; FlowApp app; int errors; string log = "";
+        public static string Folder() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-flowSelfTest"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+
+        void Start()
+        {
+            Directory.CreateDirectory(Out); app = FlowRunner.Ensure(); InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Application.logMessageReceived += (m, st, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + st); } }; StartCoroutine(Guard());
+        }
+        void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(Out, "result.txt"), log); }
+        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(150); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
+
+        IEnumerator Shot(string n) { yield return new WaitForSecondsRealtime(.35f); ScreenCapture.CaptureScreenshot(Path.Combine(Out, n + ".png")); yield return new WaitForSecondsRealtime(.25f); }
+        IEnumerator Key(Key k) { InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(k)); yield return null; yield return null; InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState()); yield return null; yield return null; }
+        IEnumerator Click(string n)
+        {
+            PawsButton b = null; float t = 0; while ((b = app.Reachable().OfType<PawsButton>().FirstOrDefault(x => x.name == n)) == null && (t += Time.unscaledDeltaTime) < 45) yield return null;
+            if (b == null) { Say("失败：找不到能点的按钮 " + n); errors++; yield break; }
+            Vector2 p = b.transform.position; void Put(bool down) { var m = new MouseState { position = p }; if (down) m = m.WithButton(MouseButton.Left); InputSystem.QueueStateEvent(Mouse.current, m); }
+            Put(false); yield return null; yield return null; Put(true); yield return null; yield return null; Put(false); yield return null; yield return null; yield return null;
+        }
+        void Expect(string what, bool ok) { if (!ok) errors++; Say((ok ? "通过 " : "失败 ") + what); }
+        IEnumerator WaitFor(string what, Func<bool> ok, float sec) { float t = 0; while (!ok() && (t += Time.unscaledDeltaTime) < sec) yield return null; Expect(what, ok()); }
+        bool On<T>() where T : Page => app.Page is T;
+        GameObject Focus => UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+
+        IEnumerator Walk()
+        {
+            if (Mouse.current == null) InputSystem.AddDevice<Mouse>(); if (Keyboard.current == null) InputSystem.AddDevice<Keyboard>();
+            yield return WaitFor("启动页", On<SplashPage>, 10); yield return Shot("01_启动"); yield return Click("Btn_进店"); Expect("鼠标点进昵称页", On<NamePage>()); Expect("昵称框自动得到焦点", Focus != null && Focus.GetComponent<InputField>() != null);
+            app.PageLayer.GetComponentInChildren<InputField>().text = "夜猫🐾子"; yield return Shot("02_昵称"); yield return Click("Next"); Expect("选动物页", On<AnimalPage>());
+            yield return Key(UnityEngine.InputSystem.Key.Tab); Expect("Tab 能选中按钮", Focus != null); yield return Shot("03_选动物_键盘焦点"); yield return Click("Ok"); Expect("主菜单", On<MenuPage>()); yield return Shot("04_主菜单");
+            yield return Key(UnityEngine.InputSystem.Key.DownArrow); yield return Key(UnityEngine.InputSystem.Key.DownArrow); Expect("方向键往下走", Focus != null && Focus.name == "Btn_输入房间码"); yield return Key(UnityEngine.InputSystem.Key.Enter); Expect("回车打开输入房间码", On<JoinPage>());
+            yield return Click("Demo_BUSY44"); yield return Click("Join"); yield return new WaitForSecondsRealtime(1.4f); yield return Shot("05_加入出错"); Expect("出错后输入还在", app.JoinText == "BUSY44" && On<JoinPage>());
+            yield return Key(UnityEngine.InputSystem.Key.Escape); if (!On<MenuPage>()) yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Esc 回主菜单", On<MenuPage>());
+            yield return Click("Btn_设置"); int w = Screen.width; yield return Click("ResPrev"); yield return new WaitForSecondsRealtime(1f); Expect("分辨率 " + w + " → " + Screen.width, Screen.width == GameSettings.Current.Width && Screen.width != w); yield return Click("画质0"); yield return Click("文字大小2"); yield return Shot("06_设置_大字"); yield return Click("文字大小1"); yield return Click("画质2"); yield return Click("ResNext"); yield return new WaitForSecondsRealtime(1f); yield return Click("Back");
+            yield return Click("Btn_创建房间"); yield return Click("Seats4"); yield return Click("Go"); yield return WaitFor("进入候场", On<LobbyPage>, 5); yield return WaitFor("朋友坐满并准备", () => app.Rooms.Room.Players.Count == 4 && app.Rooms.Room.Players.Count(p => p.Ready) == 3, 25);
+            yield return Click("Ready"); yield return Click("Start"); yield return new WaitForSecondsRealtime(.5f); yield return Shot("07_倒计时"); Expect("倒计时中", app.Rooms.Room.Phase == RoomPhase.Countdown); yield return Click("Ready"); Expect("取消准备就停", app.Rooms.Room.Phase == RoomPhase.Lobby);
+            yield return Click("Ready"); yield return Click("Start"); yield return WaitFor("牌桌载入", () => app.AtTable, 20); yield return new WaitForSecondsRealtime(3); yield return Shot("08_牌桌");
+            yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Esc 打开牌桌菜单", On<TableMenuPage>()); yield return Shot("09_牌桌菜单"); yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Esc 关上菜单", app.AtTable && app.Page == null); yield return Key(UnityEngine.InputSystem.Key.Escape);
+            yield return Click("End"); yield return WaitFor("结算页", On<ResultPage>, 20); yield return Shot("10_结算"); yield return Click("Btn_再来一局"); Expect("回候场且准备清空", On<LobbyPage>() && app.Rooms.Room.Players.All(p => !p.Ready));
+            yield return Click("Back"); yield return Click("Btn_离开"); Expect("离开后回主菜单", On<MenuPage>()); yield return Click("Btn_练习"); yield return Click("Btn_6 人桌"); yield return WaitFor("练习 6 人桌", () => app.AtTable, 20); yield return new WaitForSecondsRealtime(2); yield return Shot("11_练习6人");
+            yield return Key(UnityEngine.InputSystem.Key.Escape); yield return Click("Leave"); yield return Shot("12_离开确认"); yield return Click("Btn_离开"); yield return WaitFor("回主菜单", On<MenuPage>, 20);
+            Say("走完，问题数 " + errors); yield return new WaitForSecondsRealtime(.5f); Application.Quit(errors == 0 ? 0 : 2);
+        }
+    }
+}
+#endif

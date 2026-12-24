@@ -19,7 +19,7 @@ namespace Paws.Core
             ("PAWS22", "可以加入"), ("FULL66", "已经坐满"), ("BUSY44", "正在对局"), ("MATE55", "仅限邀请"), ("NULL99", "不存在"), ("PAW", "太短"), ("PAWS2!", "格式不对")
         };
 
-        static readonly string[] Friends = { "阿珍", "老周", "小满", "柚子", "林一一", "阿凯", "豆豆", "Momo", "大胖", "南瓜粥", "晚风", "小雨", "Kiki", "三土", "阿黎" };
+        static readonly string[] Friends = { "阿珍", "老周", "小满", "柚子", "林十七", "阿凯", "豆豆", "Momo", "大胖", "南瓜粥", "晚风", "小雨", "Kiki", "三土", "阿黎" };
 
         readonly Random rng; readonly Dictionary<SeatPlayer, float> readyIn = new Dictionary<SeatPlayer, float>(); readonly List<string> gone = new List<string>();
         float arrivalIn, hostStartIn, pendingIn; Action pending; Action<RoomReply> pendingDone; int fillTo;

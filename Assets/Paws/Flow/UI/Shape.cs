@@ -56,6 +56,8 @@ namespace Paws.Flow
             Vector2 P(int i, float off, int salt) => c[i] + nor[i] * (off + Noise(Seed + salt, i) * Rough);
             float half = LineWidth * .5f; bool lined = LineWidth > 0 && Line.a > 0;
             if (Shadow.a > 0) { Fan(vh, i => P(i, half, 2) + ShadowOffset, mid + ShadowOffset, n, Shadow); Ring(vh, i => P(i, half, 2) + ShadowOffset, i => P(i, half + 1.3f, 2) + ShadowOffset, n, Shadow, Clear(Shadow)); }
+            // 不透明时换个中心多铺一层，盖住三角形接缝处偶尔漏出的细点
+            if (color.a >= 1) Fan(vh, i => lined ? c[i] : P(i, 0, 1), mid + new Vector2(rectTransform.rect.width * .06f, rectTransform.rect.height * .09f), n, color);
             if (color.a > 0) { Fan(vh, i => lined ? c[i] : P(i, 0, 1), mid, n, color); if (!lined) Ring(vh, i => P(i, 0, 1), i => P(i, 1.3f, 1), n, color, Clear(color)); }
             if (lined)
             {

@@ -94,7 +94,7 @@ namespace Paws.Flow
             var root = Box(parent, name ?? ("Btn_" + text), x, y, w, h); root.gameObject.AddComponent<HitArea>(); var b = root.gameObject.AddComponent<PawsButton>(); b.transition = Selectable.Transition.None; b.Style = look;
             b.Ring = Rect(root, -9, -9, w + 18, h + 18, FlowStyle.None, 6, 14, "Focus"); b.Ring.Line = FlowStyle.LampLight; b.Ring.enabled = false;
             b.Body = Box(root, "Body", 0, 0, w, h); b.Body.anchorMin = b.Body.anchorMax = new Vector2(.5f, .5f); b.Body.anchoredPosition = Vector2.zero; b.Face = Rect(b.Body, 0, 0, w, h, Color.white, Mathf.Clamp(h * .07f, 3, 5), 9, "Face");
-            if (!string.IsNullOrEmpty(text)) { b.Label = Label(b.Body, text, 12, 2, w - 24, h - 4, size, FlowStyle.Ink, TextAnchor.MiddleCenter); b.Weight = b.Label.gameObject.AddComponent<InkOutline>(); b.Weight.Width = .8f; }
+            if (!string.IsNullOrEmpty(text)) { b.Label = Label(b.Body, text, 12, 2, w - 24, h - 4, size, FlowStyle.Ink, TextAnchor.MiddleCenter); b.Weight = b.Label.gameObject.AddComponent<InkOutline>(); b.Weight.Width = size * .017f; }
             if (click != null) b.onClick.AddListener(() => click()); b.Repaint(); return b;
         }
 

@@ -42,8 +42,10 @@ namespace Paws.Flow
         void Refresh()
         {
             var c = Check; bool bad = !c.Ok; count.text = c.Count + " / " + Nickname.Max; count.color = bad ? FlowStyle.LampLight : FlowStyle.CreamDim;
-            hint.text = c.Message != "" ? c.Message : "这个名字可以用。"; hint.color = bad ? FlowStyle.LampLight : FlowStyle.CreamDim;
+            hint.text = c.Message != "" ? c.Message : Drawable(c.Name) ? "这个名字可以用。" : "可以用，不过 emoji 在这一版里还显示不出来。"; hint.color = bad ? FlowStyle.LampLight : FlowStyle.CreamDim;
         }
+        /// <summary>现在的字体没有 emoji，提前告诉玩家，免得以为没输进去。</summary>
+        static bool Drawable(string s) { foreach (char c in s) if (char.IsSurrogate(c) || !Paws.Shared.PawsFont.Bold.HasCharacter(c)) return false; return true; }
         /// <summary>名字合格就返回清理后的名字，否则返回 null，并把提示改成警示色。</summary>
         public string Accept() { var c = Check; Refresh(); return c.Ok ? c.Name : null; }
     }
