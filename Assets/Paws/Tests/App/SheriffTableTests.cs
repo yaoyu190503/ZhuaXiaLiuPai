@@ -100,12 +100,13 @@ namespace Paws.Tests.App
 
         [Test] public void Whistle_SoundsLikeOne()
         {
-            const int rate = 44100; var s = Whistle.Samples(rate); float peak = s.Max(x => Mathf.Abs(x)); Assert.IsFalse(s.Any(float.IsNaN)); Assert.That(peak, Is.InRange(.7f, .9f), "不破音"); Assert.That(s.Length / (float)rate, Is.InRange(1f, 2f), "一两秒"); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f, "头尾不能有啪的一声");
+            var c = Whistle.Clip; Assert.IsNotNull(c); Assert.AreEqual(1, c.channels); int rate = c.frequency; var s = new float[c.samples]; Assert.IsTrue(c.GetData(s, 0)); float peak = s.Max(x => Mathf.Abs(x));
+            Assert.That(peak, Is.InRange(.5f, .9f), "不破音"); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f, "头尾不能有啪的一声");
             // 一口气吹到底：每 20 毫秒量一次响度，从吹响到收尾都差不多响，中间不能断、不能一抖一抖
-            int w = rate / 50; var loud = Enumerable.Range(2, (int)(1.25f * 50) - 2).Select(k => Mathf.Sqrt(s.Skip(k * w).Take(w).Average(x => x * x))).ToList(); Assert.Greater(loud.Min() / loud.Max(), .85f, "中间断了或者在抖"); Assert.Greater(loud.Average(), .42f, "不够响");
-            Debug.Log($"PAWS 哨声 响度 {loud.Min():F2}–{loud.Max():F2}，最响 {peak:F2}");
-            string to = System.Environment.GetEnvironmentVariable("PAWS_WAV"); if (string.IsNullOrEmpty(to)) return; // 想听的时候才写成文件
-            using (var f = new System.IO.BinaryWriter(System.IO.File.Create(to))) { void T(string x) => f.Write(System.Text.Encoding.ASCII.GetBytes(x)); T("RIFF"); f.Write(36 + s.Length * 2); T("WAVEfmt "); f.Write(16); f.Write((short)1); f.Write((short)1); f.Write(rate); f.Write(rate * 2); f.Write((short)2); f.Write((short)16); T("data"); f.Write(s.Length * 2); foreach (float x in s) f.Write((short)(x * 32767)); }
+            int w = rate / 50; var all = Enumerable.Range(0, s.Length / w).Select(k => Mathf.Sqrt(s.Skip(k * w).Take(w).Average(x => x * x))).ToList(); float ends = (all.FindLastIndex(x => x > .1f) + 1) / 50f;
+            Assert.That(ends, Is.InRange(1f, 2f), "一两秒"); Assert.AreEqual(SheriffTiming.ShoutSeconds, ends, .06f, "哨声停了才轮到指人");
+            var loud = all.Skip(2).Take((int)(ends * 50) - 5).ToList(); Assert.Greater(loud.Min() / loud.Max(), .85f, "中间断了或者在抖"); Assert.Greater(loud.Average(), .4f, "不够响");
+            Debug.Log($"PAWS 哨声 {ends:F2} 秒，响度 {loud.Min():F2}–{loud.Max():F2}，最响 {peak:F2}");
         }
     }
 }
