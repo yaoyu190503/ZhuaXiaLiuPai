@@ -10,7 +10,7 @@ namespace Paws.Characters.Editor
     {
         static Light Lamp(Vector3 at, Vector3 look, Color c, float power, float angle = 70, bool shadow = true)
         {
-            var l = new GameObject("Light").AddComponent<Light>(); l.type = LightType.Spot; l.transform.position = at; l.transform.LookAt(look); l.color = c; l.intensity = power; l.range = 8; l.spotAngle = angle; l.innerSpotAngle = angle * .6f; l.shadowBias = .02f; l.shadowNormalBias = .1f; l.shadows = shadow ? LightShadows.Soft : LightShadows.None; return l;
+            var l = new GameObject("Light").AddComponent<Light>(); l.type = LightType.Spot; l.transform.position = at; l.transform.LookAt(look); l.color = c; l.intensity = power; l.range = 8; l.spotAngle = angle; l.innerSpotAngle = angle * .6f; l.shadowBias = .03f; l.shadowNormalBias = .4f; l.shadows = shadow ? LightShadows.Soft : LightShadows.None; return l;
         }
         static Camera Cam(Vector3 at, Vector3 look, float fov)
         {
@@ -41,6 +41,7 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_otter_hand_back")] static Camera OtterBack() => Hand("otter", false);
         [PawsShot("animal_otter_hand_palm")] static Camera OtterPalm() => Hand("otter", true);
 
+        [PawsShot("animal_fox_behind")] static Camera Behind() { Sit("fox", new Vector3(0, 1.05f, 0)); Lamp(new Vector3(-1, 2f, -1.6f), new Vector3(0, .95f, 0), Color.white, 6); return Cam(new Vector3(.9f, 1.35f, -1.9f), new Vector3(0, .98f, 0), 26); }
         /// <summary>手指握拢，指间夹一张白卡，看牌会不会被手指穿过。</summary>
         [PawsShot("animal_fox_hand_grip")] static Camera Grip()
         {

@@ -35,13 +35,15 @@ namespace Paws.Characters
             s.Paint(Ink.Trousers, p => .60f - p.y).Paint(Ink.Fur, p => Mathf.Min(p.y - 1.02f, .092f - new Vector2(p.x, p.z).magnitude));
             // 围裙：先涂一整片，再把两侧多出来的改回衬衫，这样转角是利落的
             float Half(float y) => y > .72f ? Mathf.Lerp(.152f, BibHalf, Mathf.InverseLerp(.72f, BibTop, y)) : .152f + (.72f - y) * .9f;
-            s.Paint(Ink.Apron, p => p.z < -.02f ? -.05f : BibTop - p.y, Ink.Shirt, Ink.Trousers).Paint(Ink.Shirt, p => Mathf.Abs(p.x) - Half(p.y), Ink.Apron).Paint(Ink.Trousers, p => .60f - p.y, Ink.Shirt).Raise(Ink.Apron, ApronLift);
-            // 肩带：胸前和背后各一小段，上头塞进围巾里
-            foreach (float z in new[] { .2f, -.2f })
+            s.Paint(Ink.Apron, p => p.z < -.02f ? -.05f : BibTop - p.y, Ink.Shirt, Ink.Trousers).Paint(Ink.Shirt, p => Mathf.Abs(p.x) - Half(p.y), Ink.Apron).Paint(Ink.Trousers, p => .60f - p.y, Ink.Shirt)
+             .Paint(Ink.Apron, p => p.z > .02f ? -.05f : .014f - Mathf.Abs(p.y - .66f), Ink.Shirt).Raise(Ink.Apron, ApronLift); // 最后这一条是背后的系带
+            // 肩带：胸前竖直，背后交叉，上头塞进围巾里，下头压在围裙底下
+            Shape Strap(int along, float z, Vector2 from, Vector2 to) => Shape.Tube(Ink.Apron, Enumerable.Range(0, along + 1).Select(i =>
             {
-                var strap = Shape.Tube(Ink.Apron, new[] { new Vector3(BibHalf - .0145f, BibTop - .022f, z), new Vector3(BibHalf - .012f, .960f, z), new Vector3(BibHalf - .010f, 1.008f, z) }.Select(q => { var h = Torso.Hit(q, Vector3.back * z); return h + Torso.Normal(h) * .003f; }).ToArray(), t => .0140f, 6, 4, .36f, Vector3.forward);
-                s.Add(strap).Add(strap.Mirrored());
-            }
+                var q = Vector2.Lerp(from, to, (float)i / along); var h = Torso.Hit(new Vector3(q.x, q.y, z), Vector3.back * z); return h + Torso.Normal(h) * (i == 0 ? -.004f : .004f);
+            }).ToArray(), t => .0140f, 6, along, .36f, Vector3.forward);
+            var front = Strap(4, .3f, new Vector2(BibHalf - .0145f, BibTop - .022f), new Vector2(BibHalf - .010f, 1.008f)); s.Add(front).Add(front.Mirrored());
+            var cross = Strap(7, -.3f, new Vector2(-.085f, .650f), new Vector2(.080f, 1.005f)); s.Add(cross).Add(cross.Mirrored());
             // 腿和脚平时在桌子下面，只求不缺
             var leg = Shape.Tube(Ink.Apron, new[] { new Vector3(.090f, .535f, -.02f), new Vector3(.108f, .53f, .18f), new Vector3(.120f, .51f, .345f) }, t => .088f * Mathf.Min(1, Mathf.Sqrt(Mathf.Max(0, 1 - t)) * 2) * Mathf.Lerp(1, .82f, t), 8, 4).Paint(Ink.Trousers, p => .53f - p.y);
             leg.Add(Shape.Tube(Ink.Trousers, new[] { new Vector3(.120f, .56f, .30f), new Vector3(.122f, .30f, .33f), new Vector3(.124f, .08f, .32f) }, t => Mathf.Lerp(.062f, .050f, t), 7, 3, 1, Vector3.forward));

@@ -115,7 +115,7 @@ namespace Paws.Characters
         void Brow(Shape s, BrowPart b, int side)
         {
             if (b == null || b.Thick <= 0) return; var pts = new Vector3[5]; float lift = side > 0 ? b.LiftRight : b.LiftLeft;
-            for (int i = 0; i < 5; i++) { float t = i / 4f; var q = Vector2.Lerp(b.In, b.Out, t); q.y += b.Arch * Mathf.Sin(t * Mathf.PI) + lift * (.55f + .45f * t); var h = Face(q.x * side, q.y); pts[i] = h + Field.Normal(h) * b.Thick * .45f; }
+            for (int i = 0; i < 5; i++) { float t = i / 4f; var q = Vector2.Lerp(b.In, b.Out, t); q.y += b.Arch * Mathf.Sin(t * Mathf.PI) + lift * (.55f + .45f * t); var h = Face(q.x * side, q.y); pts[i] = h + Field.Normal(h) * b.Thick * .25f; }
             s.Add(Shape.Tube(Ink.Brow, pts, t => b.Thick * Mathf.Pow(Mathf.Sin(Mathf.Lerp(.22f, 1, t) * Mathf.PI * .92f + .10f), .6f), 7, 7, .8f, Vector3.forward));
         }
     }
