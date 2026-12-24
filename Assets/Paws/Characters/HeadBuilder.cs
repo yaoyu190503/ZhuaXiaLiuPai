@@ -63,7 +63,7 @@ namespace Paws.Characters
             if (m.Nose.x > 0) s.Add(Shape.Ball(Ink.Glint, c + new Vector3(-m.Nose.x * .30f, m.Nose.y * .62f, m.Nose.z * .62f), new Vector3(m.Nose.x * .22f, m.Nose.y * .15f, m.Nose.z * .16f), 6, 4));
             if (m.Mouth != null)
             {
-                if (m.Philtrum) { var l = new Vector3[6]; float y0 = m.NoseY - m.Nose.y * .7f; for (int i = 0; i < 6; i++) l[i] = Face(0, Mathf.Lerp(y0, m.Mouth[0].y, i / 5f)) + Vector3.forward * .0010f; s.Add(Shape.Tube(Ink.Mouth, l, t => .0024f, 6, 8)); }
+                if (m.Philtrum) { var l = new Vector3[6]; float y0 = m.NoseY - m.Nose.y * .7f; for (int i = 0; i < 6; i++) l[i] = Face(0, Mathf.Lerp(y0, m.Mouth[0].y, i / 5f)) + Vector3.forward * .0012f; s.Add(Shape.Tube(Ink.Mouth, l, t => .0024f, 6, 8, 1, Vector3.forward)); }
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var p = new Vector3[m.Mouth.Length]; for (int i = 0; i < p.Length; i++) { float t = (float)i / (p.Length - 1); var q = m.Mouth[i]; q.x *= side; q.y += ((side > 0 ? 1 : -.3f) * m.Smirk + m.Smile) * t * t; p[i] = Field.Snap(q, .0010f); }

@@ -29,6 +29,7 @@ namespace Paws.Characters
             switch (id)
             {
                 case "otter": // 老好人：圆眼，眉毛内侧抬高，一脸“真不是我”
+                    m.WhiskerLength = .030f; m.WhiskerThick = .0027f; m.WhiskerDroop = .004f; // 短胡须，不超出脸颊
                     p.Eye = new EyePart { At = V(.066f, .034f), R = .031f, Open = 47, Low = 56, Slant = -9, Iris = 46, Pupil = 29, IrisHex = "#8A5228", Yaw = 10 };
                     p.Brow = new BrowPart { In = V(.040f, .088f), Out = V(.090f, .074f), Arch = .008f, Thick = .0080f, LiftLeft = .004f };
                     p.Mark(Ink.Light, q => // 从鼻子两侧到耳根以下全是浅色，连着喉咙
@@ -132,13 +133,14 @@ namespace Paws.Characters
 
                 case "goat": // 讲究人：短角、山羊胡，横瞳，下巴抬着看人
                     k.Size = V(.104f, .114f, .112f); ear.At = V(.084f, .060f, -.020f); ear.Euler = V(0, 24, -104); ear.Height = .092f;
-                    m.Tip = V(0, -.052f, .160f); m.RootR = .054f; m.TipR = .040f; m.Scale = V(.92f, 1, 1); m.Nose = V(.022f, .012f, .010f); m.Smirk = .006f; m.ChinZ = .100f; for (int i = 0; i < m.Mouth.Length; i++) m.Mouth[i].x *= .82f; p.NoseHex = "#8C6A62";
+                    m.Tip = V(0, -.052f, .160f); m.RootR = .054f; m.TipR = .040f; m.Scale = V(.92f, 1, 1); m.Nose = V(.022f, .012f, .010f); m.Smirk = .006f; m.ChinZ = .170f; p.Lumps = f => f.Cone(V(0, -.084f, .160f), V(0, -.108f, .170f), .0170f, .0120f, .008f); // 胡子是头的一部分，手去摸下巴时就是捋胡子
+                    for (int i = 0; i < m.Mouth.Length; i++) m.Mouth[i].x *= .82f; p.NoseHex = "#8C6A62";
                     p.Eye = new EyePart { At = V(.064f, .034f), R = .027f, Open = 24, Low = 52, Slant = -4, Iris = 54, Pupil = 14, PupilWide = 2.9f, IrisHex = "#E0B64A", Yaw = 26, Look = V(0, -6) };
                     p.Brow = new BrowPart { In = V(.034f, .078f), Out = V(.076f, .078f), Arch = .010f, Thick = .0066f, LiftLeft = .010f }; p.Mark(Ink.Light, q => Any(Snout(q, .062f, -.014f), Egg(q, V(0, .080f, .110f), V(.026f, .090f, .080f))));
                     p.Extra((s, f) =>
                     {
                         Both(s, Shape.Tube(Ink.Horn, new[] { V(.034f, .112f, .030f), V(.044f, .168f, .022f), V(.058f, .208f, -.006f), V(.070f, .226f, -.040f) }, t => Mathf.Lerp(.0205f, .0045f, t) * (1 + .08f * Mathf.Sin(t * 38)), 9, 16, 1, Vector3.forward));
-                        for (int i = -1; i <= 1; i++) s.Add(Shape.Tube(Ink.Light, new[] { V(i * .010f, -.082f, .150f), V(i * .012f, -.112f, .160f), V(i * .005f, i == 0 ? -.150f : -.134f, .158f) }, t => Mathf.Lerp(.0135f, .0008f, t * t), 6, 5, 1, Vector3.forward)); // 胡子长在下巴前面，不挡挠下巴的位置
+                        for (int i = -1; i <= 1; i++) s.Add(Shape.Tube(Ink.Light, new[] { V(i * .009f, -.082f, .162f), V(i * .011f, -.104f, .172f), V(i * .004f, i == 0 ? -.128f : -.120f, .175f) }, t => Mathf.Lerp(.0130f, .0008f, t * t), 6, 5, 1, Vector3.forward)); // 胡子的几缕
                     }); break;
 
                 case "pig": // 笑面虎：圆盘鼻子，眼睛笑成缝，耳朵耷拉着
