@@ -35,7 +35,7 @@ namespace Paws.Core
     /// </summary>
     public sealed class SheriffGame
     {
-        readonly SortedDictionary<int, HandsModel> seats; readonly HashSet<int> hiding = new HashSet<int>(); float clock;
+        readonly SortedDictionary<int, HandsModel> seats; readonly Dictionary<int, int> hiding = new Dictionary<int, int>(); float clock;
 
         public int Sheriff { get; private set; }
         public SheriffPhase Phase { get; private set; }
@@ -56,6 +56,8 @@ namespace Paws.Core
         public bool Closed;
         /// <summary>这一次真的罚摸了几张。牌堆空了是 0。</summary>
         public int Fined { get; private set; }
+        /// <summary>抓对时，被抓的那张牌的编号，它已经回到被抓的人手里。没抓对是 0。</summary>
+        public int Returned { get; private set; }
         /// <summary>这一步还剩多少，1 到 0。</summary>
         public float Left => Phase == SheriffPhase.Watching ? 1 : Math.Max(0, 1 - clock / Length(Phase));
         /// <summary>进入这一步多久了。</summary>
@@ -77,14 +79,14 @@ namespace Paws.Core
 
         static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : float.MaxValue;
         public HandsModel Hands(int seat) => seats[seat];
-        public bool CanBlow(int seat) => !Closed && seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0;
+        public bool CanBlow(int seat) => !Closed && seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0 && !seats[seat].Frozen;   // 抢铃时大家都定着，不能吹
         public bool CanAccuse(int seat) => seat != Sheriff && seats.ContainsKey(seat);
 
         /// <summary>吹哨。先取证，再让所有人收手，顺序不能反。late：警长的画面比房主慢多少秒，刚藏完不超过这么久的也算，因为他看到的时候还在藏。</summary>
         public bool Blow(int seat, double late = 0)
         {
-            if (!CanBlow(seat)) return false; if (Follows) { Ask?.Invoke(Wish.Blow, 0); return true; } hiding.Clear(); Fined = 0;
-            foreach (var s in seats) if (s.Key != Sheriff && (s.Value.IsCatchable(HandSide.Left) || s.Value.IsCatchable(HandSide.Right) || (late > 0 && s.Value.Now - s.Value.LastHiding <= late))) hiding.Add(s.Key);
+            if (!CanBlow(seat)) return false; if (Follows) { Ask?.Invoke(Wish.Blow, 0); return true; } hiding.Clear(); Fined = Returned = 0;
+            foreach (var s in seats) { if (s.Key == Sheriff) continue; var c = s.Value.Hiding ?? (late > 0 ? s.Value.Unhide(late) : null); if (c != null) hiding[s.Key] = c.Id; else if (late > 0 && s.Value.Now - s.Value.LastHiding <= late) hiding[s.Key] = s.Value.LastHid.Id; }   // 还在藏的，收手时牌自己回到手里；刚藏完的拿出来
             foreach (var h in seats.Values) h.Freeze(h.Now);
             Go(SheriffPhase.Shout); return true;
         }
@@ -96,7 +98,7 @@ namespace Paws.Core
         public bool Accuse(int seat)
         {
             if (Phase != SheriffPhase.Pointing || !CanAccuse(seat)) return false; if (Follows) { Ask?.Invoke(Wish.Accuse, seat); return true; }
-            Aim = Target = seat; Verdict = hiding.Contains(seat) ? SheriffVerdict.Right : SheriffVerdict.Wrong;
+            Aim = Target = seat; Verdict = hiding.TryGetValue(seat, out int held) ? SheriffVerdict.Right : SheriffVerdict.Wrong; Returned = held;
             if (Verdict == SheriffVerdict.Wrong && Pile != null) while (Fined < FineCards && seats[Sheriff].Draw(Pile) != null) Fined++;
             Go(SheriffPhase.Verdict); return true;
         }
@@ -114,7 +116,7 @@ namespace Paws.Core
                 case SheriffPhase.Pointing: Aim = Target = -1; Verdict = SheriffVerdict.NoOne; Go(SheriffPhase.Verdict); break;
                 case SheriffPhase.Verdict:
                     bool right = Verdict == SheriffVerdict.Right; if (right && PassBadge) Sheriff = Target;
-                    Cooldown = right ? 0 : SheriffTiming.CooldownSeconds; Aim = Target = -1; Verdict = SheriffVerdict.None; hiding.Clear();
+                    Cooldown = right ? 0 : SheriffTiming.CooldownSeconds; Aim = Target = -1; Verdict = SheriffVerdict.None; Returned = 0; hiding.Clear();
                     foreach (var h in seats.Values) h.Thaw(); Go(SheriffPhase.Watching); break;
             }
         }
@@ -122,12 +124,12 @@ namespace Paws.Core
 
         // ================= 联机 =================
         public (int, int, int, int, int, int, bool) Mark => (Sheriff, (int)Phase, Aim, Target, (int)Verdict, Fined, Cooldown > 0);
-        public void Write(WireWriter w) => w.Seat(Sheriff).Byte((int)Phase).Seat(Aim).Seat(Target).Byte((int)Verdict).Byte(Fined).Float(Cooldown).Float(clock);
+        public void Write(WireWriter w) => w.Seat(Sheriff).Byte((int)Phase).Seat(Aim).Seat(Target).Byte((int)Verdict).Byte(Fined).Byte(Returned).Float(Cooldown).Float(clock);
         /// <summary>me：这台电脑坐的是谁。自己正在指人时，指着谁以自己的为准，免得手来回抖。</summary>
         public void Read(WireReader r, int me)
         {
             int sheriff = r.Seat(); var phase = (SheriffPhase)r.Pick((int)SheriffPhase.Verdict); int aim = r.Seat(), target = r.Seat(); if (!seats.ContainsKey(sheriff) || (aim >= 0 && !seats.ContainsKey(aim)) || (target >= 0 && !seats.ContainsKey(target))) throw new WireException("没有这个座位");
-            bool mine = Sheriff == me && Phase == SheriffPhase.Pointing && phase == SheriffPhase.Pointing; if (!mine) Aim = aim; Sheriff = sheriff; Target = target; Verdict = (SheriffVerdict)r.Pick((int)SheriffVerdict.NoOne); Fined = r.Byte(); Cooldown = r.Float(); clock = r.Float();
+            bool mine = Sheriff == me && Phase == SheriffPhase.Pointing && phase == SheriffPhase.Pointing; if (!mine) Aim = aim; Sheriff = sheriff; Target = target; Verdict = (SheriffVerdict)r.Pick((int)SheriffVerdict.NoOne); Fined = r.Byte(); Returned = r.Byte(); Cooldown = r.Float(); clock = r.Float();
             if (phase != Phase) { Phase = phase; Changed?.Invoke(phase); }
         }
     }

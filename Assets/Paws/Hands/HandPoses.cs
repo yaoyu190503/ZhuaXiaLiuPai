@@ -96,6 +96,9 @@ namespace Paws.Hands
         /// <summary>出牌时手往桌子中间送。</summary>
         public static HandPose Push(in BodyPoints b) => new HandPose(V(.105f, .905f, .500f), V(-.18f, .30f, .93f), V(.05f, .92f, -.30f), V(.80f, -.58f, -.10f), 6);
 
+        /// <summary>抢铃：巴掌拍在自己面前的桌上。lift 是还离桌面多高。</summary>
+        public static HandPose Slap(float lift) => new HandPose(HandsTuning.SlapAt + V(0, lift, -lift * .3f), V(-.16f, .35f * lift / HandsTuning.SlapHigh, 1), V(0, 1, 0), V(.86f, -.30f, -.30f), 0);
+
         /// <summary>伸直手臂指人。target 是对方脸的位置（座位坐标系，已换到右手一侧）。</summary>
         public static HandPose Point(Vector3 target)
         {

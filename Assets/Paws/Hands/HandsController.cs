@@ -31,6 +31,9 @@ namespace Paws.Hands
         public Pose DragTarget;
         /// <summary>警长指人时，对方脸的位置（世界坐标）。null 是放下手。</summary>
         public Vector3? PointAt;
+        float slap = 99;
+        /// <summary>抢铃：右手往桌上拍一下。</summary>
+        public void Slap() => slap = 0;
         /// <summary>其他座位的陪练，本人和联机的真人是 null。</summary>
         public HandsPerformer Performer => performer;
         /// <summary>联机时，这双手的钟由谁说了算。null 就是跟着画面走。</summary>
@@ -118,7 +121,7 @@ namespace Paws.Hands
             float gone0 = Ease(arms[0].Out * 9), gone1 = Ease(arms[1].Out * 9), both = Mathf.Min(gone0, gone1), step = dt / HandsTuning.FanOpenSeconds;
             Fan.Lean = Mathf.MoveTowards(Fan.Lean, HandsTuning.FanLean * (gone0 - gone1), HandsTuning.FanLean * step);   // 左手离开就靠向右手
             Fan.Gather = Mathf.MoveTowards(Fan.Gather, both, both > Fan.Gather ? step * 2 : step); Fan.Arrange(dt); MoveDraggedCard(dt);
-            foreach (var a in arms) { var p = PoseOf(a, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Own = a.OwnPoint.HasValue && a.Reset <= 0 ? a.OwnPoint.Value : p; a.Own.Pos += a.OwnShift; a.Now = p; Apply(a); }
+            slap += dt; foreach (var a in arms) { var p = PoseOf(a, dt); if (a.Side == HandSide.Right && slap < HandsTuning.SlapBack) p = Slapping(a, p); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Own = a.OwnPoint.HasValue && a.Reset <= 0 ? a.OwnPoint.Value : p; a.Own.Pos += a.OwnShift; a.Now = p; Apply(a); }
             foreach (var a in arms) { CarryCard(a); MoveCigarette(a, dt); }
             Cigarette.Tick(dt);
         }
@@ -174,6 +177,11 @@ namespace Paws.Hands
             }
             a.Out = 0; if (a.Point <= 0) return rest.For(side);
             float up = Ease(a.Point); a.Out = up; if (Setup.IsLocal) a.OwnPoint = OwnPoint(a, rest, up); return Reaching(rest, HandPoses.Point(a.PointTo), up).For(side);
+        }
+        /// <summary>拍桌：先抬一点，再拍下去，停一下，收回来。牌由另一只手托着。</summary>
+        HandPose Slapping(Arm a, in HandPose rest)
+        {
+            float back = Ease((slap - HandsTuning.SlapHold) / (HandsTuning.SlapBack - HandsTuning.SlapHold)), go = Mathf.Clamp01(slap / (HandsTuning.SlapDown * .7f)) * (1 - back), lift = HandsTuning.SlapHigh * Mathf.Max(1 - Mathf.Clamp01((slap - HandsTuning.SlapDown * .45f) / (HandsTuning.SlapDown * .55f)), back); a.Out = Mathf.Max(a.Out, go); return HandPose.Lerp(rest, HandPoses.Slap(lift).For(a.Side), go);
         }
         /// <summary>伸手去指，从牌扇外侧绕出去，不扫到牌。</summary>
         static HandPose Reaching(in HandPose rest, in HandPose there, float up) { var p = HandPose.Lerp(rest, there, up); p.Pos += new Vector3(.055f, 0, .030f) * (4 * up * (1 - up)); return p; }

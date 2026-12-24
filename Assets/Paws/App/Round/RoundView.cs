@@ -17,6 +17,9 @@ namespace Paws.App
 
         readonly RoundDirector dir; readonly RectTransform canvas, stage, roles, strip, ask, call, mark, ribbon; readonly CanvasGroup callFade; readonly Text rolesTitle, rolesNote, who, want, askText, callNote, markText, word, reason; readonly Shape rolesTime, time, stripBack, askBack, ribbonBack, ring;
         readonly Shape[] dots = new Shape[RoundGame.Highest]; readonly Text[] nums = new Text[RoundGame.Highest]; string nudge; float nudgeLeft, callLeft, beat;
+        /// <summary>抢铃的画面。</summary>
+        public BellView Bell { get; private set; }
+        public RectTransform Canvas => canvas;
         RoundGame G => dir.Game;
 
         public RoundView(RoundDirector d)
@@ -44,6 +47,7 @@ namespace Paws.App
             call = Ui.Box(stage, "Call", 440, 132, 800, 130); callFade = call.gameObject.AddComponent<CanvasGroup>(); callFade.blocksRaycasts = false; Ui.Title(call, "轮到你了", 0, 0, 800, 80, 64, FlowStyle.LampLight, TextAnchor.MiddleCenter, 7); callNote = Ui.Title(call, "", 0, 76, 800, 44, 32, FlowStyle.Cream, TextAnchor.MiddleCenter, 4);
 
             ribbonBack = Ui.Rect(stage, 440, 14, 720, 150, FlowStyle.Green, 6, 14, "Ribbon"); ribbonBack.Shadow = new Color(.04f, .03f, .06f, .8f); ribbon = ribbonBack.rectTransform; word = Ui.Title(ribbon, "", 0, 2, 720, 98, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 6); reason = Ui.Label(ribbon, "", 20, 98, 680, 42, 25, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            Bell = new BellView(d, canvas, stage);
         }
         static Shape Bar(Transform p, float x, float y, float w)
         {
@@ -69,7 +73,7 @@ namespace Paws.App
 
         public void Refresh(float dt)
         {
-            Show(canvas, !dir.InputBlocked); if (dir.InputBlocked) return; bool calm = !dir.Paused, play = G.Phase == RoundPhase.Play && calm; beat += dt; nudgeLeft = Mathf.Max(0, nudgeLeft - dt); if (calm) callLeft = Mathf.Max(0, callLeft - dt);
+            Show(canvas, !dir.InputBlocked); if (dir.InputBlocked) return; bool calm = !dir.Paused, play = G.Phase == RoundPhase.Play && calm && !G.Bell.On; Bell.Refresh(dt); beat += dt; nudgeLeft = Mathf.Max(0, nudgeLeft - dt); if (calm) callLeft = Mathf.Max(0, callLeft - dt);
             Show(roles, G.Phase == RoundPhase.Roles); if (G.Phase == RoundPhase.Roles) { bool done = G.SlotOf(dir.Me) >= 0; Put(rolesTitle, dir.Waiting ? "等大家坐好…" : done ? "抽好了，等大家都抽完一起翻" : "先抽身份：点一张牌"); Fill(rolesTime, G.Left); }
             Show(ribbon, G.Phase == RoundPhase.Reveal && G.Clock > .35f || G.Phase == RoundPhase.Over);
             Show(strip, play); if (play) Fill(time, G.Left);

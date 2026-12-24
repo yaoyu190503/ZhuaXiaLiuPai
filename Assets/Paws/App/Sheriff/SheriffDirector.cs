@@ -9,7 +9,7 @@ using Paws.Shared;
 namespace Paws.App
 {
     /// <summary>
-    /// 把抓人规则接到牌桌上：本人是警长时按空格吹哨、鼠标或数字键指人；陪练是警长时由 SheriffBot 代劳。
+    /// 把抓人规则接到牌桌上：本人是警长时按 F 吹哨、鼠标或数字键指人；陪练是警长时由 SheriffBot 代劳。
     /// 吹哨响、大字、警长伸手指人，每个人的画面都有。
     /// 截图和测试不等真实时间，直接调用 Read、Advance、Refresh。
     /// </summary>
@@ -59,8 +59,9 @@ namespace Paws.App
 
         void Changed(SheriffPhase p)
         {
-            if (p == SheriffPhase.Shout) Speaker.PlayOneShot(Whistle.Clip, GameSettings.Current.Volume);
+            if (p == SheriffPhase.Shout) { Speaker.PlayOneShot(Whistle.Clip, GameSettings.Current.Volume); MusicPlayer.Duck(.2f, SheriffTiming.ShoutSeconds); }
             if (p == SheriffPhase.Verdict && IsMe(Game.Sheriff)) { if (Game.Verdict == SheriffVerdict.Right) CaughtRight++; else CaughtWrong++; }
+            if (p == SheriffPhase.Verdict && Game.Returned > 0) hands[Game.Target].Fan.Flash(Game.Returned);   // 被抓的那张抽出来亮一下，再插回牌扇
             View.Changed(p); if (p == SheriffPhase.Watching) ShowBadge();
         }
         void ShowBadge() { badge.Show(!Game.Closed || opened); if (badgeAt != Game.Sheriff) badge.PlaceAt(badgeAt = Game.Sheriff); }
@@ -80,7 +81,7 @@ namespace Paws.App
             bool mine = IsMe(Game.Sheriff);
             if (Game.Phase == SheriffPhase.Watching && k != null)
             {
-                if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine && !Game.Closed) View.Nudge("只有警长能吹哨抓人");
+                if (k.fKey.wasPressedThisFrame && !Game.Hands(me).Frozen && !Game.Blow(me) && !mine && !Game.Closed) View.Nudge("只有警长能吹哨抓人");
                 if (!online && k.f2Key.wasPressedThisFrame && !Game.Closed && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
             }
             else if (Game.Phase == SheriffPhase.Pointing && mine)

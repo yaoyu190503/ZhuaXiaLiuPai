@@ -51,6 +51,23 @@ namespace Paws.Tests.Flow
             FirstRun("阿珍"); app.Me.Look = new AnimalLook { Hat = "crown", Outfit = "stripe", Fur = "#7FB2D9", Eyes = 1.2f }; Click("Btn_个人资料"); Click("Btn_换一只"); Click("Animal_fox"); Click("Ok"); At<ProfilePage>(); Click("Btn_自定义角色"); Assert.AreEqual("crown", Wearing.Hat); Assert.AreEqual("stripe", Wearing.Outfit); Assert.AreEqual("", Wearing.Fur); Assert.AreEqual(1, Wearing.Eyes);
             Click("hat_0"); Click("Done"); At<ProfilePage>(); Assert.AreEqual("crown", app.Me.Look.Hat, "没按保存之前不算数"); Click("Save"); Assert.AreEqual("", app.Me.Look.Hat); Assert.AreEqual("fox", app.Me.AnimalId);
         }
+        /// <summary>主菜单上直接换动物：左右箭头、从全部里挑，都马上存好，带到牌桌上。</summary>
+        [Test] public void Menu_PickAnotherAnimal()
+        {
+            FirstRun("阿珍"); app.Me.Look = new AnimalLook { Hat = "crown", Fur = "#7FB2D9" }; var ready = AnimalCatalog.All.Where(a => a.ModelReady).Select(a => a.Id).ToList(); int at = ready.IndexOf("otter"); Click("AnimalNext"); At<MenuPage>(); Assert.AreEqual(ready[(at + 1) % ready.Count], app.Me.AnimalId); Assert.AreEqual(app.Me.AnimalId, app.Page.Preview.AnimalId); Assert.AreEqual("crown", app.Me.Look.Hat); Assert.AreEqual("", app.Me.Look.Fur, "毛色换成新动物自己的");
+            Click("AnimalPrev"); Assert.AreEqual("otter", app.Me.AnimalId); var seen = new HashSet<string>(); foreach (string _ in ready) { Click("AnimalPrev"); seen.Add(app.Me.AnimalId); } Assert.AreEqual(ready.Count, seen.Count, "一圈都翻得到"); Assert.AreEqual("otter", app.Me.AnimalId);
+            Click("PickAnimal"); At<AnimalPage>(); app.Escape(); At<MenuPage>(); Assert.AreEqual("otter", app.Me.AnimalId, "没点确定就不换"); Click("PickAnimal"); Click("Animal_fox"); Click("Ok"); At<MenuPage>(); Assert.AreEqual("fox", app.Me.AnimalId); Open(); Assert.AreEqual("fox", app.Me.AnimalId, "重开还在"); Click("Btn_进店"); Click("Btn_练习"); Click("Btn_4 人桌"); Assert.AreEqual("fox", TableSession.Current.Players[0].AnimalId);
+        }
+        /// <summary>鼠标滑过按钮响一声；鼠标没动、按钮按不了，都不响。</summary>
+        [Test] public void Hover_Pops()
+        {
+            FirstRun("阿珍"); void Over(PawsButton b, float move) => b.OnPointerEnter(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(move, 0) }); var all = app.Reachable().OfType<PawsButton>().ToList(); int n = UiSounds.Pops; foreach (var b in all) Over(b, 4); Assert.AreEqual(n + all.Count, UiSounds.Pops, "每个按钮一声"); Assert.Greater(all.Count, 8);
+            Over(all[0], 0); Assert.AreEqual(n + all.Count, UiSounds.Pops, "换页时鼠标没动，不响"); all[0].interactable = false; Over(all[0], 4); Assert.AreEqual(n + all.Count, UiSounds.Pops, "按不了的不响"); var c = Resources.Load<AudioClip>("Paws/ButtonPop"); Assert.IsNotNull(c); Assert.Less(c.length, .2f, "短短一声");
+        }
+        [Test] public void Settings_MusicHasItsOwnVolume()
+        {
+            FirstRun("阿珍"); Assert.AreEqual(.5f, GameSettings.Current.Music); Click("Btn_设置"); var slide = app.PageLayer.GetComponentsInChildren<Text>().First(x => x.text == "音乐").transform.parent.GetComponentsInChildren<Slider>().OrderBy(s => Mathf.Abs(s.transform.position.y - app.PageLayer.GetComponentsInChildren<Text>().First(x => x.text == "音乐").transform.position.y)).First(); slide.value = 0; Assert.AreEqual(0, GameSettings.Current.Music); Assert.AreEqual(.8f, GameSettings.Current.Volume, .3f); Click("Back"); Open(); Assert.AreEqual(0, GameSettings.Current.Music, "关掉以后重开还是关的");
+        }
         [Test] public void OldOrBrokenLook_IsCleaned()
         {
             File.WriteAllText(app.Store.ProfilePath, "{\"Name\":\"阿珍\",\"AnimalId\":\"otter\",\"Done\":true}"); Open(); Assert.IsTrue(app.Me.Done, "旧存档没有打扮这一项，照样能用"); Assert.IsTrue(app.Me.Look.Plain);

@@ -98,7 +98,9 @@ namespace Paws.Core
         /// <summary>每变一次加一。没变就不用再发。</summary>
         public int Revision { get; private set; }
         /// <summary>最近一次正在藏牌是什么时候。警长的画面比房主慢一点点，吹哨时用它把这点时间补回来。</summary>
-        public double LastHiding { get; private set; } = double.MinValue;
+        public double LastHiding { get; private set; } = double.MinValue; CardItem lastHid;
+        /// <summary>最近一次藏的是哪张。</summary>
+        public CardItem LastHid => lastHid;
         int inside;   // 正在一次操作里面，里面再调用别的操作不另外报
         void Say(in HandOp op) { if (Did != null && inside == 0) Did(op); }
 
@@ -198,7 +200,7 @@ namespace Paws.Core
             }
             float from = resume ? Progress(side) : 0; var card = !carry ? null : resume ? h.Card : Selected;
             h.Clear(); h.Action = action; h.Start = Now; h.From = from; h.Carry = carry; h.Hides = hides; h.Card = card;
-            if (carry) Carrying = side; else if (!resume) emptyActs++; if (hides) LastHiding = Now;
+            if (carry) Carrying = side; else if (!resume) emptyActs++; if (hides) { LastHiding = Now; lastHid = card; }
             Revision++; noticeUntil = 0; return true;
         }
 
@@ -224,6 +226,11 @@ namespace Paws.Core
         public bool Frozen { get; private set; }
         public void Freeze(double now) { CancelAll(now); if (!Frozen) Revision++; Frozen = true; }
         public void Thaw() { if (Frozen) Revision++; Frozen = false; }
+
+        /// <summary>哨声往回补的那一点点时间里，牌正好藏完了：退回手里，当作没藏成。返回退回的那张，没有就是 null。</summary>
+        public CardItem Unhide(double late) { var c = lastHid; if (c == null || Now - LastHiding > late || !hidden.Remove(c)) return null; hand.Add(c); if (Selected == null) Selected = c; Revision++; return c; }
+        /// <summary>正在藏的是哪一张，没在藏是 null。</summary>
+        public CardItem Hiding => IsCatchable(HandSide.Left) ? this[HandSide.Left].Card : IsCatchable(HandSide.Right) ? this[HandSide.Right].Card : null;
 
         void Let(HandSide side) { var h = this[side]; if (h.Action != HandAction.None && !h.Stop.HasValue) { h.Stop = Now; Revision++; } }
 
@@ -281,7 +288,7 @@ namespace Paws.Core
             foreach (var h in hands)
             {
                 if (h.Playing) { if (!IsBusy(h.Side)) h.Clear(); continue; }
-                if (IsCatchable(h.Side)) LastHiding = Now;
+                if (IsCatchable(h.Side)) { LastHiding = Now; lastHid = h.Card; }
                 if (!Follower && h.Hides && !h.Settled && !h.Stop.HasValue && Now - h.Start >= HandTiming.ActionSeconds - 1e-6) Hide(h);
                 if (h.Action != HandAction.None && h.Stop.HasValue && Progress(h.Side) <= 0) { if (Carrying == h.Side) Carrying = null; h.Clear(); }
             }

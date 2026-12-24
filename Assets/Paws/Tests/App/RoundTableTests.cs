@@ -66,7 +66,7 @@ namespace Paws.Tests.App
             Drag(good); Assert.AreEqual(left - 1, m.Hand.Count); Assert.AreEqual(1, G.Turn);
         }
         /// <summary>轮到谁就替谁打一张或摸一张。</summary>
-        void Auto() { int s = G.Turn; var m = H(s).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null && m.Hand.Count > 1) m.PlayNow(c, m.Now); else if (c == null) G.Draw(s); Wait(.45f); }
+        void Auto() { int s = G.Turn; var m = H(s).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null && m.Hand.Count > 1) m.PlayNow(c, m.Now); else if (c == null) G.Draw(s); Wait(.45f); for (int i = 0; i < 200 && G.Bell.On; i++) Wait(.1f); }
 
         [Test] public void NoMatch_ClickThePile([Values(0, 2)] int me)
         {
@@ -78,6 +78,30 @@ namespace Paws.Tests.App
             Assert.Fail("没碰到要摸牌的情况");
         }
 
+        /// <summary>响铃牌打出来：画面提醒，铃响后按空格，手拍下去；按早了不算。</summary>
+        [Test] public void Bell_PressSpace([Values(0, 2)] int me)
+        {
+            for (int seed = 1; ; seed++)
+            {
+                Sit(4, me, seed); Open(1); var m = H(1).Model; var bell = m.Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Bell); if (bell == null) { Object.DestroyImmediate(t.gameObject); continue; }
+                Wait(.5f); int slaps = d.Slaps; Assert.IsTrue(m.PlayNow(bell, m.Now)); Wait(.4f); Assert.IsTrue(Seen("BellReady")); Assert.IsFalse(Seen("Turn")); Assert.AreEqual(0, d.Rings); Tap(Key.Space); Assert.AreEqual(-1, G.Bell.TimeOf(me), "铃没响，不算"); Wait(BellTiming.WaitMax - .4f); Assert.AreEqual(1, d.Rings); Assert.IsTrue(Seen("BellSlap")); Assert.IsFalse(Seen("BellReady"));
+                Wait(.2f); Tap(Key.Space); Assert.Greater(G.Bell.TimeOf(me), 100); foreach (int s in G.Seats) if (s != me && s != 3) G.SlapFor(s, 400 + s); Wait(.1f); var palm = H(me).Setup.Rig; int had = H(3).Model.Hand.Count; G.SlapFor(3, 1500); Wait(.1f); Assert.IsTrue(Seen("BellBoard")); Assert.IsFalse(Seen("BellSlap")); Assert.AreEqual(3, G.Bell.Loser); Assert.AreEqual(had + 1, H(3).Model.Hand.Count);
+                Wait(BellTiming.ResultSeconds); Assert.IsFalse(Seen("BellBoard")); Assert.AreEqual(2, G.Turn); return;
+            }
+        }
+        /// <summary>右上角的小画面：打出去的牌正着、占满大半，看得清是哪张。</summary>
+        [Test] public void TopView_ShowsTheNewestCard([Values(0, 1, 2, 3)] int me)
+        {
+            Sit(4, me); Open(2); Wait(.3f); Assert.IsFalse(Seen("TopView"), "桌上还没牌，不用看"); for (int i = 0; i < 6; i++) { int played = G.Table.Count; Auto(); if (G.Table.Count == played) continue; Assert.IsTrue(Seen("TopView")); Assert.AreSame(G.Table.Last(), d.Top.Card); var card = t.Table.PlayPile.GetChild(t.Table.PlayPile.childCount - 1); var c = d.Top.Lens; var mid = c.WorldToViewportPoint(card.position); Assert.That(mid.x, Is.InRange(.35f, .65f)); Assert.That(mid.y, Is.InRange(.35f, .65f)); var up = c.WorldToViewportPoint(card.position + card.up * SeatMetrics.CardHeight / 2) - mid; Assert.Greater(up.y, .3f, "牌是正着的"); Assert.Less(Mathf.Abs(up.x), .03f); Assert.Greater(Vector3.Angle(c.transform.forward, Vector3.up), 179, "从正上方往下看"); }
+            Assert.IsTrue(t.Sheriff.Game.Blow(2)); Wait(.1f); Assert.IsFalse(Seen("TopView"), "抓人时收起来，别挡住人"); t.Sheriff.Game.Step(2); t.Sheriff.Game.Accuse(1); Wait(SheriffTiming.VerdictSeconds + .2f); Assert.IsTrue(Seen("TopView"), "判完再出来");
+        }
+        /// <summary>牌还在半空警长就吹哨：小画面收着的那几秒不算拍过，再出来还会把落好的牌拍清楚，拍够就停。</summary>
+        [Test] public void TopView_FinishesFilmingAfterTheWhistle()
+        {
+            Sit(4); Open(2); Wait(.3f); for (int i = 0; i < 8 && G.Table.Count < 2; i++) Auto(); Wait(2.5f); Assert.IsFalse(d.Top.Filming, "拍够就停，不多费电脑"); int n = G.Table.Count; for (int i = 0; i < 40 && G.Table.Count == n; i++) { int s = G.Turn; var c = H(s).Model.Hand.FirstOrDefault(x => G.Fits(x.Face.Number) && x.Face.Kind != CardKind.Bell); if (c != null) H(s).Model.PlayNow(c, H(s).Model.Now); else G.Draw(s); Wait(.05f); } Assert.Greater(G.Table.Count, n);
+            Assert.IsTrue(d.Top.Filming); Assert.IsTrue(t.Sheriff.Game.Blow(2)); Wait(.1f); Assert.IsFalse(d.Top.Filming); Wait(2.4f); t.Sheriff.Game.Accuse(1); Wait(SheriffTiming.VerdictSeconds + .2f); Assert.IsTrue(Seen("TopView")); Assert.IsTrue(d.Top.Filming, "接着拍"); Wait(2.2f); Assert.IsFalse(d.Top.Filming);
+        }
+
         [Test] public void OthersCards_StayHidden_UntilPlayed()
         {
             Sit(4); Open(2); Wait(.5f); var c = H(2).Model.Hand[2]; Assert.IsFalse(H(2).Fan.Root.GetComponentsInChildren<Transform>().Any(x => x.name.StartsWith("Card_")), "没打出来的连名字都不带牌面"); Assert.IsTrue(H(2).Model.PlayNow(c, H(2).Model.Now)); Wait(.6f);
@@ -87,7 +111,7 @@ namespace Paws.Tests.App
         [Test] public void Menu_And_Whistle_StopTheClock()
         {
             Sit(4); Open(0); Wait(.5f); float left = G.Left; d.InputBlocked = true; t.Sheriff.InputBlocked = true; Wait(2); Assert.AreEqual(left, G.Left); d.InputBlocked = false; t.Sheriff.InputBlocked = false; Wait(.2f); Assert.Less(G.Left, left); Assert.IsTrue(Seen("Turn"));
-            left = G.Left; Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, t.Sheriff.Game.Phase, "开打以后警长能吹哨"); Assert.IsFalse(Seen("Turn"), "抓人时收起来"); Wait(3); Assert.AreEqual(left, G.Left, .002f);
+            left = G.Left; Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, t.Sheriff.Game.Phase, "开打以后警长能吹哨"); Assert.IsFalse(Seen("Turn"), "抓人时收起来"); Wait(3); Assert.AreEqual(left, G.Left, .002f);
         }
 
         /// <summary>全桌都是陪练在打，本人用规则代出，从头打到有人赢，再到结算。</summary>

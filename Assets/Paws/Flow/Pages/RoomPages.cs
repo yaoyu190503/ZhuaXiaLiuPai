@@ -110,7 +110,7 @@ namespace Paws.Flow
             var log = Ui.Card(Root, 1110, 326 + cut, 440, 176 - cut, FlowStyle.NightDeep, "Log"); notes = Ui.Label(log, "", 22, 8, 376, 136 - cut, 20, FlowStyle.Cream, TextAnchor.LowerLeft, false);
             status = Ui.Label(Root, "", 1110, 512, 440, 42, 23, FlowStyle.LampLight, TextAnchor.MiddleCenter); var sb = Ui.Rect(Root, 1110, 512, 440, 42, new Color(.08f, .07f, .11f, .82f), 0, 6); sb.transform.SetSiblingIndex(status.transform.GetSiblingIndex());
             ready = Ui.Button(Root, "准备", 1110, 566, 440, 82, Look.Lamp, () => Try(App.Rooms.SetReady(!Room.Me.Ready)), 34, "Ready"); First = ready; start = Ui.Button(Root, "开局", 1110, 664, 440, 72, Look.Brick, Start, 31, "Start");
-            Ui.Button(Root, "改资料", 1110, 752, 440, 56, Look.Night, Edit, 25);
+            Ui.Button(Root, "换动物、改名字", 1110, 752, 440, 56, Look.Night, Edit, 25, "Btn_改资料");
 
             count = Ui.Box(Root, "Countdown", 419, 278, 300, 300); Ui.Badge(count, "", 0, 0, 300).transform.parent.name = "Lamp"; countNum = count.GetComponentInChildren<Text>(); countNum.fontSize = 190; Ui.Rect(count, -70, 312, 440, 48, FlowStyle.Ink, 0, 6); Ui.Label(count, "有人离开或取消准备就会停", -70, 312, 440, 48, 23, FlowStyle.Cream, TextAnchor.MiddleCenter);
             App.Rooms.Changed += Refresh; Refresh();

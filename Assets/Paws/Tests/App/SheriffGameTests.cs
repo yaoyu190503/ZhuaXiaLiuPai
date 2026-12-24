@@ -23,6 +23,14 @@ namespace Paws.Tests.App
         [TestCase(HandAction.LowerHand, 1.93f, SheriffVerdict.Right)] [TestCase(HandAction.TouchNape, 2.1f, SheriffVerdict.Wrong)]
         public void CountsFromThePress_UntilHidden(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], R, a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
 
+        /// <summary>抓对了，那张牌要回到他自己手里。联机时哨声往回补一点，刚藏完的也要收回来。</summary>
+        [TestCase(1f, 0, SheriffVerdict.Right)] [TestCase(2.1f, .35, SheriffVerdict.Right)] [TestCase(2.1f, 0, SheriffVerdict.Wrong)] [TestCase(2.6f, .35, SheriffVerdict.Wrong)]
+        public void Caught_CardGoesBackToTheirHand(float at, double late, SheriffVerdict want)
+        {
+            var m = hands[2]; int id = m.Hand[2].Id; Carry(m, R, HandAction.TouchNape); Run(at); Assert.IsTrue(g.Blow(0, late)); ToPointing(); g.Accuse(2); Assert.AreEqual(want, g.Verdict); bool back = want == SheriffVerdict.Right; Assert.AreEqual(back ? id : 0, g.Returned); Assert.AreEqual(back, m.Hand.Any(c => c.Id == id)); Assert.AreEqual(back ? 7 : 6, m.Hand.Count); Assert.AreEqual(back ? 0 : 1, m.Hidden.Count); EveryCardOnce();
+            Run(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(0, g.Returned); Assert.AreEqual(back ? 7 : 6, m.Hand.Count);
+        }
+
         [Test] public void EmptyHand_ChinWithCard_AndSmoke_AreInnocent()
         {
             hands[1].Press(R, HandAction.TouchNape, false, 0); Run(1.2f); Assert.AreEqual(SheriffVerdict.Wrong, Judge(1)); Run(5); Carry(hands[2], L, HandAction.TouchChin); Run(1.2f); Assert.AreEqual(SheriffVerdict.Wrong, Judge(2)); Run(5);

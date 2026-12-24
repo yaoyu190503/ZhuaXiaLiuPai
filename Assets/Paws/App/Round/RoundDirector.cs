@@ -28,12 +28,15 @@ namespace Paws.App
         public RoundGame Game { get; private set; }
         public RoundView View { get; private set; }
         public RoleCards Roles { get; private set; }
+        /// <summary>右上角从正上方看桌面的小画面。</summary>
+        public TopView Top { get; private set; }
+        public Transform TableRoot => table.Root;
         public SheriffDirector Sheriff { get; private set; }
         public Camera Cam { get; private set; }
         /// <summary>陪练要不要自己打。截图时关掉。</summary>
         public bool AutoPlay = true;
         public int Me { get; private set; }
-        public bool MyTurn => Game.Phase == RoundPhase.Play && Game.Turn == Me;
+        public bool MyTurn => Game.Phase == RoundPhase.Play && !Game.Bell.On && Game.Turn == Me;
         /// <summary>联机：房主还在等人摆好牌桌，先别开始。</summary>
         public Func<bool> Hold; public bool Waiting => Hold != null ? Hold() : Game.Held;
         /// <summary>警长正在吹哨、指人或判定，回合停住。</summary>
@@ -42,10 +45,12 @@ namespace Paws.App
         public Vector3 PileAt => pile.Top.position;
         /// <summary>落桌声响过几次，检查用。</summary>
         public int Slaps { get; private set; }
+        /// <summary>铃响过几次，检查用。</summary>
+        public int Rings { get; private set; }
 
-        struct Cue { public float At, Volume, Pitch; public bool Down; }
+        struct Cue { public float At, Volume, Pitch; public bool Down; public AudioClip Clip; }
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, RoundBot> bots = new Dictionary<int, RoundBot>(); readonly List<Cue> cues = new List<Cue>(); readonly System.Random random = new System.Random(5);
-        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide; Action finish; float clock, over; bool blocked, skip, finished, online; int botSeed;
+        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide, ding, slap; Action finish; float clock, over; bool blocked, skip, finished, online; int botSeed;
 
         /// <summary>没有双手或警长（占位版）时打不了，返回 null。</summary>
         public static RoundDirector Create(Transform parent, ITableView table, TableSession s, IEnumerable<IHandsDriver> drivers, ISeatCamera cam, DrawPile stock, DrawPileView pile, SheriffDirector sheriff, Action finish)
@@ -58,9 +63,9 @@ namespace Paws.App
             table = t; pile = p; Sheriff = sheriff; finish = done; Me = s.LocalSeat; Cam = cam.Camera; foreach (var h in all) { hands[h.Setup.Seat] = h; h.Fan.HoldBack(); }
             Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
             foreach (int seat in hands.Keys) AddBot(seat);
-            speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide");
+            speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide"); ding = Resources.Load<AudioClip>("Paws/TableBell"); slap = Resources.Load<AudioClip>("Paws/PawSlap");
             Roles = new RoleCards(Game, t, Me, Cam.transform); View = new RoundView(this); sheriff.View.DockTag();
-            Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
+            Top = new TopView(Game, t, hands[Me].Setup.Rig.Seat(), View.Canvas); Game.Bell.Changed += Rang; Game.Bell.Slapped += Slapped; Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
             foreach (var h in hands.Values) h.Advance(0); View.Changed(Game.Phase); Refresh(0);
         }
 
@@ -79,6 +84,13 @@ namespace Paws.App
             View.Changed(p);
         }
 
+        // ---- 抢铃 ----
+        void Rang(BellPhase p) { View.Bell.Changed(p); if (p == BellPhase.Ready) MusicPlayer.Duck(.3f, Game.Bell.Wait + BellTiming.SlapSeconds); if (p == BellPhase.Slap) { Rings++; Cues(ding, 0, 1); } }
+        void Slapped(int seat) { hands[seat].Slap(); Cues(slap, HandsTuning.SlapDown, seat == Me ? 1 : .7f, .92f + .16f * (float)random.NextDouble()); }
+        /// <summary>本人按了空格。没到时候就提醒一句。</summary>
+        public bool Slap() { if (Game.Slap(Me) > 0) return true; if (Game.Bell.TimeOf(Me) < 0) View.Bell.Scold(); return false; }
+
+        void OnDestroy() => Top?.Dispose();
         void Update() { Read(Keyboard.current, Mouse.current); Advance(Mathf.Min(Time.deltaTime, .1f)); }
         void LateUpdate() => Refresh(Time.deltaTime);
 
@@ -92,6 +104,7 @@ namespace Paws.App
                 if (click && Roles.Hover >= 0) { Game.TakeRole(Me, Roles.Hover); return; }
                 if (k != null) for (int i = 0; i < Game.RoleCount; i++) if (k[Key.Digit1 + i].wasPressedThisFrame || k[Key.Numpad1 + i].wasPressedThisFrame) { Game.TakeRole(Me, i); return; }
             }
+            else if (Game.Phase == RoundPhase.Play && Game.Bell.On) { if (k != null && k.spaceKey.wasPressedThisFrame) Slap(); }
             else if (Game.Phase == RoundPhase.Play && !Paused)
             {
                 bool draw = k != null && k.eKey.wasPressedThisFrame; if (!draw && click) draw = OnPile(RayAt(m.position.ReadValue()));
@@ -108,13 +121,14 @@ namespace Paws.App
         {
             if (blocked && !online) return; clock += dt;
             if (!Paused && !Waiting) { if (AutoPlay) foreach (var b in bots) b.Value.Tick(dt, b.Key == Sheriff.Game.Sheriff); Game.Step(dt); }
-            for (int i = cues.Count - 1; i >= 0; i--) if (clock >= cues[i].At) { var c = cues[i]; cues.RemoveAt(i); if (c.Down) Slaps++; speaker.pitch = c.Pitch; speaker.PlayOneShot(c.Down ? down : slide, c.Volume * GameSettings.Current.Volume); }
+            for (int i = cues.Count - 1; i >= 0; i--) if (clock >= cues[i].At) { var c = cues[i]; cues.RemoveAt(i); if (c.Down) Slaps++; speaker.pitch = c.Pitch; speaker.PlayOneShot(c.Clip != null ? c.Clip : c.Down ? down : slide, c.Volume * GameSettings.Current.Volume); }
             if (Game.Phase == RoundPhase.Over) { over += dt; if (over > OverSeconds) Finish(); }
         }
         public void Refresh(float dt)
         {
-            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(c.Face.Number) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt);
+            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(c.Face.Number) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt); Top.Refresh(dt, Paused);
         }
+        void Cues(AudioClip clip, float after, float volume, float pitch = 1) => cues.Add(new Cue { At = clock + after, Clip = clip, Volume = volume, Pitch = pitch });
         void Sound(bool isDown, float after, float volume = 1) => cues.Add(new Cue { At = clock + after, Down = isDown, Volume = volume, Pitch = .94f + .12f * (float)random.NextDouble() });
         void Finish() { if (finished) return; finished = true; finish?.Invoke(); }
     }

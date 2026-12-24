@@ -8,7 +8,7 @@ namespace Paws.Hands
     /// <summary>一位玩家全部牌的位置：牌扇、夹在手里、飞行中、桌上。每张牌从头到尾是同一个物体。</summary>
     public sealed class FanView
     {
-        sealed class Item { public CardItem Card; public Transform T; public float Angle, Lift; public bool Placed; public Pose From, Pile; public float Fly = -1, Wait, Come = 1, Dim; public Renderer Skin; public Material[] Own, Public; public GameObject Label; }
+        sealed class Item { public CardItem Card; public Transform T; public float Angle, Lift; public bool Placed; public Pose From, Pile; public float Fly = -1, Wait, Come = 1, Dim, Flash = 99; public Renderer Skin; public Material[] Own, Public; public GameObject Label; }
 
         readonly HandsModel model; readonly ICharacterRig rig; readonly Transform pile, deck, root; readonly bool local;
         readonly Dictionary<int, Item> items = new Dictionary<int, Item>();
@@ -83,7 +83,7 @@ namespace Paws.Hands
                 var i = items[hand[n].Id]; float angle = (n - (hand.Count - 1) / 2f) * open, lift = !local ? 0 : model.Selected == i.Card ? HandsTuning.SelectLift : (Hover == i.Card.Id ? HandsTuning.HoverLift : 0) + (Fits != null && Fits(i.Card) ? HandsTuning.FitLift : 0);
                 if (!i.Placed) { i.Angle = angle; i.Lift = lift; i.Placed = true; }
                 i.Angle = To(i.Angle, angle, HandsTuning.FanStep * dt / .16f); i.Lift = To(i.Lift, lift, HandsTuning.SelectLift * dt / HandsTuning.LiftSeconds);
-                i.T.gameObject.SetActive(!Undealt); if (local) Shade(i, Fits != null && !Fits(i.Card) ? 1 : 0, dt); Place(i, (n - (hand.Count - 1) / 2f) * tight * Mathf.Lerp(1, HandsTuning.PocketGap, p), spread, R, i.Lift); if (i.Come < 1 && !Undealt) Fetch(i, dt);
+                i.T.gameObject.SetActive(!Undealt); if (local) Shade(i, Fits != null && !Fits(i.Card) ? 1 : 0, dt); Place(i, (n - (hand.Count - 1) / 2f) * tight * Mathf.Lerp(1, HandsTuning.PocketGap, p), spread, R, i.Lift); if (i.Come < 1 && !Undealt) Fetch(i, dt); if (i.Flash < HandsTuning.FlashSeconds) Rise(i, dt);
                 if (model.Selected == i.Card) { raised = i; raisedPos = i.T.localPosition; }
             }
             if (model.Selected == null) raised = null;
@@ -110,6 +110,10 @@ namespace Paws.Hands
             var flat = Quaternion.Slerp(i.From.rotation, rig.Root.rotation * Quaternion.Euler(-90, 0, 0), Ease(t / HandsTuning.DrawTurnFrom));   // 只在水平面里转，牌背一直朝上
             i.T.SetPositionAndRotation(Vector3.Lerp(p, slot, Ease((t - HandsTuning.DrawDrop) / (1 - HandsTuning.DrawDrop))), Quaternion.Slerp(flat, root.rotation, w) * Quaternion.Slerp(Quaternion.identity, i.T.localRotation, w));
         }
+
+        /// <summary>藏牌被抓：那张牌从牌扇里抽出来停一下，再插回去，大家都看得到它回到了手里。别人看到的还是牌背。</summary>
+        public void Flash(int id) { if (items.TryGetValue(id, out var i) && i.Fly < 0) i.Flash = -HandsTuning.FlashWait; }
+        void Rise(Item i, float dt) { i.Flash += dt; float t = i.Flash; i.T.position += i.T.up * (HandsTuning.FlashLift * Ease(t / .20f) * (1 - Ease((t - HandsTuning.FlashSeconds + .35f) / .35f))); }
 
         public Pose PoseOf(CardItem c) { var t = Of(c).T; return new Pose(t.position, t.rotation); }
         /// <summary>把一张牌从原来的位置移向 to，w=1 完全到位。</summary>

@@ -75,9 +75,11 @@ namespace Paws.App
             if (p == SheriffPhase.Pointing) { atMe = false; tip.color = FlowStyle.LampLight; Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.ShortOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
             if (p != SheriffPhase.Verdict) return;
             bool right = G.Verdict == SheriffVerdict.Right; wordBack.color = right ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, right ? "指对了" : G.Verdict == SheriffVerdict.Wrong ? "指错了" : "没指人"); string who = G.Target < 0 ? "" : dir.IsMe(G.Target) ? "你" : dir.NameOf(G.Target);
-            Put(reason, right ? who + (G.PassBadge ? dir.IsMe(G.Target) ? "被抓了现行，警徽归你了" : "被抓了现行，接过警徽" : "被抓了现行，牌退回手里") : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" + Fine : "时间到了，这次不算");
+            Put(reason, right ? who + "被抓了现行，" + (dir.IsMe(G.Target) && Caught != "" ? Caught + " 收回你手里" : "牌收回手里") + (!G.PassBadge ? "" : dir.IsMe(G.Target) ? "，警徽归你" : "，接过警徽") : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" + Fine : "时间到了，这次不算");
         }
 
+        /// <summary>自己被抓的是哪张牌，只有自己看得到名字。</summary>
+        string Caught { get { foreach (var c in G.Hands(G.Target).Hand) if (c.Id == G.Returned && c.Known) return c.Face.DisplayName; return ""; } }
         string Fine => G.Fined > 0 ? (dir.IsMe(G.Sheriff) ? "，罚你摸 " : "，警长罚摸 ") + G.Fined + " 张牌" : G.Pile != null && G.FineCards > 0 ? "，牌堆空了，这次不罚" : "";
 
         public void Refresh(float dt)
@@ -89,7 +91,7 @@ namespace Paws.App
                 case SheriffPhase.Watching:
                     if (tag.gameObject.activeSelf == G.Closed) tag.gameObject.SetActive(!G.Closed);
                     if (nudgeLeft > 0) { nudgeLeft -= dt; Put(tagText, nudge); }
-                    else Put(tagText, !dir.IsMe(G.Sheriff) ? "警长是 " + dir.NameOf(G.Sheriff) + "，当心你的手" : G.Cooldown > 0 ? "刚才没抓对，等一下才能再吹哨" : "你是警长　看到有人藏牌，马上按 空格"); break;
+                    else Put(tagText, !dir.IsMe(G.Sheriff) ? "警长是 " + dir.NameOf(G.Sheriff) + "，当心你的手" : G.Cooldown > 0 ? "刚才没抓对，等一下才能再吹哨" : "你是警长　看到有人藏牌，马上按 F"); break;
                 case SheriffPhase.Shout:
                     float t = G.Clock, pop = 1 - Mathf.Pow(1 - Mathf.Clamp01(t / PopSeconds), 3); bool calm = GameSettings.Current.ReduceShake; float hit = calm ? 0 : Shake * Mathf.Clamp01(1 - (t - PopSeconds) / .28f) * (t < PopSeconds ? 0 : 1);
                     bang.localScale = Vector3.one * (calm ? 1 : Mathf.Lerp(PopScale, 1, pop)); bang.anchoredPosition = new Vector2(Mathf.Sin(t * 95), Mathf.Cos(t * 121)) * hit; splashFade.alpha = Mathf.Min(Mathf.Clamp01(t / .05f), Mathf.Clamp01((SheriffTiming.ShoutSeconds - t) / FadeSeconds)); break;

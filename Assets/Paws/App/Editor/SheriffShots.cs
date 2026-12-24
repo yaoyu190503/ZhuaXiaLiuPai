@@ -27,6 +27,8 @@ namespace Paws.App.Editor
         [PawsShot("sheriff_c_right6")] static Camera Right6() => Aimed(6, 5, 5).Cam.Camera;
         [PawsShot("sheriff_c_left5")] static Camera Left5() => Aimed(5, 1, 1).Cam.Camera;
         [PawsShot("sheriff_d_right")] static Camera Right() => Done(Aimed(4, 2, 2), 2);
+        [PawsShot("sheriff_d_caught_a")] static Camera CaughtA() { var t = Blown(4, 0, 2); Run(t, 1.3f); t.Sheriff.Game.Accuse(0); Run(t, HandsTuning.FlashWait + .55f); return t.Cam.Camera; }
+        [PawsShot("sheriff_d_caught_b")] static Camera CaughtB() { var t = Blown(4, 1, 0); Run(t, 1.3f); t.Sheriff.Game.Accuse(1); Run(t, HandsTuning.FlashWait + .55f); return t.Cam.Camera; }
         [PawsShot("sheriff_d_wrong")] static Camera Wrong() => Done(Aimed(6, 2, 4), 4);
         static Camera Fined(TableScene t, int who, float wait) { t.Sheriff.Game.Accuse(who); Run(t, wait); t.PileView.Refresh(); return t.Cam.Camera; }
         [PawsShot("sheriff_g_fly")] static Camera FineFly() => Fined(Aimed(4, 2, 1), 1, 1.22f);

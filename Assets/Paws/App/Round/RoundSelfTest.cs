@@ -46,7 +46,9 @@ namespace Paws.App
         /// <summary>鼠标一动头也跟着转，所以边移边对。</summary>
         IEnumerator Aim(Func<Vector3> target, bool down = false) { for (int i = 0; i < 45; i++) { Vector2 p = D.Cam.WorldToScreenPoint(target()); yield return Point(Vector2.Lerp(at, p, .22f), down); } }
         IEnumerator Click(Func<Vector3> target) { yield return Aim(target); yield return Point(at, true); yield return Point(at, false); }
-        IEnumerator Until(Func<bool> done, float most) { for (float t = 0; !done() && t < most; t += Time.unscaledDeltaTime) yield return null; }
+        IEnumerator Until(Func<bool> done, float most, Action each = null) { for (float t = 0; !done() && t < most; t += Time.unscaledDeltaTime) { each?.Invoke(); yield return null; } }
+        /// <summary>等的时候要是有人打了响铃牌，替自己拍一下。</summary>
+        void AutoSlap() { if (G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .4f) G.Slap(0); }
         IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
         IEnumerator Table(int seats, int seed) { var s = TableSession.Default(seats); s.FullRound = true; s.Seed = seed; TableSession.Current = s; T = null; SceneManager.LoadScene(PawsScenes.Table); yield return null; yield return Until(() => { T = FindFirstObjectByType<TableScene>(); return D != null; }, 20); }
         /// <summary>抓住牌的左上角（数字那里，不会被旁边的牌挡住），拖到桌上松手。</summary>
@@ -60,30 +62,39 @@ namespace Paws.App
         IEnumerator Walk()
         {
             yield return Wait(.5f); yield return Table(4, 12); GameSettings.Current.Volume = .12f; Expect("开局先抽身份", D != null && G.Phase == RoundPhase.Roles && G.RoleCount == 4); yield return Point(Nobody, false); yield return Wait(1.0f); yield return Shot("抽身份");
-            yield return Tap(Key.Space); Expect("还没有警长，按空格没用", D.Sheriff.Game.Phase == SheriffPhase.Watching); int pick = Enumerable.Range(0, 4).First(i => G.TakenBy(i) < 0); yield return Click(() => D.Roles.CardAt(pick).position); Expect("点哪张就抽到哪张", G.SlotOf(0) == pick); yield return Wait(.4f); yield return Shot("抽好了");
+            yield return Tap(Key.F); Expect("还没有警长，按 F 没用", D.Sheriff.Game.Phase == SheriffPhase.Watching); int pick = Enumerable.Range(0, 4).First(i => G.TakenBy(i) < 0); yield return Click(() => D.Roles.CardAt(pick).position); Expect("点哪张就抽到哪张", G.SlotOf(0) == pick); yield return Wait(.4f); yield return Shot("抽好了");
             yield return Until(() => G.Phase == RoundPhase.Reveal, 20); Expect("大家都抽完，一起翻开", G.Phase == RoundPhase.Reveal); yield return Wait(1.2f); yield return Shot("翻开身份"); int boss = G.Sheriff; Expect("警徽摆到抽到警长的人面前，座位 " + (boss + 1), D.Sheriff.Game.Sheriff == boss);
             yield return Until(() => G.Phase == RoundPhase.Deal, 5); yield return Wait(1f); yield return Shot("发牌"); yield return Until(() => G.Phase == RoundPhase.Play, 5); Expect("警长先出牌", G.Turn == boss);
 
             // 等到轮到自己
             loud = 0; int before = G.Table.Count; yield return Until(() => G.Table.Count > before || D.MyTurn, 25); if (!D.MyTurn) { yield return Wait(.6f); Expect("陪练自己打出了一张，桌上是 " + G.Number, G.Table.Count > before && D.Slaps > 0); Expect("听得到牌声，音量 " + loud.ToString("0.000"), loud > .004f); yield return Shot("陪练出牌"); }
-            yield return Until(() => D.MyTurn && !D.Paused && G.CanPlay(0) && H(0).Model.Hand.Any(c => !G.Fits(c.Face.Number)), 90); Expect("轮到自己了，桌上是 " + G.Number, D.MyTurn); D.AutoPlay = false; foreach (var h in HandsController.All) h.AutoPerform = false; yield return Wait(.5f); yield return Shot("轮到你");
-            var m = H(0).Model; var bad = m.Hand.First(c => !G.Fits(c.Face.Number)); var good = m.Hand.First(c => G.Fits(c.Face.Number)); int had = m.Hand.Count; yield return Drag(bad, "拖了不能出的"); Expect("数字不挨着就退回来：" + m.TopText(), m.Hand.Count == had && D.MyTurn && m.TopText().Contains("只能接")); yield return Wait(.6f);
-            yield return Tap(Key.E); Expect("手里有能出的，不让摸", m.Hand.Count == had && D.MyTurn); yield return Shot("不让摸"); int slaps = D.Slaps; yield return Drag(good, "拖了能出的"); Expect("打出去了，轮到左手边", m.Hand.Count == had - 1 && G.Turn == D.Sheriff.Others[0] && G.Number == good.Face.Number); yield return Wait(.6f); Expect("落桌一声", D.Slaps == slaps + 1); yield return Shot("打出去了");
+            yield return Until(() => D.MyTurn && !D.Paused && G.CanPlay(0) && H(0).Model.Hand.Any(c => !G.Fits(c.Face.Number)) && H(0).Model.Hand.Any(c => G.Fits(c.Face.Number) && c.Face.Kind != CardKind.Bell), 90, AutoSlap); Expect("轮到自己了，桌上是 " + G.Number, D.MyTurn); D.AutoPlay = false; foreach (var h in HandsController.All) h.AutoPerform = false; yield return Wait(.5f); yield return Shot("轮到你");
+            var m = H(0).Model; var bad = m.Hand.First(c => !G.Fits(c.Face.Number)); var good = m.Hand.First(c => G.Fits(c.Face.Number) && c.Face.Kind != CardKind.Bell); int had = m.Hand.Count; yield return Drag(bad, "拖了不能出的"); Expect("数字不挨着就退回来：" + m.TopText(), m.Hand.Count == had && D.MyTurn && m.TopText().Contains("只能接")); yield return Wait(.6f);
+            yield return Tap(Key.E); Expect("手里有能出的，不让摸", m.Hand.Count == had && D.MyTurn); yield return Shot("不让摸"); int slaps = D.Slaps; yield return Drag(good, "拖了能出的"); Expect("打出去了，轮到左手边", m.Hand.Count == had - 1 && G.Turn == D.Sheriff.Others[0] && G.Number == good.Face.Number); yield return Wait(.6f); Expect("落桌一声", D.Slaps == slaps + 1); Expect("右上角的小画面拍着刚打出的 " + good.Face.DisplayName, D.Top.Shown && D.Top.Card == good); yield return Shot("打出去了"); loud = 0;
             yield return Tap(Key.E); Expect("没轮到不能摸", m.Hand.Count == had - 1);
 
             // 菜单里时间停住
             D.AutoPlay = true; yield return Tap(Key.Escape); yield return Wait(.2f); float left = G.Left; yield return Wait(1.2f); Expect("开着菜单，回合停住", D.InputBlocked && Mathf.Approximately(left, G.Left)); yield return Tap(Key.Escape); yield return Wait(.2f); Expect("关上菜单接着打", !D.InputBlocked);
+
+            // 抢铃：谁轮到时手里有接得上的响铃牌就打出来
+            Time.timeScale = 3; for (float t = 0; !G.Bell.On && t < 40; t += Time.unscaledDeltaTime) { if (G.Phase == RoundPhase.Play && !D.Paused && G.Clock > .3f && G.Turn >= 0 && !(D.MyTurn && G.Clock < .8f)) { var who = H(G.Turn).Model; var ring = who.Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Bell && G.Fits(c.Face.Number)) ?? (D.MyTurn ? who.Hand.FirstOrDefault(c => G.Fits(c.Face.Number)) : null); if (ring != null) who.PlayNow(ring, who.Now); else if (D.MyTurn) D.TryDraw(); } yield return null; }
+            Time.timeScale = 1; Expect("有人打出响铃牌", G.Bell.Phase == BellPhase.Ready); yield return Wait(.35f); yield return Tap(Key.Space); Expect("铃没响就按，不算", G.Bell.TimeOf(0) < 0); yield return Shot("准备抢铃"); loud = 0; int rings = D.Rings; yield return Until(() => G.Bell.Phase == BellPhase.Slap, 4); Expect("铃响了", G.Bell.Phase == BellPhase.Slap && D.Rings == rings + 1); yield return Wait(.12f); yield return Shot("铃响了"); yield return Wait(.1f); if (G.Bell.TooEarly) yield return Wait(.3f); yield return Tap(Key.Space); int ms = G.Bell.TimeOf(0); Expect("按空格拍到了，" + ms + " 毫秒", ms > 0); Expect("铃声听得到，音量 " + loud.ToString("0.000"), loud > .01f); yield return Shot("拍下去");
+            yield return Until(() => G.Bell.Phase == BellPhase.Result, 4); yield return Wait(.3f); yield return Shot("谁最慢"); int slow = G.Bell.Loser; Expect("最慢的是座位 " + (slow + 1) + "，多摸 1 张", slow >= 0 && G.Bell.Fined && G.Bell.Ranking().Last() == slow); yield return Until(() => !G.Bell.On, 5); Expect("抢完轮到下一位", G.Phase == RoundPhase.Play && !H(0).Model.Frozen);
 
             // 加快打完：自己有能出的就出，没有就按 E
             foreach (var h in HandsController.All) h.AutoPerform = true; Time.timeScale = 5; int mine = 0, drew = 0, turns = G.Turns; float worst = 0, asked = 0; bool drawShot = false;
             for (float t = 0; G.Phase != RoundPhase.Over && t < 100; t += Time.unscaledDeltaTime)
             {
                 worst = Mathf.Max(worst, Time.unscaledDeltaTime); if (D.Sheriff.Game.Phase == SheriffPhase.Pointing && D.Sheriff.IsMe(D.Sheriff.Game.Sheriff)) D.Sheriff.Game.Accuse(D.Sheriff.Others[0]);
+                AutoSlap();
                 if (D.MyTurn && !D.Paused && G.Clock > .5f && Time.unscaledTime > asked) { asked = Time.unscaledTime + .25f; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null) { if (m.PlayNow(c, m.Now)) mine++; } else { if (!drawShot) { drawShot = true; Time.timeScale = 1; yield return Wait(.3f); yield return Shot("该摸牌了"); int n = m.Hand.Count; yield return Tap(Key.E); Expect("没有能接的，按 E 摸到一张", m.Hand.Count == n + 1); yield return Wait(1.1f); yield return Shot("摸到一张"); Time.timeScale = 5; } else yield return Tap(Key.E); drew++; } }
                 yield return null;
             }
             Time.timeScale = 1; Expect("打到有人赢：座位 " + (G.Winner + 1) + "，一共 " + (G.Turns - turns) + " 个回合，自己出了 " + mine + " 张、摸了 " + drew + " 次", G.Phase == RoundPhase.Over && G.Winner >= 0 && H(G.Winner).Model.Hand.Count == 0); int all = T.Pile.Count + HandsController.All.Sum(h => h.Model.Total); Expect("80 张牌一张不少：" + all, all == 80); Say("最长一帧 " + (worst * 1000).ToString("0") + " 毫秒");
             yield return Wait(1.4f); yield return Shot("赢了"); int win = G.Winner; string name = D.Sheriff.NameOf(win); yield return Point(Nobody, true); yield return Point(Nobody, false); yield return Until(() => On("ResultPage"), 20); Expect("点一下就到结算页", On("ResultPage")); yield return Wait(1); yield return Shot("结算，赢家是" + name);
+
+            // 背景音乐：平时在放，抢铃和吹哨时压低，设置里能关
+            var song = MusicPlayer.Current; GameSettings.Current.Music = .25f; GameSettings.Current.Volume = 0; song.Quiet = false; yield return Wait(3.5f); loud = 0; yield return Wait(1.5f); float usual = loud; Expect("音乐在放，音量 " + usual.ToString("0.000"), song.Source.isPlaying && usual > .004f); float was = song.Source.time; MusicPlayer.Duck(.1f, 3); yield return Wait(.5f); loud = 0; yield return Wait(1.5f); Expect("该让位时压低，音量 " + loud.ToString("0.000"), loud < usual * .5f && song.Source.time > was); yield return Until(() => song.Level > .99f, 6); Expect("过后慢慢回来", song.Level > .99f); GameSettings.Current.Music = 0; yield return Wait(.8f); Expect("音量拉到底就停", !song.Source.isPlaying); song.Quiet = true; GameSettings.Current.Music = .5f; GameSettings.Current.Volume = .12f;
 
             // 6 人桌抽身份，抽到一半离开
             yield return Table(6, 5); yield return Point(Nobody, false); yield return Wait(2.2f); yield return Shot("6人抽身份"); Expect("6 人桌 6 张身份牌", G.RoleCount == 6 && HandsController.All.Count == 6); yield return Tap(Key.Digit3); yield return Until(() => G.Phase == RoundPhase.Play, 30); Expect("6 人桌也开打了", G.Phase == RoundPhase.Play); yield return Wait(2.5f); yield return Shot("6人开打");

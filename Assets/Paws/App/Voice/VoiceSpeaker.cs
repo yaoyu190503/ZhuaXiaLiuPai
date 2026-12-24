@@ -31,7 +31,7 @@ namespace Paws.App
         }
         void Update() { source.volume = GameSettings.Current.VoiceVolume; Move(); }
         /// <summary>嘴按正在放的声音张合。</summary>
-        public void Move() { if (mouth != null && Buffer.Playing) mouth.Say(Buffer.Loud, Buffer.Bright); }
+        public void Move() { if (Buffer.Playing && Buffer.Loud > .08f) MusicPlayer.Duck(.4f, .6f); if (mouth != null && Buffer.Playing) mouth.Say(Buffer.Loud, Buffer.Bright); }
 
         void OnAudioFilterRead(float[] data, int channels) => Mix(data, channels);
         /// <summary>在声音线程里跑。data 里本来是 1 乘上音量，再乘说话声。</summary>

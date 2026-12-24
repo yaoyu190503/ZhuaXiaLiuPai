@@ -56,7 +56,7 @@ namespace Paws.Core
         public TableHost(ITableWire link, IDictionary<int, HandsModel> models, IEnumerable<int> people, RoundGame game, SheriffGame law)
         {
             wire = link; hands = new SortedDictionary<int, HandsModel>(models); round = game; sheriff = law; foreach (int s in people) { friends[s] = new Friend(); Poses[s].Person = true; } foreach (var h in hands) sent[h.Key] = -1;
-            if (round != null) { round.Relabel = true; round.Drew += (seat, c) => drew.Add((seat, c != null)); round.Reshuffled += () => { shuffled = true; w.Clear().Byte(round.LastReshuffled.Count); foreach (int id in round.LastReshuffled) w.Byte(id); foreach (int g in wire.Here) if (!fresh.Contains(g)) wire.Send(g, TableMsg.Forget, w); }; }   // 编号一换就马上说，排在后面的牌才不会认错
+            if (round != null) { round.Relabel = true; round.Bell.Grace = BellTiming.Grace; round.Drew += (seat, c) => drew.Add((seat, c != null)); round.Reshuffled += () => { shuffled = true; w.Clear().Byte(round.LastReshuffled.Count); foreach (int id in round.LastReshuffled) w.Byte(id); foreach (int g in wire.Here) if (!fresh.Contains(g)) wire.Send(g, TableMsg.Forget, w); }; }   // 编号一换就马上说，排在后面的牌才不会认错
             foreach (int s in wire.Here) fresh.Add(s); wire.Got += Got; wire.Arrived += Arrived; wire.Left += Left;
         }
         public void Dispose() { wire.Got -= Got; wire.Arrived -= Arrived; wire.Left -= Left; }
@@ -72,7 +72,7 @@ namespace Paws.Core
                 case TableMsg.Hands:
                     int n = r.Byte(); for (int i = 0; i < n; i++) { int order = r.Int(); var op = HandOp.Read(r); if (op.At > m.Now + 60) throw new WireException("时间不对"); m.Do(op); f.Done = order; f.Clock = Math.Max(f.Clock, op.At); } f.Owes = true; f.Quiet = 0; break;
                 case TableMsg.Pose: double at = r.Double(); if (at > m.Now + 60) throw new WireException("时间不对"); if (at < m.Now - .1) f.Owes = true; f.Clock = Math.Max(f.Clock, at); f.Quiet = 0; Poses[seat] = SeatPose.Read(r); Poses[seat].Person = true; break;
-                case TableMsg.Ask: int what = r.Byte(), arg = r.Seat(); Ask(seat, m, what, arg); break;
+                case TableMsg.Ask: int what = r.Byte(), arg = r.Int(); Ask(seat, m, what, arg); break;
             }
         }
         void Ask(int seat, HandsModel m, int what, int arg)
@@ -81,6 +81,7 @@ namespace Paws.Core
             {
                 case (int)RoundGame.Wish.Take: if (begun) round?.TakeRole(seat, arg); break;
                 case (int)RoundGame.Wish.Draw: if (sheriff.Phase == SheriffPhase.Watching && m.Touch == null && !m.Carrying.HasValue) round?.Draw(seat); break;
+                case (int)RoundGame.Wish.Slap: round?.Bell.Report(seat, arg); break;
                 case (int)SheriffGame.Wish.Blow: sheriff.Blow(seat, TableTiming.LateMost); break;
                 case (int)SheriffGame.Wish.Aim: if (seat == sheriff.Sheriff) sheriff.AimAt(arg); break;
                 case (int)SheriffGame.Wish.Accuse: if (seat == sheriff.Sheriff) sheriff.Accuse(arg); break;
@@ -138,7 +139,7 @@ namespace Paws.Core
         }
         public void Dispose() { wire.Got -= Got; hands[me].Did = null; }
 
-        void Ask(int what, int arg) { SendMoves(); wire.Send(0, TableMsg.Ask, w.Clear().Byte(what).Seat(arg)); }   // 先把前面的操作发出去，房主看到的先后才对
+        void Ask(int what, int arg) { SendMoves(); wire.Send(0, TableMsg.Ask, w.Clear().Byte(what).Int(arg)); }   // 先把前面的操作发出去，房主看到的先后才对
 
         void Got(int seat, TableMsg kind, WireReader r)
         {

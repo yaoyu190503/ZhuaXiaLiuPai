@@ -55,6 +55,10 @@ namespace Paws.App
         bool MyChance { get { var m = M(Me); return G.Phase == RoundPhase.Play && G.Turn == Me && !T.Round.Paused && !m.Frozen && m.Touch == null && m.Flight == null && !m.Carrying.HasValue; } }
         /// <summary>不用鼠标，直接打一张能打的，没有就摸。走的是和鼠标一样的操作，一样会发给房主。</summary>
         void PlayQuick() { if (!MyChance) return; var m = M(Me); if (!G.CanPlay(Me)) { G.Draw(Me); return; } var c = m.Hand.First(x => G.Fits(x.Face.Number)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } }
+        /// <summary>平时有人打响铃牌，替自己拍一下，不耽误别的检查。专门查抢铃时关掉。</summary>
+        bool autoSlap = true; void LateUpdate() { if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
+        /// <summary>等到轮到真人、没人在抢铃：接下来十几秒没人出牌，手不会忽然被定住。</summary>
+        IEnumerator Calm() { for (float t = 0; t < 60; t += Time.unscaledDeltaTime) { bool person = G.Turn == 0 || G.Turn == 1; if (G.Phase == RoundPhase.Play && !G.Bell.On && person && G.Clock < 5 && !T.Round.Paused) yield break; if (person && G.Clock >= 5) PlayQuick(); yield return null; } }
         string Sum() => G.Winner + "|" + string.Join(",", G.Table.Select(c => c.Id + ":" + c.Face.ArtName)) + "|" + T.Pile.Count + "|" + string.Join(";", G.Seats.Select(s => string.Join(",", M(s).Hand.Select(c => c.Id)) + "/" + string.Join(",", M(s).Hidden.Select(c => c.Id))));
 
         IEnumerator EnterTable(string mark)
@@ -85,7 +89,7 @@ namespace Paws.App
 
             // 客人用真的键盘藏一张牌（末尾带着的那张），房主那边也要看到藏好了
             var guest = M(1); int hidden = 0;
-            if (!host) { yield return Until("手空着", () => !guest.Frozen && guest.Touch == null && !T.Round.Paused, 20); var c = guest.Hand[1]; guest.BeginTouch(c.Id, HandSide.Left, guest.Now); guest.EndTouch(false, guest.Now); Tell("hiding", ""); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D)); yield return Wait(1); yield return Shot("自己在藏牌"); yield return Wait(1.3f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.3f); Tell("hidden", guest.Hidden.Count.ToString()); }
+            yield return Calm(); if (!host) { yield return Until("手空着", () => !guest.Frozen && guest.Touch == null && !T.Round.Paused, 20); var c = guest.Hand[1]; guest.BeginTouch(c.Id, HandSide.Left, guest.Now); guest.EndTouch(false, guest.Now); Tell("hiding", ""); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D)); yield return Wait(1); yield return Shot("自己在藏牌"); yield return Wait(1.3f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.3f); Tell("hidden", guest.Hidden.Count.ToString()); }
             else { yield return Until("看得到朋友在做动作", () => guest[HandSide.Left].Action == HandAction.TouchNape, 30); yield return Wait(.8f); yield return Aim(() => T.Table.SeatRoot(1).TransformPoint(new Vector3(0, 1.15f, 0))); yield return Shot("看朋友藏牌"); yield return Until("他藏完了", () => Told("hidden") != null, 12); yield return Wait(.4f); int.TryParse(Told("hidden"), out hidden); Expect("藏了几张，两边一样 " + hidden, guest.Hidden.Count == hidden && hidden == 1); }
 
             // 用鼠标拖一张牌出去；对方看得到牌举起来
@@ -95,18 +99,28 @@ namespace Paws.App
                 int before = G.Table.Count; var m = M(Me); var c = m.Hand.Last(x => G.Fits(x.Face.Number)); yield return Aim(() => { var p = Mine.Fan.PoseOf(c); return p.position + p.rotation * new Vector3(-.030f, .045f, 0); }); yield return Point(at, true); var to = new Vector2(Screen.width * .5f, Screen.height * .6f); for (int i = 1; i <= 14; i++) yield return Point(Vector2.Lerp(at, to, .25f), true); yield return Wait(.5f); yield return Shot("拖着一张牌"); yield return Point(at, false); yield return Wait(.8f); Expect("拖出去打成了", m.Played.Contains(c) || G.Table.Contains(c)); yield return Shot("打出去以后");
             }
 
+            // 抢铃：手里有接得上的响铃牌就先打它。客人快、房主慢，两边看到的名次要一样
+            Tell("bell_ready_" + host, ""); yield return Until("两边都准备好抢铃", () => Told("bell_ready_" + !host) != null, 45); autoSlap = false;
+            for (float t = 0; !G.Bell.On && t < 60; t += Time.unscaledDeltaTime)
+            {
+                if (G.Phase == RoundPhase.Play && G.Clock > .4f && !T.Round.Paused) for (int s = 0; s < 4; s++) { if (s != G.Turn || (s != Me && !(host && s > 1))) continue; var who = M(s); var ring = who.Hand.FirstOrDefault(c => c.Known && c.Face.Kind == CardKind.Bell && G.Fits(c.Face.Number)); if (ring != null && !who.Frozen && who.Touch == null && !who.Carrying.HasValue) { if (s == Me) { who.BeginTouch(ring.Id, HandSide.Right, who.Now); who.BeginDrag(who.Now); who.EndTouch(true, who.Now); } else who.PlayNow(ring, who.Now); } else if (s == Me) PlayQuick(); }
+                yield return null;
+            }
+            Expect("有人打出响铃牌", G.Bell.On); yield return Wait(.3f); yield return Shot("准备抢铃"); yield return Until("铃响了", () => G.Bell.Phase == BellPhase.Slap, 5); yield return Until("看准了再拍", () => G.Bell.Clock > (host ? .95f : .22f) || G.Bell.Phase != BellPhase.Slap, 3); yield return Tap(Key.Space); Expect("拍到了，" + G.Bell.TimeOf(Me) + " 毫秒", G.Bell.TimeOf(Me) > 0); yield return Shot("拍下去");
+            yield return Until("亮名次", () => G.Bell.Phase == BellPhase.Result, 5); int slow = G.Bell.Loser; string rank = slow + "|" + string.Join(",", G.Seats.Select(s => G.Bell.TimeOf(s))); Tell("bell_" + host, rank); Expect("房主最慢（或者哪位没拍）：" + rank, slow == 0 || (slow > 1 && G.Bell.TimeOf(slow) < 0)); yield return Wait(.3f); yield return Shot("名次"); yield return Until("两边名次一样", () => Told("bell_" + !host) == rank, 5); yield return Until("抢完接着打", () => !G.Bell.On, 6); autoSlap = true;
+
             // 房主藏牌，客人当警长，看到了就吹哨、指房主。两边都要听到哨、看到判定，警徽交给房主
             Tell("caught_ready_" + host, ""); yield return Until("两边都准备好抓人", () => Told("caught_ready_" + !host) != null, 45); var law = T.Sheriff.Game; var thief = M(0);
             if (host)
             {
-                yield return Until("手空着", () => !thief.Frozen && thief.Touch == null && !T.Round.Paused, 20); var c = thief.Hand[1]; thief.BeginTouch(c.Id, HandSide.Left, thief.Now); thief.EndTouch(false, thief.Now); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D));
+                yield return Calm(); yield return Until("手空着", () => !thief.Frozen && thief.Touch == null && !T.Round.Paused, 20); var c = thief.Hand[1]; thief.BeginTouch(c.Id, HandSide.Left, thief.Now); thief.EndTouch(false, thief.Now); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift)); yield return Wait(.1f); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.LeftShift, Key.D));
                 yield return Until("被哨声打断", () => law.Phase == SheriffPhase.Shout, 4); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Shot("被抓现场");
             }
             else
             {
-                yield return Until("看到房主在藏牌", () => thief[HandSide.Left].Hides, 30); yield return Wait(.5f); Expect("能吹哨", law.CanBlow(Me)); yield return Tap(Key.Space); yield return Until("哨响了", () => law.Phase == SheriffPhase.Shout, 3); yield return Until("可以指人", () => law.Phase == SheriffPhase.Pointing, 4); yield return Aim(() => T.Table.SeatRoot(0).TransformPoint(new Vector3(0, 1.2f, 0))); yield return Shot("我在指人"); yield return Tap(Key.Digit1 + T.Sheriff.Others.IndexOf(0));
+                yield return Until("看到房主在藏牌", () => thief[HandSide.Left].Hides, 30); yield return Wait(.5f); Expect("能吹哨", law.CanBlow(Me)); yield return Tap(Key.F); yield return Until("哨响了", () => law.Phase == SheriffPhase.Shout, 3); yield return Until("可以指人", () => law.Phase == SheriffPhase.Pointing, 4); yield return Aim(() => T.Table.SeatRoot(0).TransformPoint(new Vector3(0, 1.2f, 0))); yield return Shot("我在指人"); yield return Tap(Key.Digit1 + T.Sheriff.Others.IndexOf(0));
             }
-            yield return Until("判了：指对了", () => law.Phase == SheriffPhase.Verdict && law.Verdict == SheriffVerdict.Right && law.Target == 0, 9); yield return Wait(.4f); yield return Shot("判完"); yield return Until("警徽到了房主面前", () => law.Sheriff == 0 && law.Phase == SheriffPhase.Watching, 8);
+            yield return Until("判了：指对了", () => law.Phase == SheriffPhase.Verdict && law.Verdict == SheriffVerdict.Right && law.Target == 0, 9); Expect("被抓的牌回到房主手里", law.Returned > 0 && thief.Hand.Any(c => c.Id == law.Returned)); yield return Wait(.4f); yield return Shot("判完"); yield return Until("警徽到了房主面前", () => law.Sheriff == 0 && law.Phase == SheriffPhase.Watching, 8);
             Say("延迟 " + app.Rooms.GetType().Name + " " + ((NetRoomService)app.Rooms).Ping + " 毫秒");
 
             // 两边都加快打完

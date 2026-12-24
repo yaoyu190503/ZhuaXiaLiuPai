@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Paws.Tests.App
 {
-    /// <summary>整张牌桌摆出来，用虚拟键鼠按空格、指人，看画面和手有没有跟上。</summary>
+    /// <summary>整张牌桌摆出来，用虚拟键鼠按 F、指人，看画面和手有没有跟上。</summary>
     public class SheriffTableTests
     {
         const string EditModeKeys = "RUN_PLAYER_UPDATES_IN_EDIT_MODE"; const float Dt = 1f / 60;
@@ -33,12 +33,12 @@ namespace Paws.Tests.App
         [Test] public void SpaceThenClick_CatchesTheHider([Values(4, 5, 6)] int seats)
         {
             Sit(seats); int who = d.Others.First(s => d.View.OnScreen(s, out var m, out _) && m.x > .1f && m.x < .9f); Hide(who); Wait(1.2f); Assert.IsTrue(Seen("Tag")); Assert.IsTrue(Panel);
-            Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); Assert.IsTrue(Seen("Splash")); Wait(.5f); Assert.IsFalse(Panel, "叫停时不显示按键面板"); foreach (HandsController h in t.Hands) Assert.AreEqual(HandAction.None, h.Model[HandSide.Right].Action);
+            Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); Assert.IsTrue(Seen("Splash")); Wait(.5f); Assert.IsFalse(Panel, "叫停时不显示按键面板"); foreach (HandsController h in t.Hands) Assert.AreEqual(HandAction.None, h.Model[HandSide.Right].Action);
             Wait(.8f); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.IsTrue(Seen("Point")); Assert.IsFalse(Seen("Splash")); Assert.IsFalse(Seen("Ring"));
             d.View.OnScreen(who, out var mid, out var size); var cam = t.Cam.Camera; Point(cam.ViewportToScreenPoint(mid), false); Assert.AreEqual(who, d.Game.Aim); Assert.IsTrue(Seen("Ring")); Point(cam.ViewportToScreenPoint(mid - new Vector2(0, size.y * .5f)), false); Assert.AreEqual(who, d.Game.Aim);
             Wait(.5f); Pointed(who); Point(at, true); Point(at, false); Assert.AreEqual(SheriffVerdict.Right, d.Game.Verdict); Assert.IsTrue(Seen("Verdict")); Assert.AreEqual(1, d.CaughtRight);
             Wait(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Assert.IsTrue(Panel); Assert.IsFalse(Seen("Ring")); var p = H(0).Setup.Rig.Arm(HandSide.Right).Fingers[0]; Assert.AreEqual(Vector3.one, p.localScale, "食指缩回来");
-            Assert.AreEqual(who, d.Game.Sheriff, "警徽交给被抓的人"); Assert.AreSame(t.Table.SeatRoot(who), t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge").parent); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase, "交出去就不能再吹哨");
+            Assert.AreEqual(who, d.Game.Sheriff, "警徽交给被抓的人"); Assert.AreSame(t.Table.SeatRoot(who), t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge").parent); Tap(Key.F); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase, "交出去就不能再吹哨");
         }
 
         /// <summary>警长的食指真的朝着那个人，手臂不穿过自己的头。</summary>
@@ -59,7 +59,7 @@ namespace Paws.Tests.App
         [Test] public void NumberKeys_GoFromLeftToRight([Values(4, 5, 6)] int seats, [Values(0, 2)] int me)
         {
             Sit(seats, -1, me); Assert.AreEqual(seats - 1, d.Others.Count); var root = d.RootOf(me); float last = -180; foreach (int s in d.Others) { var p = root.InverseTransformPoint(d.RootOf(s).position); float a = Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg; Assert.Greater(a, last); last = a; }
-            Tap(Key.Space); Wait(SheriffTiming.ShoutSeconds + .1f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
+            Tap(Key.F); Wait(SheriffTiming.ShoutSeconds + .1f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
         }
 
         [Test] public void Wrong_FliesACardFromThePile([Values(4, 5, 6)] int seats, [Values(false, true)] bool mine)
@@ -77,13 +77,13 @@ namespace Paws.Tests.App
 
         [Test] public void Menu_StopsTheClock_AndKeysDoNothing()
         {
-            Sit(4); Tap(Key.Space); Wait(SheriffTiming.ShoutSeconds + .1f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);
+            Sit(4); Tap(Key.F); Wait(SheriffTiming.ShoutSeconds + .1f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);
         }
-        [Test] public void SpaceThatClosedTheMenu_DoesNotBlow() { Sit(4); d.InputBlocked = true; Frame(); d.InputBlocked = false; Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); }
+        [Test] public void KeyThatClosedTheMenu_DoesNotBlow() { Sit(4); d.InputBlocked = true; Frame(); d.InputBlocked = false; Tap(Key.F); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); }
 
         [Test] public void OrdinaryPlayer_CannotBlow_ButSeesItAll()
         {
-            Sit(4, 2); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Hide(0); Wait(1.2f); d.Game.Blow(2); Frame(); Assert.IsTrue(Seen("Splash")); Assert.IsTrue(H(0).Model.Frozen); Wait(1.3f); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase, "不是警长，按数字键没用");
+            Sit(4, 2); Tap(Key.F); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Hide(0); Wait(1.2f); d.Game.Blow(2); Frame(); Assert.IsTrue(Seen("Splash")); Assert.IsTrue(H(0).Model.Frozen); Wait(1.3f); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase, "不是警长，按数字键没用");
             for (int i = 0; i < 300 && d.Game.Phase == SheriffPhase.Pointing; i++) Frame(); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "陪练警长自己会指"); Assert.AreEqual(0, d.CaughtRight + d.CaughtWrong);
         }
         [Test] public void PointedAtMe_SaysSo()
@@ -94,10 +94,21 @@ namespace Paws.Tests.App
         [Test] public void Badge_StandsInFrontOfTheSheriff() { Sit(5); var b = t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge"); Assert.AreSame(t.Table.SeatRoot(0), b.parent); Tap(Key.F2); Assert.AreEqual(1, d.Game.Sheriff); Assert.AreSame(t.Table.SeatRoot(1), b.parent); Tap(Key.F2); Assert.AreEqual(0, d.Game.Sheriff, "再按一下要回来"); }
         [Test] public void Caught_MakesMeTheSheriff()
         {
-            Sit(4, 2); Hide(0); Wait(1.2f); d.Game.Blow(2); d.Game.Step(2); d.Game.Accuse(0); d.View.Refresh(Dt); Assert.IsTrue(d.GetComponentsInChildren<UnityEngine.UI.Text>().Any(x => x.text.Contains("警徽归你了"))); Wait(SheriffTiming.VerdictSeconds + .1f);
-            Assert.AreEqual(0, d.Game.Sheriff); Assert.AreEqual(7, H(0).Model.Hand.Count); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase, "接过警徽马上能吹哨");
+            Sit(4, 2); Hide(0); Wait(1.2f); d.Game.Blow(2); d.Game.Step(2); d.Game.Accuse(0); d.View.Refresh(Dt); Assert.IsTrue(d.GetComponentsInChildren<UnityEngine.UI.Text>().Any(x => x.text.Contains("收回你手里，警徽归你"))); Wait(SheriffTiming.VerdictSeconds + .1f);
+            Assert.AreEqual(0, d.Game.Sheriff); Assert.AreEqual(7, H(0).Model.Hand.Count); Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase, "接过警徽马上能吹哨");
         }
 
+        /// <summary>背景音乐：长度、响度、左右声道、首尾接得上。</summary>
+        [Test] public void Music_LoopsCleanly()
+        {
+            var c = Resources.Load<AudioClip>("Paws/Music/AfterHours"); Assert.IsNotNull(c); Assert.AreEqual(2, c.channels); Assert.That(c.length, Is.InRange(120f, 240f)); var raw = System.IO.File.ReadAllBytes(System.IO.Path.Combine(Application.dataPath, "Paws/Shared/Resources/Paws/Music/AfterHours.wav")); var s = new float[(raw.Length - 44) / 2]; for (int i = 0; i < s.Length; i++) s[i] = System.BitConverter.ToInt16(raw, 44 + i * 2) / 32768f; int rate = c.frequency; Assert.AreEqual(s.Length / 2f / rate, c.length, .05f); float Rms(int from, int n) { double a = 0; for (int i = from; i < from + n; i++) a += s[i] * s[i]; return (float)System.Math.Sqrt(a / n); }
+            Assert.Less(s.Max(x => Mathf.Abs(x)), .97f, "不破音"); Assert.That(Rms(0, s.Length), Is.InRange(.07f, .16f), "不大不小"); int w = rate * 2; var each = Enumerable.Range(0, s.Length / w).Select(k => Rms(k * w, w)).ToList(); Assert.Greater(each.Min(), .015f, "中间没有断开"); Assert.Greater(Rms(s.Length - rate / 5 * 2, rate / 5 * 2), .02f, "结尾没有停下来，直接接回开头");
+            float jump = 0; for (int i = 2; i < rate * 20; i++) jump = Mathf.Max(jump, Mathf.Abs(s[i] - s[i - 2])); for (int ch = 0; ch < 2; ch++) Assert.LessOrEqual(Mathf.Abs(s[ch] - s[s.Length - 2 + ch]), jump * 1.5f, "接缝没有啪的一声");
+        }
+        [Test] public void Bell_And_Slap_AreClean()
+        {
+            foreach (string n in new[] { "TableBell", "PawSlap", "ButtonPop" }) { var c = Resources.Load<AudioClip>("Paws/" + n); Assert.IsNotNull(c, n); var s = new float[c.samples * c.channels]; Assert.IsTrue(c.GetData(s, 0)); Assert.That(s.Max(x => Mathf.Abs(x)), Is.InRange(.5f, .95f)); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f); int peak = System.Array.FindIndex(s, x => Mathf.Abs(x) > .4f); Assert.Less(peak / (float)c.frequency, .02f, n + " 一放就响，不能拖"); }
+        }
         [Test] public void Whistle_SoundsLikeOne()
         {
             var c = Whistle.Clip; Assert.IsNotNull(c); Assert.AreEqual(1, c.channels); int rate = c.frequency; var s = new float[c.samples]; Assert.IsTrue(c.GetData(s, 0)); float peak = s.Max(x => Mathf.Abs(x));

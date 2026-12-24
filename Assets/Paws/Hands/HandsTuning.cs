@@ -58,6 +58,16 @@ namespace Paws.Hands
         /// <summary>指人时食指、其余三指、拇指各弯多少度；食指伸长几倍，爪子短，伸长一点才看得出在指谁。</summary>
         public const float PointIndex = -9f, PointCurl = 138f, PointThumb = 62f, PointLong = 1.32f;
 
+        // ── 抢铃拍桌 ──
+        /// <summary>按下空格多久手拍到桌面、停到什么时候、什么时候收回来。抬起多高再拍下去。</summary>
+        public const float SlapDown = .085f, SlapHold = .50f, SlapBack = .90f, SlapHigh = .10f;
+        /// <summary>拍在自己面前哪里（右手，掌心）。</summary>
+        public static readonly Vector3 SlapAt = new Vector3(.205f, .748f, .520f);
+
+        // ── 被抓的牌收回来 ──
+        /// <summary>判对以后等多久抽出来、抽出多高、整个过程多久。</summary>
+        public const float FlashWait = .30f, FlashLift = .088f, FlashSeconds = 1.75f;
+
         // ── 出牌 ──
         /// <summary>屏幕高度的几成以上算桌面，松手就打出。</summary>
         public const float DropLine = 0.38f;

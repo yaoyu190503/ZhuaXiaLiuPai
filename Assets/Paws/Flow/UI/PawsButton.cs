@@ -22,6 +22,8 @@ namespace Paws.Flow
         protected override void OnEnable() { live.Add(this); base.OnEnable(); }
         protected override void OnDisable() { live.Remove(this); base.OnDisable(); }
         protected override void DoStateTransition(SelectionState state, bool instant) { last = state; Repaint(); }
+        /// <summary>鼠标滑进来“啵”一声。换页时按钮自己出现在鼠标底下不算，按不了的也不响。</summary>
+        public override void OnPointerEnter(PointerEventData e) { base.OnPointerEnter(e); if (e.delta.sqrMagnitude > 0 && IsInteractable()) UiSounds.Pop(); }
         // 鼠标点过之后不留焦点框，也不让空格误触上一次点的按钮
         public override void OnPointerClick(PointerEventData e) { base.OnPointerClick(e); if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == gameObject) EventSystem.current.SetSelectedGameObject(null); }
 

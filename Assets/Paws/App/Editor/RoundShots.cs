@@ -18,14 +18,25 @@ namespace Paws.App.Editor
         /// <summary>抽好身份，让 sheriff 号座位当警长。</summary>
         static TableScene Open(int seats, int sheriff, float after = 0)
         {
-            var t = Make(seats); int slot = Enumerable.Range(0, seats).First(G(t).IsSheriffCard); G(t).TakeRole(sheriff, slot); foreach (int s in G(t).Seats) if (s != sheriff) G(t).TakeAnyRole(s); Run(t, after > 0 ? after : RoundTiming.RevealSeconds + RoundTiming.DealSeconds + .3f); return t;
+            var t = Make(seats, 20261224 + shift); int slot = Enumerable.Range(0, seats).First(G(t).IsSheriffCard); G(t).TakeRole(sheriff, slot); foreach (int s in G(t).Seats) if (s != sheriff) G(t).TakeAnyRole(s); Run(t, after > 0 ? after : RoundTiming.RevealSeconds + RoundTiming.DealSeconds + .3f); return t;
         }
         /// <summary>轮到谁就替谁打一张，number 是 0 就随便。</summary>
         static bool Play(TableScene t, int number = 0, float wait = .7f)
         {
-            int s = G(t).Turn; var m = H(t, s).Model; var c = m.Hand.FirstOrDefault(x => G(t).Fits(x.Face.Number) && (number == 0 || x.Face.Number == number)); bool did = c != null && m.PlayNow(c, m.Now); if (!did) G(t).Draw(s); Run(t, wait); return did;
+            int s = G(t).Turn; var m = H(t, s).Model; var c = m.Hand.FirstOrDefault(x => G(t).Fits(x.Face.Number) && (number == 0 || x.Face.Number == number)); bool did = c != null && m.PlayNow(c, m.Now); if (!did) G(t).Draw(s); Run(t, wait); while (G(t).Bell.On) Run(t, .2f); return did;
         }
-        static Camera Cam(TableScene t) => t.Cam.Camera;
+        static Camera Cam(TableScene t) { t.Round.Refresh(0); if (t.Round.Top.Shown) t.Round.Top.Shoot(); return t.Cam.Camera; }
+        /// <summary>打到响铃牌落桌。from 是谁打的，-1 随便；后面自己推进时间。</summary>
+        static TableScene Rung(int seats, int from, int me = 0)
+        {
+            for (int seed = 1; ; seed++)
+            {
+                var t = Open(seats, from); var m = H(t, from).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Bell); if (c == null) { Object.DestroyImmediate(t.gameObject); shift++; continue; } shift = 0; m.PlayNow(c, m.Now); Run(t, .7f); return t;
+            }
+        }
+        static int shift;
+        static void ToRing(TableScene t) { while (G(t).Bell.Phase == BellPhase.Ready) Run(t, Dt); }
+        static void Slap(TableScene t, params int[] ms) { for (int i = 0; i < ms.Length; i++) if (ms[i] > 0) G(t).SlapFor(i, ms[i]); }
 
         [PawsShot("round_a_roles4")] static Camera Roles4() { var t = Make(4); t.Round.Roles.Hover = 1; Run(t, .3f); return Cam(t); }
         [PawsShot("round_a_roles6")] static Camera Roles6() { var t = Make(6); G(t).TakeRole(2, 4); G(t).TakeRole(5, 0); Run(t, .9f); return Cam(t); }
@@ -41,6 +52,13 @@ namespace Paws.App.Editor
         [PawsShot("round_e_mine")] static Camera Mine() { var t = Open(4, 0); for (int i = 0; i < 40 && !(t.Round.MyTurn && i > 3 && G(t).CanPlay(0) && G(t).Number > 0); i++) Play(t, 0, .5f); Run(t, 1.6f); return Cam(t); }
         [PawsShot("round_e_draw")] static Camera MustDraw() { var t = Open(4, 1); for (int k = 0; k < 60; k++) { if (t.Round.MyTurn && !G(t).CanPlay(0)) break; Play(t, 0, .3f); } Run(t, 1.5f); return Cam(t); }
         [PawsShot("round_e_wrong")] static Camera Wrong() { var t = Open(4, 1); for (int i = 0; i < 8 && !t.Round.MyTurn; i++) Play(t, 0, .4f); Run(t, 1.4f); var m = H(t, 0).Model; var c = m.Hand.First(x => !G(t).Fits(x.Face.Number)); m.BeginTouch(c.Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); H(t, 0).DragTarget = HandsInput.DragPose(Cam(t), H(t, 0).Setup.Rig.Root, new Vector2(.56f, .55f), HandSide.Right); m.DropReady = true; Run(t, .3f); return Cam(t); }
+        [PawsShot("round_h_bell_ready")] static Camera BellReady() => Cam(Rung(4, 2));
+        [PawsShot("round_h_bell_ready6")] static Camera BellReady6() => Cam(Rung(6, 0));
+        [PawsShot("round_h_bell_ring")] static Camera BellRing() { var t = Rung(4, 2); ToRing(t); Run(t, .15f); return Cam(t); }
+        [PawsShot("round_h_bell_slap")] static Camera BellSlap() { var t = Rung(4, 2); ToRing(t); Run(t, .3f); Slap(t, 281, 0, 300); Run(t, .16f); return Cam(t); }
+        [PawsShot("round_h_bell_side")] static Camera BellSide() { var t = Rung(4, 2); ToRing(t); Run(t, .3f); Slap(t, 281, 290, 300); Run(t, .2f); Cam(t).enabled = false; H(t, 0).Setup.Rig.SetFirstPerson(false); H(t, 0).ShowPublic(true); var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = new Vector3(1.05f, 1.75f, -1.1f); c.transform.LookAt(new Vector3(0, .85f, 0)); c.fieldOfView = 52; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.08f, .09f, .13f); return c; }
+        [PawsShot("round_h_bell_lost")] static Camera BellLost() { var t = Rung(4, 2); ToRing(t); Run(t, .7f); Slap(t, 655, 402, 381, 610); Run(t, .7f); return Cam(t); }
+        [PawsShot("round_h_bell_won6")] static Camera BellWon6() { var t = Rung(6, 3); ToRing(t); Run(t, .9f); Slap(t, 288, 402, 381, 610, 873, 455); Run(t, .7f); return Cam(t); }
         [PawsShot("round_f_top")] static Camera Top()
         {
             var t = Open(5, 1); for (int i = 0; i < 9; i++) Play(t, 0, .5f); Cam(t).enabled = false; H(t, 0).Setup.Rig.SetFirstPerson(false); H(t, 0).ShowPublic(true);

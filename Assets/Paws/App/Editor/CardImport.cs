@@ -6,7 +6,14 @@ namespace Paws.App.Editor
     /// <summary>牌面图片放进 Resources/Paws/Cards 就自动套用这套导入设置，不用手动调。</summary>
     sealed class CardImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 4;
+        /// <summary>音乐很长，打包时压缩；哨声、铃声、牌声那些短的保持原样，一叫就响。</summary>
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.Contains("Resources/Paws/")) return; var a = (AudioImporter)assetImporter; bool song = assetPath.Contains("/Music/"); a.forceToMono = false; a.loadInBackground = song; var s = a.defaultSampleSettings; s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate; s.preloadAudioData = true;
+            if (!song) { s.loadType = AudioClipLoadType.DecompressOnLoad; s.compressionFormat = AudioCompressionFormat.PCM; s.quality = 1; a.defaultSampleSettings = s; return; }
+            s.loadType = AudioClipLoadType.CompressedInMemory; s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = .62f; a.defaultSampleSettings = s;
+        }
         void OnPreprocessTexture()
         {
             if (!assetPath.Contains("Resources/Paws/Cards/")) return;

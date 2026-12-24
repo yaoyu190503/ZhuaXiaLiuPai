@@ -18,7 +18,7 @@ namespace Paws.Core
         const double ConnectSeconds = 6, HelloSeconds = 6, PingEvery = 1, SilentSeconds = 25, PokeEvery = .5, KeepPoke = 5;
         const int PokeTries = 12;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 1;
+        public const int Version = 2;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;

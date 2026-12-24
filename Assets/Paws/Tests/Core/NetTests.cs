@@ -154,10 +154,25 @@ namespace Paws.Tests.Core
             m.BeginTouch(m.Hand[0].Id, HandSide.Right, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandSide.Right, HandAction.LowerHand, true, m.Now)); Run(net, all, 1.95f); Assert.IsTrue(all[1].Hands[0].IsCatchable(HandSide.Right), "客人看到的还在藏"); Assert.IsTrue(all[1].Sheriff.Blow(1)); Assert.AreEqual(SheriffPhase.Watching, all[1].Sheriff.Phase, "等房主说了算");
             Run(net, all, .3f); Assert.AreEqual(SheriffPhase.Shout, all[1].Sheriff.Phase); Assert.IsTrue(all[1].Hands[1].Frozen); Run(net, all, 1.4f); Assert.AreEqual(SheriffPhase.Pointing, all[1].Sheriff.Phase); all[1].Sheriff.AimAt(0); Assert.AreEqual(0, all[1].Sheriff.Aim); Run(net, all, .3f); Assert.AreEqual(0, host.Sheriff.Aim); all[1].Sheriff.Accuse(0); Run(net, all, .3f); Assert.AreEqual(SheriffVerdict.Right, host.Sheriff.Verdict); Assert.AreEqual(SheriffVerdict.Right, all[1].Sheriff.Verdict); Run(net, all, 3); Assert.AreEqual(0, all[1].Sheriff.Sheriff, "警徽换人"); Same(all);
         }
+        /// <summary>客人先拍，可他的消息因为延迟更晚才到房主那里：还是算他快。</summary>
+        [Test] public void Bell_IsFair_WhateverTheLag([Values(0f, .12f, .28f)] float lag)
+        {
+            Cable net; Desk[] all; CardItem bell; int from; do { net = new Cable(1, 2) { Lag = lag }; all = Table(net, 4, false, false); Run(net, all, 25); from = all[0].Round.Turn; bell = all[0].Hands[from].Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Bell && all[0].Round.Fits(c.Face.Number)); } while (bell == null || all[0].Round.Bell.On || !all[0].Hands[from].PlayNow(bell, all[0].Hands[from].Now));
+            int turn = all[0].Round.Turns; var host = all[0].Round.Bell; Run(net, all, lag + .2f); foreach (var d in all) Assert.AreEqual(BellPhase.Ready, d.Round.Bell.Phase, "大家都知道要抢铃了"); int[] at = { 300, 200, 250 }; bool[] done = new bool[3]; int before = all[0].Hands[0].Hand.Count;
+            Run(net, all, 6, () => { for (int i = 0; i < 3; i++) { var b = all[i].Round.Bell; if (!done[i] && b.Phase == BellPhase.Slap && b.Clock * 1000 >= at[i]) { done[i] = true; Assert.Greater(all[i].Round.Slap(i), 0); } } if (host.Phase == BellPhase.Slap && host.TimeOf(3) < 0) all[0].Round.SlapFor(3, 210); });
+            Assert.IsFalse(host.On); Assert.AreEqual(1, host.Count); foreach (var d in all) { var b = d.Round.Bell; Assert.IsTrue(b.TimeOf(1) < b.TimeOf(2) && b.TimeOf(2) < b.TimeOf(0), "按快的排前面"); Assert.AreEqual(0, b.Loser, "房主最慢，罚他"); Assert.IsTrue(b.Fined); Assert.That(b.TimeOf(1), Is.InRange(200, 240)); }
+            Assert.AreEqual(before + 1, all[0].Hands[0].Hand.Count); Assert.AreEqual(turn + 1, all[1].Round.Turns); Same(all);
+        }
+        /// <summary>有位客人半天没消息：别人不会一直等着，他算没拍。</summary>
+        [Test] public void Bell_DoesNotWaitForever()
+        {
+            Cable net; Desk[] all; CardItem bell; int from; do { net = new Cable(1) { Lag = .05 }; all = Table(net, 4, false, false); Run(net, all, 25); from = all[0].Round.Turn; bell = all[0].Hands[from].Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Bell && all[0].Round.Fits(c.Face.Number)); } while (bell == null || all[0].Round.Bell.On || !all[0].Hands[from].PlayNow(bell, all[0].Hands[from].Now));
+            var b = all[0].Round.Bell; Run(net, all, 5, () => { if (b.Phase == BellPhase.Slap) foreach (int s in new[] { 0, 2, 3 }) all[0].Round.SlapFor(s, 400 + s); }); Assert.AreEqual(1, b.Loser); Assert.AreEqual(1, all[1].Round.Bell.Loser); Run(net, all, 3); Assert.IsFalse(all[1].Round.Bell.On); Same(all);
+        }
         [Test] public void Guest_CannotActForOthers()
         {
-            var net = new Cable(1); var all = Table(net, 4, false, false); Run(net, all, 25); var h = all[0]; h.Sheriff.Closed = false; h.Sheriff.Appoint(0); var w = new WireWriter(); net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)SheriffGame.Wish.Blow).Seat(0)); Run(net, all, .2f); Assert.AreEqual(SheriffPhase.Watching, h.Sheriff.Phase);
-            int before = h.Hands[1].Hand.Count, turns = h.Round.Turns; if (h.Round.Turn != 1) { net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)RoundGame.Wish.Draw).Seat(0)); Run(net, all, .2f); Assert.AreEqual(before, h.Hands[1].Hand.Count); }
+            var net = new Cable(1); var all = Table(net, 4, false, false); Run(net, all, 25); var h = all[0]; h.Sheriff.Closed = false; h.Sheriff.Appoint(0); var w = new WireWriter(); net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)SheriffGame.Wish.Blow).Int(0)); Run(net, all, .2f); Assert.AreEqual(SheriffPhase.Watching, h.Sheriff.Phase);
+            int before = h.Hands[1].Hand.Count, turns = h.Round.Turns; if (h.Round.Turn != 1) { net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)RoundGame.Wish.Draw).Int(0)); Run(net, all, .2f); Assert.AreEqual(before, h.Hands[1].Hand.Count); }
             new HandOp(HandOpKind.Press, h.Hands[1].Now + 500, HandSide.Left, HandAction.Smoke).Write(w.Clear().Byte(1).Int(99)); net.Guests[1].Send(0, TableMsg.Hands, w); Assert.Throws<WireException>(() => Run(net, all, .1f), "跳时间不行");
         }
         [Test] public void Traffic_IsSmall() { var net = new Cable(1, 2, 3) { Lag = .03 }; var all = Table(net, 6); Run(net, all, 40); double per = net.Host.Bytes / 40.0 / 3; Assert.Less(per, 12000, "每位客人每秒收多少字节"); Assert.Less(net.Guests[1].Bytes / 40.0, 3000); }
