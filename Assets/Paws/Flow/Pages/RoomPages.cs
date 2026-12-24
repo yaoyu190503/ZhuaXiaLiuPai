@@ -41,13 +41,14 @@ namespace Paws.Flow
     /// <summary>输入房间码。失败时说明原因和下一步，打过的字留着。</summary>
     public sealed class JoinPage : Page
     {
-        InputField field; PawsButton join, paste, cancel; RectTransform status; RoomReply last; float dots;
+        InputField field; PawsButton join, paste; RectTransform status, waiting; Text waitText; RoomReply last; float dots;
         public override void Build()
         {
             Scene(FlowStyle.Plum, 900, 118, -13, 1.1f, 760); Header("输入房间码", "找座");
             var card = Ui.Card(Root, 110, 170, 860, 292, FlowStyle.NightDeep, "CodeCard"); Ui.Label(card, "朋友发来的 6 位房间码", 40, 18, 700, 42, 26, FlowStyle.Cream);
             field = Ui.Input(card, App.JoinText, "例如 PAWS22", 40, 70, 756, 92, 52, v => { App.JoinText = v; if (last != null) { last = null; Status(); } }, Join, TextAnchor.MiddleCenter); First = field;
-            paste = Ui.Button(card, "粘贴", 40, 182, 220, 70, Look.Cream, Paste, 27); join = Ui.Button(card, "加入", 280, 182, 516, 70, Look.Lamp, Join, 31, "Join"); cancel = Ui.Button(card, "取消", 616, 182, 180, 70, Look.Night, App.Rooms.CancelPending, 27, "Cancel");
+            paste = Ui.Button(card, "粘贴", 40, 182, 220, 70, Look.Cream, Paste, 27); join = Ui.Button(card, "加入", 280, 182, 516, 70, Look.Lamp, Join, 31, "Join");
+            waiting = Ui.Box(card, "Waiting", 40, 182, 756, 70); Ui.Rect(waiting, 0, 0, 540, 70, FlowStyle.Dusk, 4, 8); waitText = Ui.Label(waiting, "", 26, 2, 490, 66, 27, FlowStyle.LampLight); Ui.Button(waiting, "取消", 560, 0, 196, 70, Look.Cream, App.Rooms.CancelPending, 27, "Cancel");
             status = Ui.Box(Root, "Status", 110, 484, 860, 226);
 
             var side = Ui.Card(Root, 1040, 170, 430, 540, FlowStyle.Dusk, "Demo"); Ui.Label(side, "演示用的房间码", 26, 16, 340, 42, 24, FlowStyle.LampLight); Ui.Para(side, "还没联机，这几个码的结果是固定的。\n点一下就填进去。", 26, 58, 366, 58, 19, FlowStyle.CreamDim);
@@ -57,7 +58,7 @@ namespace Paws.Flow
             }
             Busy(App.Rooms.Busy); Status();
         }
-        void Busy(bool on) { join.interactable = !on; paste.interactable = !on; field.interactable = !on; cancel.gameObject.SetActive(on); ((RectTransform)join.transform).sizeDelta = new Vector2(516, 70); join.Label.text = on ? "正在找这张桌子…" : "加入"; join.Label.rectTransform.sizeDelta = new Vector2(on ? 300 : 492, 66); join.Label.rectTransform.anchoredPosition = new Vector2(on ? 170 : 258, -35); join.Repaint(); paste.Repaint(); }
+        void Busy(bool on) { join.gameObject.SetActive(!on); paste.gameObject.SetActive(!on); waiting.gameObject.SetActive(on); field.interactable = !on; if (!on && PawsButton.KeyboardMode) join.Select(); }
         void Paste() { string s = GUIUtility.systemCopyBuffer; if (string.IsNullOrWhiteSpace(s)) { App.Toast("剪贴板里没有文字"); return; } s = RoomCode.Normalize(s); field.text = s.Length > 20 ? s.Substring(0, 20) : s; }
         void Join()
         {
@@ -72,7 +73,7 @@ namespace Paws.Flow
             Ui.Label(c, last.Reason, 116, 16, 690, 50, 32, FlowStyle.Cream); Ui.Label(c, last.NextStep, 116, 64, 690, 44, 23, FlowStyle.Cream, TextAnchor.MiddleLeft, false);
             Ui.Button(c, "改一下房间码", 116, 118, 240, 62, Look.Cream, () => { field.Select(); field.ActivateInputField(); }, 24); if (last.SuggestCreate) { Ui.Button(c, "再试一次", 374, 118, 190, 62, Look.Night, Join, 24); Ui.Button(c, "自己开一桌", 582, 118, 220, 62, Look.Lamp, () => App.Show(new CreatePage()), 24); }
         }
-        public override void Tick(float dt) { if (!App.Rooms.Busy) return; dots += dt; join.Label.text = "正在找这张桌子" + new string('.', 1 + (int)(dots * 3) % 3); }
+        public override void Tick(float dt) { if (!App.Rooms.Busy) return; dots += dt; waitText.text = "正在找这张桌子" + new string('.', 1 + (int)(dots * 3) % 3); }
         public override void GoBack() { if (App.Rooms.Busy) { App.Rooms.CancelPending(); return; } App.Show(new MenuPage()); }
     }
 
@@ -93,8 +94,9 @@ namespace Paws.Flow
                 seats.Add(new SeatView { Box = Ui.Box(Root, "Seat" + (i + 1), left + pad + i % cols * (w + gap), 134 + row * (h + gap), w, h) });
             }
             // 右边：房间码、动静、操作
-            var info = Ui.Card(Root, 1110, 134, 440, 176, FlowStyle.Dusk, "Code"); Ui.Label(info, r.Access == RoomAccess.Code ? "房间码" : "仅限邀请", 22, 8, 220, 34, 21, FlowStyle.CreamDim); code = Ui.Label(info, "", 22, 38, 370, 58, 46, FlowStyle.LampLight);
-            Ui.Button(info, "复制", 22, 98, 180, 46, Look.Cream, () => { GUIUtility.systemCopyBuffer = Room.Code; App.Toast("已复制房间码 " + Room.Code); }, 22); PawsButton hide = null; hide = Ui.Button(info, "隐藏", 214, 98, 180, 46, Look.Night, () => { hidden = !hidden; hide.Label.text = hidden ? "显示" : "隐藏"; Refresh(); }, 22, "Hide");
+            var info = Ui.Card(Root, 1110, 134, 440, 176, FlowStyle.Dusk, "Code"); bool open = r.Access == RoomAccess.Code; Ui.Label(info, open ? "房间码" : "怎么进来", 22, 8, 220, 34, 21, FlowStyle.CreamDim); code = Ui.Label(info, "", 22, 38, 370, 58, 46, FlowStyle.LampLight);
+            if (!open) Ui.Label(info, "这桌不收房间码，邀请要等联机版", 22, 98, 380, 46, 21, FlowStyle.Cream, TextAnchor.MiddleLeft, false);
+            else Ui.Button(info, "复制", 22, 98, 180, 46, Look.Cream, () => { GUIUtility.systemCopyBuffer = Room.Code; App.Toast("已复制房间码 " + Room.Code); }, 22); PawsButton hide = null; if (open) hide = Ui.Button(info, "隐藏", 214, 98, 180, 46, Look.Night, () => { hidden = !hidden; hide.Label.text = hidden ? "显示" : "隐藏"; Refresh(); }, 22, "Hide");
             var log = Ui.Card(Root, 1110, 326, 440, 176, FlowStyle.NightDeep, "Log"); notes = Ui.Label(log, "", 22, 8, 376, 136, 20, FlowStyle.Cream, TextAnchor.LowerLeft, false);
             status = Ui.Label(Root, "", 1110, 512, 440, 42, 23, FlowStyle.LampLight, TextAnchor.MiddleCenter); var sb = Ui.Rect(Root, 1110, 512, 440, 42, new Color(.08f, .07f, .11f, .82f), 0, 6); sb.transform.SetSiblingIndex(status.transform.GetSiblingIndex());
             ready = Ui.Button(Root, "准备", 1110, 566, 440, 82, Look.Lamp, () => Try(App.Rooms.SetReady(!Room.Me.Ready)), 34, "Ready"); First = ready; start = Ui.Button(Root, "开局", 1110, 664, 440, 72, Look.Brick, Start, 31, "Start");
@@ -112,9 +114,9 @@ namespace Paws.Flow
         void Refresh()
         {
             var r = Room; if (r == null || r.Me == null) return; for (int i = 0; i < seats.Count; i++) DrawSeat(i);
-            code.text = hidden ? "••• •••" : RoomCode.Pretty(r.Code); bool counting = r.Phase == RoomPhase.Countdown; int ok = r.Players.Count(p => p.Ready), need = RoomState.MinPlayers - r.Players.Count; var can = r.CanStart();
+            code.text = r.Access == RoomAccess.InviteOnly ? "仅限邀请" : hidden ? "••• •••" : r.Code; bool counting = r.Phase == RoomPhase.Countdown; int ok = r.Players.Count(p => p.Ready), need = RoomState.MinPlayers - r.Players.Count; var can = r.CanStart();
             ready.Label.text = r.Me.Ready ? "取消准备" : "准备"; ready.Style = r.Me.Ready ? Look.Cream : Look.Lamp; ready.Repaint();
-            start.gameObject.SetActive(r.IAmHost); start.interactable = counting || can.Ok; start.Label.text = counting ? "停下倒计时" : "开局"; start.Repaint();
+            start.interactable = r.IAmHost && (counting || can.Ok); start.Label.text = !r.IAmHost ? "由房主开局" : counting ? "停下倒计时" : "开局"; start.Repaint();
             status.text = counting ? "马上入座" : need > 0 ? "至少 4 人开局，还差 " + need + " 人" : !r.AllReady ? ok + " / " + r.Players.Count + " 人准备好了" : r.IAmHost ? "都准备好了，可以开局" : "都准备好了，等房主开局";
             count.gameObject.SetActive(counting); count.SetAsLastSibling(); Notes();
         }

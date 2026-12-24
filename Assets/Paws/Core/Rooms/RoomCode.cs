@@ -32,7 +32,5 @@ namespace Paws.Core
         {
             var sb = new StringBuilder(); for (int i = 0; i < Length; i++) sb.Append(Alphabet[r.Next(Alphabet.Length)]); return sb.ToString();
         }
-
-        public static string Pretty(string code) => code != null && code.Length == Length ? code.Substring(0, 3) + " " + code.Substring(3) : code;
     }
 }

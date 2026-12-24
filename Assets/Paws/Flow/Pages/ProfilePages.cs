@@ -41,7 +41,7 @@ namespace Paws.Flow
             {
                 int k = page * PerPage + i; if (k >= list.Count) break; var a = list[k]; float x = i % Columns * (w + gx), y = i / Columns * (h + gy);
                 var b = Ui.Button(grid, null, x, y, w, h, Look.Card, () => Pick(a.Id), 24, "Animal_" + a.Id); bool sel = a.Id == picked; b.interactable = a.ModelReady; b.Chosen = sel;
-                Ui.Rect(b.Body, 10, 10, w - 20, 186, !a.ModelReady ? FlowStyle.NightDeep : sel ? FlowStyle.Brick : Tint(k), 4, 7); AnimalPortrait.Draw(b.Body, a, 26, 30, 140, !a.ModelReady);
+                Ui.Rect(b.Body, 10, 10, w - 20, 186, !a.ModelReady ? FlowStyle.NightDeep : sel ? FlowStyle.Brick : Tint(k), 4, 7); AnimalPortrait.Draw(b.Body, a, 36, 40, 132, !a.ModelReady);
                 Ui.Badge(b.Body, a.Number.ToString(), 14, 14, 40, a.Number % 2 == 1, 19); Ui.Label(b.Body, a.DisplayName, 8, 200, w - 16, 40, 27, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(b.Body, a.ModelReady ? a.Trait : "还在做", 8, 238, w - 16, 32, 18, new Color(.32f, .24f, .28f), TextAnchor.MiddleCenter, false);
             }
             pageText.text = (page + 1) + " / " + Pages; prev.interactable = page > 0; next.interactable = page < Pages - 1; prev.Repaint(); next.Repaint();

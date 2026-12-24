@@ -15,7 +15,7 @@ namespace Paws.Flow
     /// <summary>运行时的壳：画布、键盘、换场景、分辨率和画质。换场景时不销毁。</summary>
     public sealed class FlowRunner : MonoBehaviour
     {
-        static FlowRunner self; FlowApp app; Camera bootCamera; bool typing, freed, wasVisible; CursorLockMode wasLocked;
+        static FlowRunner self; FlowApp app; Camera bootCamera; bool typing, freed, restore, wasVisible; CursorLockMode wasLocked;
 
         public static FlowApp Ensure()
         {
@@ -63,16 +63,21 @@ namespace Paws.Flow
                 if (k.escapeKey.wasPressedThisFrame) { if (now || typing) { if (ev != null) ev.SetSelectedGameObject(null); } else app.Escape(); }
             }
             if (m != null && (m.leftButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 9)) PawsButton.SetKeyboardMode(false);
-            typing = now; app.Tick(Time.unscaledDeltaTime); FreeCursor(app.AtTable && app.Page != null);
+            typing = now; app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null);
         }
 
-        /// <summary>牌桌菜单打开时放出鼠标，关掉后还原。</summary>
+        /// <summary>菜单只画到每秒 60 帧左右，省电也安静；牌桌上不限制。</summary>
+        void Pace()
+        {
+            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.AtTable ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
+        }
+
+        /// <summary>有菜单页面时放出鼠标；从牌桌上打开的，关掉后还原成牌桌原来的样子。</summary>
         void FreeCursor(bool free)
         {
             if (free == freed) return; freed = free;
-            if (free) { wasLocked = Cursor.lockState; wasVisible = Cursor.visible; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-            else if (app.AtTable) { Cursor.lockState = wasLocked; Cursor.visible = wasVisible; }
-            else { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            if (free) { restore = app.AtTable; if (restore) { wasLocked = Cursor.lockState; wasVisible = Cursor.visible; } Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            else if (restore) { Cursor.lockState = wasLocked; Cursor.visible = wasVisible; }
         }
 
         /// <summary>让分辨率和画质生效。编辑器里不动，免得把工程设置改掉。</summary>
@@ -82,6 +87,7 @@ namespace Paws.Flow
             var mode = s.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
             if (Screen.width != s.Width || Screen.height != s.Height || Screen.fullScreenMode != mode) Screen.SetResolution(s.Width, s.Height, mode);
             var rp = (QualitySettings.renderPipeline != null ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset; if (rp == null) return;
+            // 打包后的程序里只改内存，不会动到工程里的设置文件
             rp.renderScale = new[] { .7f, .85f, 1f }[s.Quality]; rp.msaaSampleCount = new[] { 1, 2, 4 }[s.Quality]; rp.shadowDistance = new[] { 4f, 6f, 9f }[s.Quality];
         }
 

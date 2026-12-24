@@ -36,7 +36,8 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_02_name")] static Camera S02() => Make(a => a.Show(new NamePage()));
         [PawsShot("flow_02_name_error")] static Camera S02E() => Make(a => { a.Show(new NamePage()); Click("Next"); }, .8f, "这个名字实在是太长太长太长了🦊");
         [PawsShot("flow_03_animals")] static Camera S03() => Make(a => a.Show(new AnimalPage(AnimalCatalog.All, "fox", "就选它", _ => { }, () => { })));
-        [PawsShot("flow_03_animals_20")] static Camera S03B() => Make(a => a.Show(new AnimalPage(Twenty(), "a3", "就选它", _ => { }, () => { })));
+        [PawsShot("flow_03_animals_20")] static Camera S03B() => Make(a => a.Show(new AnimalPage(Twenty(), "cat", "就选它", _ => { }, () => { })));
+        [PawsShot("flow_03_animals_20_page2")] static Camera S03C() => Make(a => a.Show(new AnimalPage(Twenty(), "frog", "就选它", _ => { }, () => { })));
         [PawsShot("flow_04_menu")] static Camera S04() => Make(a => a.Show(new MenuPage()));
         [PawsShot("flow_04_practice")] static Camera S04B() => Make(a => { a.Show(new MenuPage()); Click("Btn_练习"); });
         [PawsShot("flow_05_create")] static Camera S05() => Make(a => a.Show(new CreatePage()));
@@ -45,6 +46,9 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_07_join_error_format")] static Camera S08() => Make(a => JoinWith(a, "PAWS2!"));
         [PawsShot("flow_08_lobby")] static Camera S09() => Make(a => Lobby(a, 5.5f));
         [PawsShot("flow_08_lobby_4seats_guest_name", Width = 1440, Height = 900)] static Camera S09B() => Make(a => { Lobby(a, 12f, 4); a.Me.Name = a.Rooms.Room.Players.First(p => !p.IsLocal).Name; a.Rooms.ChangeProfile(a.Me.Name, a.Me.AnimalId); a.Rooms.SetReady(true); }, .9f);
+        [PawsShot("flow_06_join_busy")] static Camera S06B() => Make(a => { a.JoinText = "PAWS22"; a.Show(new JoinPage()); Click("Join"); Run(a, .4f); });
+        [PawsShot("flow_08_lobby_guest")] static Camera S09C() => Make(a => { JoinWith(a, "PAWS22"); Run(a, 3); });
+        [PawsShot("flow_08_lobby_invite_bigtext")] static Camera S09D() => Make(a => { GameSettings.Current.TextSize = 2; a.Rooms.Create("十二个字的名字也要放得下", "otter", 5, RoomAccess.InviteOnly, _ => { }); Run(a, .5f); a.Show(new LobbyPage()); Run(a, 6); });
         [PawsShot("flow_09_countdown")] static Camera S10() => Make(a => { Lobby(a, 24f); a.Rooms.SetReady(true); a.Rooms.StartCountdown(); Run(a, .6f); });
         [PawsShot("flow_10_table_menu")] static Camera S11() => OverTable(a => a.OpenTableMenu());
         [PawsShot("flow_10_table_hint")] static Camera S11C() => OverTable(a => { });
@@ -64,11 +68,34 @@ namespace Paws.Flow.Editor
             var cam = Make(a => { a.AttachTable(() => new TableResult(), _ => { }); go(a); }); cam.transform.position = SeatMetrics.Seat(0, 4).position + SeatMetrics.Eye; cam.transform.rotation = Quaternion.Euler(14, 0, 0); cam.fieldOfView = 62; return cam;
         }
 
-        /// <summary>动物组还没补满时，用来检查分页版面的假名单。</summary>
-        static List<AnimalRecord> Twenty()
+        /// <summary>动物组还没合进来时，先用他们 9:30 的资料检查分页和头像。合并后 AnimalCatalog 满 20 条，就直接用正式的。</summary>
+        static IReadOnlyList<AnimalRecord> Twenty()
         {
-            string[] n = { "水獭", "赤狐", "浣熊", "橘猫", "獾", "柴犬", "河狸", "兔子", "水豚", "刺猬", "棕熊", "狼", "山羊", "猪", "雪貂", "熊猫", "猞猁", "树懒", "绵羊", "蛙" }, e = { "round", "pointed", "pointed", "fold", "long up", "horn", "eye" }, m = { "short", "long", "square" }, h = { "round", "wedge", "square" }, c = { "#7A5238", "#DD6B2F", "#8A8794", "#EE9440", "#4B4650", "#D9A05B", "#5B3A28", "#E9DECF" };
-            return n.Select((x, i) => new AnimalRecord { Number = i + 1, Id = "a" + i, DisplayName = x, Trait = "特征、特征", Ears = e[i % 7], Muzzle = m[i % 3], Head = h[i % 3], Fur = c[i % 8], FurLight = "#F4E3C8", ModelReady = i < 6 }).ToList();
+            if (AnimalCatalog.All.Count >= 20) return AnimalCatalog.All;
+            return draft.Select((r, i) => { var c = r.Split('|'); return new AnimalRecord { Number = i + 1, Id = c[0], DisplayName = c[1], Trait = c[2], Head = c[3], Ears = c[4], Muzzle = c[5], Fur = c[6], FurLight = c[7], Accent = c[8], Paw = c[9], Cloth = c[10], Scarf = c[11], ModelReady = i != 12 }; }).ToList();
         }
+        static readonly string[] draft =
+        {
+            "otter|水獭|圆耳、短胡须|wide|round|short|#7A5238|#E2C6A2|#2E1D18|#5A3A28|#2F4C7A|#D9A441",
+            "fox|赤狐|尖耳、长口鼻|wedge|pointed|long|#DD6B2F|#FBE9D2|#2B2430|#2B2430|#38746A|#A73535",
+            "raccoon|浣熊|黑眼圈|wedge|cat|medium|#9AA0AA|#E9E6E0|#35313D|#3E3A47|#7A3E6E|#E0B13C",
+            "cat|橘猫|断眉|round|cat|button|#F2A23A|#FFF0D8|#B2521A|#F2A23A|#3D4F8F|#4FA36B",
+            "badger|獾|额头白纹|wedge|small|medium|#4A4248|#F1E6D0|#1F1B22|#2E272B|#8A5A2E|#5FA3B5",
+            "shiba|柴犬|卷眉|broad|cat|medium|#D9A05B|#FFF3DF|#6B3E1E|#FFF3DF|#233F5C|#E0483A",
+            "beaver|河狸|大门牙|broad|small|short|#8C4A2E|#D9B48A|#3A2017|#4F3325|#C98A2B|#EFE2C0",
+            "rabbit|兔子|折耳|round|folded|button|#F4EEE2|#FFFFFF|#8E7F86|#F4EEE2|#C4607A|#5B7FC4",
+            "capybara|水豚|方鼻|block|small|block|#A8835A|#C9A97E|#4B3626|#6B4E38|#5C7A3E|#E88F3A",
+            "hedgehog|刺猬|刺冠|round|small|medium|#E6CBA3|#F7E8CF|#5B463C|#D9B48C|#6C4A8C|#8FC7A0",
+            "bear|棕熊|小圆耳|broad|small|short|#A2632F|#D9A871|#4A2B1C|#7E4A22|#2E5E3E|#E9D8B0",
+            "wolf|狼|斜眉|wedge|pointed|long|#6F7A8C|#D9DDE3|#2A2F3A|#4A5261|#43333A|#C8452F",
+            "goat|山羊|短角|slim|side|medium|#D3C6AE|#F8F2E4|#6B5A48|#5C4A3C|#4C6E8F|#B8862E",
+            "pig|猪|圆鼻|broad|folded|snout|#F2A9A6|#FAD0C8|#A8504F|#D98482|#E5BE46|#3F7F7A",
+            "ferret|雪貂|细长脸|slim|small|button|#EAD9B5|#FFF8E8|#4A3428|#4A3428|#A23B4E|#6FB0D0",
+            "panda|熊猫|黑耳、黑眼圈|broad|round|short|#F5F2EC|#FFFFFF|#24212B|#2C2833|#3F8F5F|#E07A3A",
+            "lynx|猞猁|耳尖一簇毛|wedge|tufted|button|#BFA383|#F3E9DA|#3A2E2A|#D8C4A6|#2B5F78|#8E4FA0",
+            "sloth|树懒|垂眼|round|none|button|#8F8A6A|#E3D8B8|#4E4030|#6F6A50|#D77A4A|#3E6E8E",
+            "sheep|绵羊|一头卷毛|slim|side|medium|#4A3F48|#EFE6D6|#2B232B|#3B3340|#6E9AC8|#C95A86",
+            "frog|蛙|凸眼、大嘴|flat|none|wide|#6FAE4A|#DDE8A0|#2F5A2A|#5C9A3E|#B5793A|#D94F6A",
+        };
     }
 }
