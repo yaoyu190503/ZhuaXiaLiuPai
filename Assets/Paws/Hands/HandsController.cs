@@ -31,8 +31,12 @@ namespace Paws.Hands
         public Pose DragTarget;
         /// <summary>警长指人时，对方脸的位置（世界坐标）。null 是放下手。</summary>
         public Vector3? PointAt;
-        /// <summary>其他座位的陪练，本人是 null。</summary>
+        /// <summary>其他座位的陪练，本人和联机的真人是 null。</summary>
         public HandsPerformer Performer => performer;
+        /// <summary>联机时，这双手的钟由谁说了算。null 就是跟着画面走。</summary>
+        public System.Func<float, double> Clock;
+        /// <summary>联机时别处的人发来的样子：头朝哪边、牌拖到哪里。</summary>
+        public SeatPose Seen; Vector2 seenTurn;
 
         readonly Arm[] arms = new Arm[2]; HandsPerformer performer; HandsInput input; HandsHud hud; HandsDevPanel dev;
         int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; IGaze gaze; float free = 1; Pose ownPlace = Pose.identity; bool blocked, publicView;
@@ -47,7 +51,7 @@ namespace Paws.Hands
             Setup = s; Model = new HandsModel(s.Cards); generation = Model.Generation; headBase = s.Rig.Head.localRotation; gaze = s.Rig.Head.GetComponentInChildren<IGaze>(true); All.RemoveAll(x => x == null); All.Add(this);
             for (int i = 0; i < 2; i++) arms[i] = MakeArm((HandSide)i);
             Fan = new FanView(Model, s, transform); Cigarette = new CigaretteView(s);
-            if (!s.IsLocal) performer = new HandsPerformer(Model, s.Seat * 7919 + 17);
+            if (s.Online) HandsClock.Scale = 1; if (s.Remote) { } else if (!s.IsLocal) performer = new HandsPerformer(Model, s.Seat * 7919 + 17);
             else if (s.Camera != null) { hud = new HandsHud(this, s.Camera, transform); dev = new HandsDevPanel(this, hud); input = new HandsInput(this, hud, dev); }
             Advance(0);
         }
@@ -65,9 +69,17 @@ namespace Paws.Hands
 
         // ================= IHandsDriver =================
         /// <summary>把牌收回来重新练。正式开局时不行。</summary>
-        public void ResetHands() { if (Model.Rule == null) Model.Reset(Model.Now); }
+        public void ResetHands() { if (Model.Rule == null && !Setup.Online) Model.Reset(Model.Now); }
         public TableResult Stats() => Model.Stats();
         public bool InputBlocked { get => blocked; set { if (value && !blocked) Model.CancelAll(Model.Now); blocked = value; } }
+
+        /// <summary>联机的真人走了，电脑接着打。</summary>
+        public HandsPerformer TakeOver() { if (performer != null || Setup.IsLocal) return performer; Setup.Remote = false; Clock = null; Seen = default; return performer = new HandsPerformer(Model, Setup.Seat * 7919 + 17); }
+        /// <summary>自己这一刻的样子，发给别人看的。位置按身体算，不受自己转头影响。</summary>
+        public SeatPose Show(float yaw, float pitch)
+        {
+            var p = new SeatPose { Yaw = yaw, Pitch = pitch, Drag = Model.Dragging }; if (!p.Drag) return p; var root = Setup.Rig.Root; var at = root.InverseTransformPoint(DragTarget.position); var q = Quaternion.Inverse(root.rotation) * DragTarget.rotation; p.X = at.x; p.Y = at.y; p.Z = at.z; p.Qx = q.x; p.Qy = q.y; p.Qz = q.z; p.Qw = q.w; return p;
+        }
 
         /// <summary>读一次键鼠。测试也用它。</summary>
         public void ReadInput() => input?.Tick();
@@ -82,7 +94,7 @@ namespace Paws.Hands
         /// <summary>推进逻辑时间并摆好姿势。</summary>
         public void Advance(float dt)
         {
-            double now = Model.Now + dt; if (performer != null && AutoPerform) performer.Tick(now); else Model.Step(now);
+            double now = Clock != null ? Clock(dt) : Model.Now + dt; if (performer != null && AutoPerform) performer.Tick(now); else Model.Step(now);
             Animate(dt); if (hud == null) return;
             bool show = !blocked && !Model.Frozen; if (hud.Canvas.gameObject.activeSelf != show) hud.Show(show); if (show) hud.Refresh(dt);   // 开着菜单、被警长叫停时不显示按键面板
         }
@@ -101,7 +113,7 @@ namespace Paws.Hands
         void Animate(float dt)
         {
             if (generation != Model.Generation) { generation = Model.Generation; flight = null; drag = 0; litSide = -1; foreach (var a in arms) { a.ResetFrom = a.Now; a.Reset = 1; a.Lungs = 0; } }
-            if (performer != null) SwayHead(dt);
+            if (performer != null || Setup.Remote) SwayHead(dt);
             RaiseToPoint(dt); width = Mathf.MoveTowards(width, Mathf.Min(3f, Mathf.Max(0, (Model.Hand.Count - 1) / 2f)) / 3f, dt * 2.5f);
             float gone0 = Ease(arms[0].Out * 9), gone1 = Ease(arms[1].Out * 9), both = Mathf.Min(gone0, gone1), step = dt / HandsTuning.FanOpenSeconds;
             Fan.Lean = Mathf.MoveTowards(Fan.Lean, HandsTuning.FanLean * (gone0 - gone1), HandsTuning.FanLean * step);   // 左手离开就靠向右手
@@ -131,6 +143,7 @@ namespace Paws.Hands
         {
             float t = (float)Model.Now, k = HandsTuning.HeadSway, s = Setup.Seat * 13.7f;
             var look = gaze != null ? gaze.Turn : Vector2.zero; bool busy = Model[HandSide.Left].Action != HandAction.None || Model[HandSide.Right].Action != HandAction.None; free = Mathf.MoveTowards(free, busy ? .3f : 1, dt * 1.6f);
+            if (Setup.Remote && Seen.Person) { seenTurn = Vector2.Lerp(seenTurn, new Vector2(Seen.Yaw * HandsTuning.SeenYaw, -Seen.Pitch * HandsTuning.SeenPitch), 1 - Mathf.Exp(-dt * 12)); look = seenTurn; k *= .35f; }   // 真人的头跟着他自己的镜头转
             Setup.Rig.Head.localRotation = headBase * Quaternion.Euler(-look.y * free, look.x * free, 0) * Quaternion.Euler((Mathf.PerlinNoise(t * .21f, s) - .5f) * k, (Mathf.PerlinNoise(t * .16f, s + 40) - .5f) * 2 * k, (Mathf.PerlinNoise(t * .13f, s + 80) - .5f) * k * .6f);
         }
 
@@ -228,7 +241,8 @@ namespace Paws.Hands
             if (Model.Dragging)
             {
                 bool pull = performer != null && (AutoPerform || performer.ToPlay != null); if (pull) DragTarget = World(SeatMetrics.For(HandsTuning.PullAt, Model.TouchSide), Quaternion.Euler(HandsTuning.PullTilt, 0, 0));   // 陪练抽出一张，举到桌子上方
-                drag = Mathf.MoveTowards(drag, 1, dt / (pull ? .24f : .12f)); var slot = Fan.PoseOf(Model.Touch); float w = Ease(drag);
+                var slot = Fan.PoseOf(Model.Touch); if (Setup.Remote) { var to = Seen.Drag ? World(new Vector3(Seen.X, Seen.Y, Seen.Z), new Quaternion(Seen.Qx, Seen.Qy, Seen.Qz, Seen.Qw).normalized) : slot; float s = drag <= 0 || !Seen.Drag ? 1 : 1 - Mathf.Exp(-dt * 20); DragTarget = new Pose(Vector3.Lerp(DragTarget.position, to.position, s), Quaternion.Slerp(DragTarget.rotation, to.rotation, s)); pull = !Seen.Person; }
+                drag = Mathf.MoveTowards(drag, 1, dt / (pull ? .24f : .12f)); float w = Ease(drag);
                 card = Reach(new Pose(Vector3.Lerp(slot.position, DragTarget.position, w), Quaternion.Slerp(slot.rotation, DragTarget.rotation, w)), Model.TouchSide); Fan.Attach(Model.Touch, card, 1); return;
             }
             drag = 0;

@@ -97,6 +97,8 @@ namespace Paws.Hands
         // ── 其他座位 ──
         /// <summary>头轻轻转动的幅度（度）。</summary>
         public const float HeadSway = 9f;
+        /// <summary>联机的真人转镜头时，别人看到他的头跟着转几成：左右、上下。</summary>
+        public const float SeenYaw = .8f, SeenPitch = .8f;
         /// <summary>慢放倍率，和网页一致。</summary>
         public const float SlowMotion = 0.35f;
     }

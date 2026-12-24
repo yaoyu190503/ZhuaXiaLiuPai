@@ -22,8 +22,12 @@ namespace Paws.Core
     /// <summary>一张实体牌。Id 在一局里唯一，牌不能复制，也不能凭空消失。</summary>
     public sealed class CardItem
     {
-        public readonly int Id; public readonly CardFace Face;
+        public readonly int Id; public CardFace Face { get; private set; }
         public CardItem(int id, CardFace face) { Id = id; Face = face; }
+        /// <summary>联机时，别人手里的牌只有编号，不知道是哪一张。</summary>
+        public bool Known => Face.Number > 0;
+        /// <summary>房主告诉我这是哪一张了。只能说一次，之后不会变。</summary>
+        public void Learn(CardFace face) { if (!Known) Face = face; }
     }
 
     public static class CardCatalog

@@ -3,7 +3,7 @@ using System;
 namespace Paws.Core
 {
     /// <summary>
-    /// 房间服务。现在是本机假实现 LocalRoomService，以后换成 Steam 时只换这一层。
+    /// 房间服务。NetRoomService 是真的联机，LocalRoomService 是给截图和测试用的本机假房间。以后换成 Steam 时只换这一层。
     /// 建房和加入要等回音，所以结果走回调；其余操作马上有结果。
     /// </summary>
     public interface IRoomService
@@ -20,6 +20,10 @@ namespace Paws.Core
         event Action<string> Notice;
         /// <summary>倒计时走完，带着开局信息。</summary>
         event Action<TableSession> Started;
+        /// <summary>房间没了，不是自己要走的：房主走了、断线了、被请出去了。带着原因。</summary>
+        event Action<string> Lost;
+        /// <summary>房主：重新看看这台电脑有哪些网络，更新房间码。</summary>
+        void FindDoors();
 
         /// <summary>look 是自定义的打扮，不填就是动物本来的样子。</summary>
         void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null);

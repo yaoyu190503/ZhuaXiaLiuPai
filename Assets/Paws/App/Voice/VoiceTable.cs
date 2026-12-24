@@ -11,7 +11,7 @@ namespace Paws.App
 {
     /// <summary>
     /// 牌桌上的语音：把自己的小包交给 Link，把别人的小包分到各自的嘴边，再在右上角显示麦克风开没开。
-    /// 现在还没联机，Link 是 ParrotLink：对面那位陪练会把你的话学一遍。联机做好以后，把 Link 换成联机的那一条就行。
+    /// 联机时 Link 是 NetVoice，由房主转给大家；自己练习时是 ParrotLink：对面那位陪练会把你的话学一遍。
     /// </summary>
     public sealed class VoiceTable : MonoBehaviour
     {
@@ -30,7 +30,7 @@ namespace Paws.App
             {
                 int seat = players[i].Seat; if (seat == me) { mine = rigs[i].Root.GetComponentInChildren<ITalker>(true); continue; } Speakers[seat] = VoiceSpeaker.Create(rigs[i]); float off = Mathf.Abs((seat - me + s.SeatCount) % s.SeatCount - s.SeatCount * .5f); if (off < best) { best = off; ParrotSeat = seat; }
             }
-            Use(new ParrotLink { Seat = ParrotSeat }); if (cam != null) Hud(cam.Camera); voice = v; if (voice != null) { voice.Packed += Out; voice.Want(this, true); } Refresh();
+            Use(s.Online ? new NetVoice(s.Wire) : (IVoiceLink)new ParrotLink { Seat = ParrotSeat }); if (cam != null) Hud(cam.Camera); voice = v; if (voice != null) { voice.Packed += Out; voice.Want(this, true); } Refresh();
         }
         /// <summary>换一条传声音的路。</summary>
         public void Use(IVoiceLink to) { if (link != null) link.Got -= Receive; link = to; if (link != null) link.Got += Receive; }

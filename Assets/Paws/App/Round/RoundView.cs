@@ -70,7 +70,7 @@ namespace Paws.App
         public void Refresh(float dt)
         {
             Show(canvas, !dir.InputBlocked); if (dir.InputBlocked) return; bool calm = !dir.Paused, play = G.Phase == RoundPhase.Play && calm; beat += dt; nudgeLeft = Mathf.Max(0, nudgeLeft - dt); if (calm) callLeft = Mathf.Max(0, callLeft - dt);
-            Show(roles, G.Phase == RoundPhase.Roles); if (G.Phase == RoundPhase.Roles) { bool done = G.SlotOf(dir.Me) >= 0; Put(rolesTitle, done ? "抽好了，等大家都抽完一起翻" : "先抽身份：点一张牌"); Fill(rolesTime, G.Left); }
+            Show(roles, G.Phase == RoundPhase.Roles); if (G.Phase == RoundPhase.Roles) { bool done = G.SlotOf(dir.Me) >= 0; Put(rolesTitle, dir.Waiting ? "等大家坐好…" : done ? "抽好了，等大家都抽完一起翻" : "先抽身份：点一张牌"); Fill(rolesTime, G.Left); }
             Show(ribbon, G.Phase == RoundPhase.Reveal && G.Clock > .35f || G.Phase == RoundPhase.Over);
             Show(strip, play); if (play) Fill(time, G.Left);
             bool must = play && dir.MyTurn && !G.CanPlay(dir.Me); Show(ask, play && (must || nudgeLeft > 0)); if (ask.gameObject.activeSelf) { bool say = nudgeLeft > 0; Put(askText, say ? nudge : "没有能接的牌　点牌堆，或按 E 摸一张"); askBack.color = say ? dark : FlowStyle.Brick; }

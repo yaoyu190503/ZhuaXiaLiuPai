@@ -35,6 +35,8 @@ namespace Paws.Hands
         {
             var t = Prim.Node("RoleCard", parent); t.gameObject.AddComponent<MeshFilter>().sharedMesh = Shape(); var art = CardArt.Role(sheriff); var cover = CardArt.Back(); var back = cover != null ? PawsMat.Shining(cover) : Back(); t.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { art != null ? PawsMat.Shining(art) : back, back, PawsMat.Lit("#E6D8B6") }; return t;
         }
+        /// <summary>这张身份牌是什么，现在才知道：换上正面。</summary>
+        public static void TurnRole(Transform card, bool sheriff) { var art = CardArt.Role(sheriff); if (art == null) return; var r = card.GetComponent<MeshRenderer>(); var m = r.sharedMaterials; m[0] = PawsMat.Shining(art); r.sharedMaterials = m; }
 
         static Material Back() { var t = CardArt.Back(); return PawsMat.Textured(t != null ? t : backTex != null ? backTex : backTex = PaintBack()); }
 

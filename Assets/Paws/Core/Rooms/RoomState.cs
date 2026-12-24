@@ -9,7 +9,8 @@ namespace Paws.Core
     public enum RoomError
     {
         None, CodeEmpty, CodeTooShort, CodeTooLong, CodeBadFormat, NotFound, Full, AlreadyStarted, InviteOnly, Cancelled,
-        NotInRoom, NotHost, SeatTaken, SeatInvalid, CannotKickSelf, NotEnoughPlayers, NotAllReady, WrongPhase
+        NotInRoom, NotHost, SeatTaken, SeatInvalid, CannotKickSelf, NotEnoughPlayers, NotAllReady, WrongPhase,
+        PortBusy, Unreachable, VersionMismatch, Last = VersionMismatch
     }
 
     /// <summary>一次请求的结果。失败时说明原因，并告诉玩家下一步能做什么。</summary>
@@ -40,8 +41,11 @@ namespace Paws.Core
                     case RoomError.SeatTaken: return "这个座位有人了";
                     case RoomError.SeatInvalid: return "没有这个座位";
                     case RoomError.CannotKickSelf: return "不能把自己请出去";
-                    case RoomError.NotEnoughPlayers: return "至少要 " + RoomState.MinPlayers + " 个人才能开局";
+                    case RoomError.NotEnoughPlayers: return "人还不够，开不了局";
                     case RoomError.NotAllReady: return "还有人没准备好";
+                    case RoomError.PortBusy: return "开不了桌，网络端口被占了";
+                    case RoomError.Unreachable: return "连不上房主的电脑";
+                    case RoomError.VersionMismatch: return "你和房主的游戏版本不一样";
                     default: return "现在不能这样做";
                 }
             }
@@ -60,6 +64,9 @@ namespace Paws.Core
                     case RoomError.AlreadyStarted: return "等这一局结束再试，或者自己开一桌。";
                     case RoomError.InviteOnly: return "请房主发邀请给你，或者自己开一桌。";
                     case RoomError.Cancelled: return "房间码还留着，随时可以再加入。";
+                    case RoomError.PortBusy: return "把多开的游戏关掉，再开一次。";
+                    case RoomError.Unreachable: return "先对一遍房间码，再问房主是不是还开着桌。同一个 Wi-Fi 也连不上，多半是房主的 Windows 防火墙没点“允许”；不在一起的话，两边要先连上同一个虚拟局域网。";
+                    case RoomError.VersionMismatch: return "请房主把最新的游戏发给你，换上再试。";
                     default: return "";
                 }
             }
@@ -72,6 +79,12 @@ namespace Paws.Core
     public sealed class RoomState
     {
         public const int MinPlayers = 4, MaxPlayers = 6; public const float CountdownSeconds = 3f;
+
+        /// <summary>联机：至少几个真人；空座位开局时由电脑补上。</summary>
+        public const int MinPeople = 2; public bool Bots;
+        /// <summary>联机时朋友从哪里进来，只有房主那边有。</summary>
+        public readonly List<RoomDoor> Doors = new List<RoomDoor>();
+        public int Needed => Bots ? MinPeople : MinPlayers;
 
         public string Code = ""; public RoomAccess Access; public int SeatCount = MaxPlayers; public RoomPhase Phase; public float CountdownLeft;
         public readonly List<SeatPlayer> Players = new List<SeatPlayer>();
@@ -88,7 +101,7 @@ namespace Paws.Core
         public RoomReply CanStart()
         {
             if (Phase != RoomPhase.Lobby) return new RoomReply(RoomError.WrongPhase);
-            if (Players.Count < MinPlayers) return new RoomReply(RoomError.NotEnoughPlayers);
+            if (Players.Count < Needed) return new RoomReply(RoomError.NotEnoughPlayers);
             return AllReady ? RoomReply.Fine : new RoomReply(RoomError.NotAllReady);
         }
 
@@ -133,13 +146,27 @@ namespace Paws.Core
         /// <summary>再来一局：房间、座位、动物都留着，只清掉准备。</summary>
         public void ResetForNextRound() { Phase = RoomPhase.Lobby; CountdownLeft = 0; foreach (var p in Players) p.Ready = false; }
 
-        /// <summary>开局信息。空座位不上桌，座位按顺序收紧，几个人就是几人桌。</summary>
-        public TableSession ToSession(int seed)
+        /// <summary>抄一份，改了不影响原来的。</summary>
+        public RoomState Copy() { var c = new RoomState { Bots = Bots, Code = Code, Access = Access, SeatCount = SeatCount, Phase = Phase, CountdownLeft = CountdownLeft }; foreach (var p in Players) c.Players.Add(p.Clone()); return c; }
+
+        /// <summary>开局信息。本机假房间：空座位不上桌，座位按顺序收紧，几个人就是几人桌。联机：空座位由电脑坐，座位不动。</summary>
+        public TableSession ToSession(int seed, System.Random rng = null)
         {
+            if (Bots) return WithBots(seed, rng ?? new System.Random(seed));
             var s = new TableSession { SeatCount = Players.Count, Seed = seed, FullRound = true }; int i = 0;
             foreach (var p in Players.OrderBy(x => x.Seat))
             {
                 var c = p.Clone(); c.Name = DisplayName(p); c.Seat = i++; if (c.IsLocal) s.LocalSeat = c.Seat; s.Players.Add(c);
+            }
+            return s;
+        }
+        TableSession WithBots(int seed, System.Random rng)
+        {
+            var s = new TableSession { SeatCount = SeatCount, Seed = seed, FullRound = true }; int n = 0;
+            for (int i = 0; i < SeatCount; i++)
+            {
+                var p = At(i)?.Clone(); if (p != null) { p.Name = DisplayName(At(i)); if (p.IsLocal) s.LocalSeat = i; }
+                else p = new SeatPlayer { Seat = i, Name = "陪练" + ++n, Bot = true, Ready = true, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
             }
             return s;
         }

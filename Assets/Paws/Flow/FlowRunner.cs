@@ -30,10 +30,21 @@ namespace Paws.Flow
             var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); var ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
             // 启动场景里没有镜头，这里放一个只负责清屏
             bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
-            app = new FlowApp(c, new FlowStore(SaveFolder()), new LocalRoomService()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
+            app = new FlowApp(c, new FlowStore(SaveFolder()), MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
             SceneManager.sceneLoaded += (sc, _) => { if (bootCamera != null) bootCamera.gameObject.SetActive(sc.name == PawsScenes.Boot); };
             bootCamera.gameObject.SetActive(SceneManager.GetActiveScene().name == PawsScenes.Boot);
         }
+
+        /// <summary>平时是真的联机；自动走一遍流程时用本机假房间，不用等真人。</summary>
+        static IRoomService MakeRooms()
+        {
+            var args = System.Environment.GetCommandLineArgs(); NetRoomService.OnlyThisPc = System.Array.Exists(args, a => a.EndsWith("SelfTest"));   // 自动检查只连自己，不惊动防火墙
+#if DEVELOPMENT_BUILD
+            if (FlowSelfTest.Folder() != null) return new LocalRoomService();
+#endif
+            return new NetRoomService();
+        }
+        void OnApplicationQuit() => app?.Rooms.Leave();   // 关掉游戏也跟大家说一声，别人不用干等
 
         /// <summary>平时存在系统给的存档目录；自动走流程时存到别处，不碰玩家的存档。</summary>
         string SaveFolder()

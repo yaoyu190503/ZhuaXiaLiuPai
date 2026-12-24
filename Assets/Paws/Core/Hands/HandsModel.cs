@@ -28,6 +28,21 @@ namespace Paws.Core
         internal void Clear() { Action = HandAction.None; Playing = Carry = Hides = Settled = false; Start = 0; From = 0; Stop = null; Card = null; }
     }
 
+    public enum HandOpKind { Press, Release, ReleaseShift, Cancel, Touch, Drag, End }
+
+    /// <summary>本人做的一次操作。联机时发给房主，在他那边的同一双手上照样做一遍。</summary>
+    public readonly struct HandOp
+    {
+        /// <summary>Flag：带着牌、拖到了桌上。Discard：被打断。At：在自己的钟上是几点。</summary>
+        public readonly HandOpKind Kind; public readonly HandSide Side; public readonly HandAction Action; public readonly bool Flag, Discard; public readonly int Card; public readonly double At;
+        public HandOp(HandOpKind kind, double at, HandSide side = HandSide.Left, HandAction action = HandAction.None, bool flag = false, bool discard = false, int card = 0) { Kind = kind; At = at; Side = side; Action = action; Flag = flag; Discard = discard; Card = card; }
+        public void Write(WireWriter w) => w.Byte((int)Kind).Byte((int)Side | (int)Action << 1 | (Flag ? 16 : 0) | (Discard ? 32 : 0)).Byte(Card).Double(At);
+        public static HandOp Read(WireReader r)
+        {
+            var k = (HandOpKind)r.Pick((int)HandOpKind.End); int b = r.Byte(), a = b >> 1 & 7, card = r.Byte(); if (a > (int)HandAction.TouchNape) throw new WireException("没有这个动作"); return new HandOp(k, r.Double(), (HandSide)(b & 1), (HandAction)a, (b & 16) != 0, (b & 32) != 0, card);
+        }
+    }
+
     /// <summary>
     /// 一位玩家的双手和手牌。纯逻辑：不碰画面，时间（秒）由外面传进来。
     /// 规则照《双手操作试玩》网页 0.10。左右手各记各的时间，互不影响。
@@ -75,6 +90,18 @@ namespace Paws.Core
         /// <summary>打出了一张。</summary>
         public event Action<CardItem> PlayedOut;
 
+        // ---- 联机时用 ----
+        /// <summary>本人每做一次操作就报一次，好发给房主。</summary>
+        public Action<HandOp> Did;
+        /// <summary>这是别人的手，在客人的电脑上照着演：牌藏没藏好等房主说，不自己算。</summary>
+        public bool Follower;
+        /// <summary>每变一次加一。没变就不用再发。</summary>
+        public int Revision { get; private set; }
+        /// <summary>最近一次正在藏牌是什么时候。警长的画面比房主慢一点点，吹哨时用它把这点时间补回来。</summary>
+        public double LastHiding { get; private set; } = double.MinValue;
+        int inside;   // 正在一次操作里面，里面再调用别的操作不另外报
+        void Say(in HandOp op) { if (Did != null && inside == 0) Did(op); }
+
         // ---- 鼠标拿牌 ----
         public CardItem Touch { get; private set; }
         public HandSide TouchSide { get; private set; }
@@ -101,16 +128,16 @@ namespace Paws.Core
             Now = Math.Max(Now, now);
             foreach (var c in drawn) source.Return(c); drawn.Clear();   // 摸来的还给牌堆，不然牌会越来越多
             hand.Clear(); hand.AddRange(dealt); hidden.Clear(); played.Clear();
-            foreach (var h in hands) h.Clear();
+            foreach (var h in hands) h.Clear(); Revision++; LastHiding = double.MinValue;
             Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = returned = 0; Generation++;
             Notify("点击手牌选中，拖到桌面出牌。按住 Shift 加动作键带牌", FirstNoticeSeconds);
         }
 
         /// <summary>从牌堆摸一张，放在牌扇最右边。被警长叫停时也能摸。牌堆空了返回 null。</summary>
-        public CardItem Draw(DrawPile pile) { var c = pile.Take(); if (c == null) return null; source = pile; drawn.Add(c); hand.Add(c); return c; }
+        public CardItem Draw(DrawPile pile) { var c = pile.Take(); if (c == null) return null; source = pile; drawn.Add(c); hand.Add(c); Revision++; return c; }
 
         /// <summary>桌上的弃牌收回去重洗时，把自己打出的那张交出去。</summary>
-        public bool GiveBack(CardItem c) { if (!played.Remove(c)) return false; returned++; return true; }
+        public bool GiveBack(CardItem c) { if (!played.Remove(c)) return false; returned++; Revision++; return true; }
 
         // ================= 随时能问的状态 =================
 
@@ -156,7 +183,7 @@ namespace Paws.Core
         /// <summary>按下动作键。carry 表示同时按着 Shift。返回 false 表示没有开始，原因写在提示里。</summary>
         public bool Press(HandSide side, HandAction action, bool carry, double now)
         {
-            Step(now); if (action == HandAction.None || Frozen) return false;
+            Step(now); Say(new HandOp(HandOpKind.Press, Now, side, action, carry)); if (action == HandAction.None || Frozen) return false;
             if (TouchedBy(side)) return false;
             if (action == HandAction.Smoke) return PressSmoke(side);
             var h = this[side]; bool hides = carry && action != HandAction.TouchChin;
@@ -171,8 +198,8 @@ namespace Paws.Core
             }
             float from = resume ? Progress(side) : 0; var card = !carry ? null : resume ? h.Card : Selected;
             h.Clear(); h.Action = action; h.Start = Now; h.From = from; h.Carry = carry; h.Hides = hides; h.Card = card;
-            if (carry) Carrying = side; else if (!resume) emptyActs++;
-            noticeUntil = 0; return true;
+            if (carry) Carrying = side; else if (!resume) emptyActs++; if (hides) LastHiding = Now;
+            Revision++; noticeUntil = 0; return true;
         }
 
         bool PressSmoke(HandSide side)
@@ -183,45 +210,45 @@ namespace Paws.Core
             if (IsSmoking(other.Side) && !other.Stop.HasValue) return No("先松开 " + SmokeKey(other.Side) + "，再换手抽烟");
             float from = IsSmoking(side) ? Progress(side) : 0;
             h.Clear(); h.Action = HandAction.Smoke; h.Start = Now; h.From = from; if (from <= 0) smokes++;
-            noticeUntil = 0; return true;
+            Revision++; noticeUntil = 0; return true;
         }
 
         /// <summary>松开动作键。只对正在做这个动作的手有效。</summary>
-        public void Release(HandSide side, HandAction action, double now) { Step(now); if (this[side].Action == action) Let(side); }
+        public void Release(HandSide side, HandAction action, double now) { Step(now); Say(new HandOp(HandOpKind.Release, Now, side, action)); if (this[side].Action == action) Let(side); }
         /// <summary>松开 Shift：带着牌的手把牌带回来。</summary>
-        public void ReleaseShift(double now) { ShiftHeld = false; Step(now); if (Carrying.HasValue) Let(Carrying.Value); }
+        public void ReleaseShift(double now) { ShiftHeld = false; Step(now); Say(new HandOp(HandOpKind.ReleaseShift, Now)); if (Carrying.HasValue) Let(Carrying.Value); }
         /// <summary>菜单打开、窗口失去焦点：放开所有按住的动作，拖着的牌退回。</summary>
-        public void CancelAll(double now) { ShiftHeld = false; Step(now); EndTouch(false, now, true); Let(HandSide.Left); Let(HandSide.Right); }
+        public void CancelAll(double now) { ShiftHeld = false; Step(now); Say(new HandOp(HandOpKind.Cancel, Now)); inside++; EndTouch(false, now, true); inside--; Let(HandSide.Left); Let(HandSide.Right); }
 
         /// <summary>警长吹哨后定住：手收回原位，拖着的牌退回，不能再动，直到 Thaw。已经藏好和打出的牌不受影响。</summary>
         public bool Frozen { get; private set; }
-        public void Freeze(double now) { CancelAll(now); Frozen = true; }
-        public void Thaw() => Frozen = false;
+        public void Freeze(double now) { CancelAll(now); if (!Frozen) Revision++; Frozen = true; }
+        public void Thaw() { if (Frozen) Revision++; Frozen = false; }
 
-        void Let(HandSide side) { var h = this[side]; if (h.Action != HandAction.None && !h.Stop.HasValue) h.Stop = Now; }
+        void Let(HandSide side) { var h = this[side]; if (h.Action != HandAction.None && !h.Stop.HasValue) { h.Stop = Now; Revision++; } }
 
         // ================= 鼠标：点击选牌，上拖出牌 =================
 
         /// <summary>在一张牌上按下鼠标。prefer 是鼠标那一侧的手，它忙就换另一只。</summary>
         public bool BeginTouch(int cardId, HandSide prefer, double now)
         {
-            Step(now); if (Frozen || Touch != null || Flight != null) return false;
+            Step(now); Say(new HandOp(HandOpKind.Touch, Now, prefer, card: cardId)); if (Frozen || Touch != null || Flight != null) return false;
             var card = hand.Find(c => c.Id == cardId); if (card == null) return false;
             if (Carrying.HasValue) return No("先等拿牌的手完成动作");
             HandSide? free = Free(prefer) ? prefer : Free(Other(prefer)) ? Other(prefer) : (HandSide?)null;
             if (!free.HasValue) return No("两只手都在忙，等一只手空出来");
-            Touch = card; TouchSide = free.Value; Dragging = false; return true;
+            Touch = card; TouchSide = free.Value; Dragging = false; Revision++; return true;
         }
         bool Free(HandSide s) => !IsBusy(s) && !IsSmoking(s) && Carrying != s;
         bool TouchedBy(HandSide s) => (Touch != null && TouchSide == s) || (Flight != null && FlightSide == s);
 
         /// <summary>按住的牌开始拖动。</summary>
-        public void BeginDrag(double now) { Step(now); if (Touch == null || Dragging) return; Dragging = true; DragStart = Now; Selected = Touch; noticeUntil = 0; }
+        public void BeginDrag(double now) { Step(now); if (Touch == null || Dragging) return; Say(new HandOp(HandOpKind.Drag, Now)); Revision++; Dragging = true; DragStart = Now; Selected = Touch; noticeUntil = 0; }
 
         /// <summary>松开鼠标。没拖动就是点选；拖到桌面 (play) 就打出，否则退回原位。discard 表示被打断。</summary>
         public void EndTouch(bool play, double now, bool discard = false)
         {
-            Step(now); if (Touch == null) return; var card = Touch; var side = TouchSide; bool dragged = Dragging;
+            Step(now); if (Touch == null) return; Say(new HandOp(HandOpKind.End, Now, flag: play, discard: discard)); Revision++; var card = Touch; var side = TouchSide; bool dragged = Dragging;
             Touch = null; Dragging = DropReady = false;
             if (!dragged) { if (!discard) { Selected = card; noticeUntil = 0; } return; }
             string why = play && !discard ? Rule?.Invoke(card) : null; Flight = card; FlightSide = side; FlightStart = Now; FlightPlay = play && !discard && why == null;
@@ -254,7 +281,8 @@ namespace Paws.Core
             foreach (var h in hands)
             {
                 if (h.Playing) { if (!IsBusy(h.Side)) h.Clear(); continue; }
-                if (h.Hides && !h.Settled && !h.Stop.HasValue && Now - h.Start >= HandTiming.ActionSeconds - 1e-6) Hide(h);
+                if (IsCatchable(h.Side)) LastHiding = Now;
+                if (!Follower && h.Hides && !h.Settled && !h.Stop.HasValue && Now - h.Start >= HandTiming.ActionSeconds - 1e-6) Hide(h);
                 if (h.Action != HandAction.None && h.Stop.HasValue && Progress(h.Side) <= 0) { if (Carrying == h.Side) Carrying = null; h.Clear(); }
             }
             bool both = IsAway(HandSide.Left) && IsAway(HandSide.Right);
@@ -263,9 +291,60 @@ namespace Paws.Core
 
         void Hide(HandState h)
         {
-            var card = h.Card; h.Settled = true; h.Card = null; Carrying = null;
+            var card = h.Card; h.Settled = true; h.Card = null; Carrying = null; Revision++;
             hand.Remove(card); hidden.Add(card); if (Selected == card) Selected = null;
             Notify(Name(h.Side) + "手藏好了 " + card.Face.DisplayName + "，另一只手继续原动作");
+        }
+
+        // ================= 联机：照样做一遍、存一份、照着恢复 =================
+
+        /// <summary>照样做一遍别人做过的操作。</summary>
+        public void Do(in HandOp op)
+        {
+            inside++;
+            try
+            {
+                switch (op.Kind)
+                {
+                    case HandOpKind.Press: Press(op.Side, op.Action, op.Flag, op.At); break; case HandOpKind.Release: Release(op.Side, op.Action, op.At); break;
+                    case HandOpKind.ReleaseShift: { bool held = ShiftHeld; ReleaseShift(op.At); ShiftHeld = held; break; } case HandOpKind.Cancel: { bool held = ShiftHeld; CancelAll(op.At); ShiftHeld = held; break; }
+                    case HandOpKind.Touch: BeginTouch(op.Card, op.Side, op.At); break; case HandOpKind.Drag: BeginDrag(op.At); break; default: EndTouch(op.Flag, op.At, op.Discard); break;
+                }
+            }
+            finally { inside--; }
+        }
+
+        static int IdOf(CardItem c) => c != null ? c.Id : 0;
+        /// <summary>此刻的全部状态。owner：是不是给本人的。给别人的那份没有手牌的牌面，也不说选中了哪张。</summary>
+        public void Write(WireWriter w, bool owner)
+        {
+            w.Double(Now).Byte((Frozen ? 1 : 0) | (Dragging ? 2 : 0) | (FlightPlay ? 4 : 0) | (int)TouchSide << 3 | (int)FlightSide << 4).Byte(Carrying.HasValue ? (int)Carrying.Value + 1 : 0).Double(DragStart).Double(FlightStart);
+            w.Ids(hand, owner).Ids(hidden, owner).Ids(played, true).Ids(drawn, false).Short(smokes).Short(emptyActs).Short(returned).Byte(IdOf(Touch)).Byte(IdOf(Flight)).Byte(owner ? IdOf(Selected) : 0);
+            foreach (var h in hands) { w.Byte((int)h.Action | (h.Playing ? 8 : 0) | (h.Carry ? 16 : 0) | (h.Hides ? 32 : 0) | (h.Settled ? 64 : 0) | (h.Stop.HasValue ? 128 : 0)).Byte(IdOf(h.Card)).Double(h.Start).Float(h.From); if (h.Stop.HasValue) w.Double(h.Stop.Value); }
+        }
+
+        /// <summary>
+        /// 照房主发来的恢复。本人的：钟也拨到房主那份的时刻，之后把还没得到回音的操作再做一遍（见 TableGuest）。
+        /// 别人的：自己的钟不动，把里面的时刻都换算过来。
+        /// </summary>
+        public void Read(WireReader r, CardBook book, bool owner)
+        {
+            CardItem Card() { int id = r.Byte(); return id == 0 ? null : book.Get(id); }
+            double at = r.Double(), shift = owner ? 0 : Now - at; if (owner) Now = at; int b = r.Byte(), c = r.Pick(2); Frozen = (b & 1) != 0; Dragging = (b & 2) != 0; FlightPlay = (b & 4) != 0; TouchSide = (HandSide)(b >> 3 & 1); FlightSide = (HandSide)(b >> 4 & 1); Carrying = c == 0 ? (HandSide?)null : (HandSide)(c - 1);
+            DragStart = r.Double() + shift; FlightStart = r.Double() + shift; book.Read(r, owner, hand); book.Read(r, owner, hidden); book.Read(r, true, played); book.Read(r, false, drawn); smokes = r.Short(); emptyActs = r.Short(); returned = r.Short(); Touch = Card(); Flight = Card(); Selected = Card();
+            foreach (var h in hands)
+            {
+                int f = r.Byte(); if ((f & 7) > (int)HandAction.TouchNape) throw new WireException("没有这个动作"); h.Action = (HandAction)(f & 7); h.Playing = (f & 8) != 0; h.Carry = (f & 16) != 0; h.Hides = (f & 32) != 0; h.Settled = (f & 64) != 0;
+                h.Card = Card(); h.Start = r.Double() + shift; h.From = r.Float(); h.Stop = (f & 128) != 0 ? r.Double() + shift : (double?)null;
+            }
+            if (Dragging && Touch == null) Dragging = false; Revision++;
+        }
+
+        /// <summary>本人收到房主那份：先恢复，再把房主还没看到的操作补上，最后回到现在。对得上的话，和原来一模一样，画面不会跳。</summary>
+        public void Catch(WireReader r, CardBook book, IEnumerable<HandOp> since)
+        {
+            double was = Now; float pocket = Pocket; string text = notice; double until = noticeUntil; Read(r, book, true);
+            foreach (var op in since) Do(op); Step(was); Pocket = pocket; notice = text; noticeUntil = until;
         }
 
         // ================= 给本人看的文字，照搬网页 =================

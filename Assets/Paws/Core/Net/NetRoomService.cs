@@ -1,0 +1,289 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+
+namespace Paws.Core
+{
+    /// <summary>
+    /// 真的联机房间。开房的那台电脑就是房主，朋友直接连过来，中间没有服务器。
+    /// 房间里的事都由房主说了算，客人只是提出来；改完以后房主把整间房发给大家。
+    /// 空座位开局时由电脑补上，所以两个人也能玩。
+    /// 语音走 UDP（快，丢了就丢了），走不通时改走 TCP。
+    /// </summary>
+    public sealed class NetRoomService : IRoomService, ITableWire
+    {
+        // ---- 可调，单位秒 ----
+        const double ConnectSeconds = 6, HelloSeconds = 6, PingEvery = 1, SilentSeconds = 25, PokeEvery = .5, KeepPoke = 5;
+        const int PokeTries = 12;
+        /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
+        public const int Version = 1;
+        const int Magic = 0x50415753;
+        /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
+        public static bool OnlyThisPc;
+
+        enum M { Hello = 1, SetReady, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked }
+
+        sealed class Guest { public NetPipe Pipe; public int Id; public bool In, Seated; public double Since, NextPing; public long Token; public EndPoint Udp; }
+
+        readonly Random rng = new Random(); readonly List<Guest> guests = new List<Guest>(); readonly WireWriter w = new WireWriter(); readonly HashSet<int> here = new HashSet<int>(); readonly byte[] small = new byte[2048];
+        Socket door, fast; NetPipe host; int port, nextId = 1, myId, pokes; long myToken; bool fastOk; double nextPoke, nextPing;
+        // 正在加入
+        Socket dialing; IAsyncResult dial; double until; Action<RoomReply> joinDone; string joinName, joinAnimal, joinCode; AnimalLook joinLook; bool greeted; Action later;
+
+        public RoomState Room { get; private set; }
+        public bool Busy => joinDone != null || later != null;
+        public bool IsOnline => true;
+        public bool IsHost => door != null;
+        public int Ping => host?.Ping ?? 0;
+        /// <summary>语音走的是不是快路，检查用。</summary>
+        public bool FastVoice => IsHost ? guests.Any(g => g.In && g.Udp != null) : fastOk;
+        /// <summary>房主开的端口，没开是 0。</summary>
+        public int Port => IsHost ? port : 0;
+        public event Action Changed; public event Action<string> Notice; public event Action<TableSession> Started; public event Action<string> Lost;
+        public event Action<int, TableMsg, WireReader> Got; public event Action<int> Arrived, Left; public event Action<byte[], int> Voice;
+        public IReadOnlyCollection<int> Here => here;
+        public bool Ended { get; private set; }
+
+        // ================= 开房 =================
+        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null)
+        {
+            Leave(); if (!Open()) { done?.Invoke(new RoomReply(RoomError.PortBusy)); return; }
+            Room = new RoomState { Bots = true, Access = RoomAccess.Code, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) }; FindDoors();
+            Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true }); Changed?.Invoke(); done?.Invoke(RoomReply.Fine);
+        }
+        bool Open()
+        {
+            for (int i = 0; i < RoomDoor.Ports; i++)
+            {
+                Socket a = null, b = null; var at = new IPEndPoint(OnlyThisPc ? IPAddress.Loopback : IPAddress.Any, RoomDoor.BasePort + i);
+                try
+                {
+                    a = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true, Blocking = false }; a.Bind(at); a.Listen(8);
+                    b = Udp(); b.Bind(at); door = a; fast = b; port = at.Port; return true;
+                }
+                catch (SocketException) { a?.Close(); b?.Close(); }
+            }
+            return false;
+        }
+        static Socket Udp()
+        {
+            var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false }; try { s.IOControl(-1744830452, new byte[] { 0 }, null); } catch (Exception) { }   // 对方没开口时，Windows 会让下一次接收报错，关掉这个毛病
+            return s;
+        }
+        /// <summary>看看这台电脑现在有哪些网络。候场时换了 Wi-Fi 或刚打开虚拟局域网，再看一次就有了。</summary>
+        public void FindDoors()
+        {
+            if (Room == null || !IsHost) return; Room.Doors.Clear(); Room.Doors.AddRange(OnlyThisPc ? new List<RoomDoor> { new RoomDoor { Address = "127.0.0.1:" + port, Code = RoomDoor.Encode(IPAddress.Loopback, port) } } : RoomDoor.Here(port)); Room.Code = Room.Doors.Count > 0 ? Room.Doors[0].Code : "";
+        }
+
+        // ================= 加入 =================
+        public void Join(string code, string name, string animalId, Action<RoomReply> done, AnimalLook look = null)
+        {
+            Leave(); IPAddress ip; int to; string clean = RoomCode.Normalize(code);
+            if (!RoomDoor.Parse(code, out ip, out to)) { var bad = RoomCode.Check(clean); if (bad == RoomError.None && !RoomDoor.Decode(clean, out ip, out to)) bad = RoomError.NotFound; if (bad != RoomError.None) { done?.Invoke(new RoomReply(bad)); return; } joinCode = clean; } else joinCode = "";
+            joinDone = done; joinName = name; joinAnimal = animalId; joinLook = AnimalLook.Clean(look); greeted = false; until = NetPipe.Clock + ConnectSeconds;
+            try { dialing = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); dial = dialing.BeginConnect(new IPEndPoint(ip, to), null, null); } catch (SocketException) { GiveUp(RoomError.Unreachable); }
+        }
+        void GiveUp(RoomError why) { var d = joinDone; joinDone = null; DropDial(); CloseHost(); Room = null; d?.Invoke(new RoomReply(why)); }
+        void DropDial() { if (dialing != null) { try { dialing.Close(); } catch (Exception) { } dialing = null; } dial = null; }
+        public void CancelPending() { if (joinDone != null) GiveUp(RoomError.Cancelled); }
+
+        void Dial()
+        {
+            if (dialing != null)
+            {
+                if (!dial.IsCompleted) { if (NetPipe.Clock > until) GiveUp(RoomError.Unreachable); return; }
+                var s = dialing; try { s.EndConnect(dial); } catch (Exception e) when (e is SocketException || e is ObjectDisposedException) { GiveUp(RoomError.Unreachable); return; }
+                dialing = null; dial = null; host = new NetPipe(s); until = NetPipe.Clock + HelloSeconds; w.Clear().Int(Magic).Short(Version).Text(joinName).Text(joinAnimal).Look(joinLook); host.Send((int)M.Hello, w); greeted = true;
+            }
+            else if (greeted && NetPipe.Clock > until) GiveUp(RoomError.Unreachable);
+        }
+
+        // ================= 离开 =================
+        public void Leave()
+        {
+            CancelPending(); bool had = Room != null;
+            if (host != null) { host.Send((int)M.Bye); host.Flush(); CloseHost(); }
+            foreach (var g in guests) { g.Pipe.Send((int)M.Bye); g.Pipe.Flush(); g.Pipe.Close(); } guests.Clear(); here.Clear(); if (door != null) { door.Close(); door = null; } if (fast != null) { fast.Close(); fast = null; }
+            Room = null; Ended = false; later = null; if (had) Changed?.Invoke();
+        }
+        void CloseHost() { host?.Close(); host = null; if (door == null && fast != null) { fast.Close(); fast = null; } fastOk = false; greeted = false; }
+        /// <summary>客人：和房主断开了。</summary>
+        void Gone(string why) { if (joinDone != null) { GiveUp(RoomError.Unreachable); return; } CloseHost(); if (Room == null) return; Room = null; Changed?.Invoke(); Lost?.Invoke(why); }
+
+        // ================= 房间里的操作 =================
+        /// <summary>房主直接改；客人先按自己看到的检查一遍，再请房主改。</summary>
+        RoomReply Do(Func<RoomState, SeatPlayer, RoomReply> rule, string mine, string theirs, M kind, Action<WireWriter> body)
+        {
+            if (Room?.Me == null) return new RoomReply(RoomError.NotInRoom);
+            if (!IsHost) { var copy = Room.Copy(); var ok = rule(copy, copy.Me); if (!ok.Ok) return ok; w.Clear(); body(w); host?.Send((int)kind, w); if (mine != null) Notice?.Invoke(mine); return ok; }
+            return Apply(Room.Me, rule, mine, theirs);
+        }
+        RoomReply Apply(SeatPlayer who, Func<RoomState, SeatPlayer, RoomReply> rule, string mine, string theirs)
+        {
+            bool counting = Room.Phase == RoomPhase.Countdown; var r = rule(Room, who); if (!r.Ok) return r; string name = Room.DisplayName(who);
+            if (theirs != null) Tell(name + " " + theirs, who, mine); if (counting && Room.Phase == RoomPhase.Lobby) Tell("倒计时停了"); Share(); return r;
+        }
+        /// <summary>跟大家说一句。except 那位看到的是另一句（房主自己）或者不说（客人自己已经说过了）。</summary>
+        void Tell(string text, SeatPlayer except = null, string instead = null)
+        {
+            foreach (var g in guests) if (g.In && (except == null || g.Id != except.Peer)) g.Pipe.Send((int)M.Note, w.Clear().Text(text)); bool me = except != null && except.IsLocal; if (!me) Notice?.Invoke(text); else if (instead != null) Notice?.Invoke(instead);
+        }
+        void Share()
+        {
+            foreach (var g in guests) if (g.In) { w.Clear().Byte(Room.SeatCount).Byte((int)Room.Phase).Float(Room.CountdownLeft).Short(g.Id).Byte(Room.Players.Count); foreach (var p in Room.Players) w.Player(p); g.Pipe.Send((int)M.Room, w); }
+            Changed?.Invoke();
+        }
+
+        public RoomReply SetReady(bool ready) => Do((r, me) => r.SetReady(me, ready), ready ? "你准备好了" : "你取消了准备", ready ? "准备好了" : "取消了准备", M.SetReady, b => b.Bool(ready));
+        public RoomReply MoveTo(int seat) => Do((r, me) => r.Move(me, seat), "你换到了 " + (seat + 1) + " 号座", "换到了 " + (seat + 1) + " 号座", M.Move, b => b.Byte(seat));
+        public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do((r, me) => r.ChangeProfile(me, name, animalId, look), null, null, M.Profile, b => b.Text(name).Text(animalId).Look(look ?? Room.Me.Look));
+        public RoomReply Kick(int seat)
+        {
+            if (Room == null) return new RoomReply(RoomError.NotInRoom); var p = Room.At(seat); string name = p != null ? Room.DisplayName(p) : ""; var r = Room.Kick(Room.Me, seat); if (!r.Ok) return r;
+            var g = guests.FirstOrDefault(x => x.Id == p.Peer); if (g != null) { g.In = false; g.Pipe.Send((int)M.Kicked); g.Pipe.Flush(); g.Pipe.Close(); guests.Remove(g); } Tell(name + " 被请出去了"); Share(); return r;
+        }
+        public RoomReply StartCountdown()
+        {
+            if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost) return new RoomReply(RoomError.NotHost); var ok = Room.CanStart(); if (!ok.Ok) return ok; Room.Phase = RoomPhase.Countdown; Room.CountdownLeft = RoomState.CountdownSeconds; Share(); return ok;
+        }
+        public RoomReply CancelCountdown() { if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost) return new RoomReply(RoomError.NotHost); Room.StopCountdown(); Tell("倒计时停了"); Share(); return RoomReply.Fine; }
+        /// <summary>房主收了这一局，大家回候场。客人自己先回来也行，等房主。</summary>
+        public RoomReply ReturnToLobby()
+        {
+            if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost || Room.Phase != RoomPhase.InGame) return RoomReply.Fine;
+            foreach (var g in guests) { g.Seated = false; if (g.In) g.Pipe.Send((int)M.Closed); } here.Clear(); Room.ResetForNextRound(); Share(); return RoomReply.Fine;
+        }
+
+        // ================= 开局 =================
+        void Begin()
+        {
+            Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; Share(); var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); s.Deal = TableDeal.Shuffle(s.SeatCount); s.Wire = this; int looks = rng.Next(1, int.MaxValue);
+            foreach (var g in guests)
+            {
+                if (!g.In) continue; int seat = s.Players.First(p => !p.Bot && p.Peer == g.Id).Seat; w.Clear().Byte(s.SeatCount).Byte(seat).Int(looks).Bool(s.PassBadge).Byte(s.FineCards); foreach (var p in s.Players) w.Player(p); s.Deal.Write(w, seat); g.Pipe.Send((int)M.Start, w);   // 真正的种子不发，发的是另一个只管好看的数
+            }
+            Flush(); Started?.Invoke(s);
+        }
+        void Begin(WireReader r)
+        {
+            var s = new TableSession { SeatCount = r.Byte(), LocalSeat = r.Byte(), Seed = r.Int(), PassBadge = r.Bool(), FineCards = r.Byte(), FullRound = true, Wire = this }; if (s.SeatCount < RoomState.MinPlayers || s.SeatCount > RoomState.MaxPlayers || s.LocalSeat >= s.SeatCount) throw new WireException("人数不对");
+            for (int i = 0; i < s.SeatCount; i++) { var p = r.Player(); p.IsLocal = p.Seat == s.LocalSeat; s.Players.Add(p); } s.Deal = TableDeal.Read(r, s.LocalSeat); if (s.Players.Select(p => p.Seat).Distinct().Count() != s.SeatCount || s.Players.Any(p => !s.Deal.Hands.ContainsKey(p.Seat))) throw new WireException("座位不对");
+            Ended = false; Started?.Invoke(s);
+        }
+
+        // ================= 牌桌上的消息 =================
+        SeatPlayer PlayerOf(Guest g) => Room?.Players.FirstOrDefault(p => p.Peer == g.Id && !p.IsLocal);
+        Guest At(int seat) { var p = Room?.At(seat); return p == null || p.IsLocal ? null : guests.FirstOrDefault(g => g.Id == p.Peer); }
+        public void Send(int seat, TableMsg kind, WireWriter body) { if (IsHost) At(seat)?.Pipe.Send((int)kind, body); else host?.Send((int)kind, body); }
+        public void Ready() { host?.Send((int)M.AtTable); host?.Flush(); }
+        public void Flush() { host?.Flush(); foreach (var g in guests) g.Pipe.Flush(); }
+
+        // ================= 语音 =================
+        public void SendVoice(byte[] packet, int length) { if (IsHost) Spread(packet, length, null); else if (host != null) { if (!(fastOk && Shoot(packet, length, null, myToken))) host.Send((int)M.Voice, w.Clear().Bytes(packet, 0, length)); } }
+        void Spread(byte[] packet, int length, Guest except) { foreach (var g in guests) if (g.In && g.Seated && g != except && !(g.Udp != null && Shoot(packet, length, g.Udp, g.Token))) g.Pipe.Send((int)M.Voice, w.Clear().Bytes(packet, 0, length)); }
+        void Heard(Guest from, byte[] packet, int length)
+        {
+            if (length != VoiceCodec.Size) return; if (from != null) { var p = PlayerOf(from); if (p == null || !from.Seated) return; packet[1] = (byte)p.Seat; Spread(packet, length, from); }   // 座位由房主填，冒充不了别人
+            Voice?.Invoke(packet, length);
+        }
+        // UDP 的一包：暗号（8 字节）、1 是打招呼 2 是说话、内容
+        bool Shoot(byte[] body, int length, EndPoint to, long token)
+        {
+            if (fast == null) return false; var b = new byte[length + 9]; for (int i = 0; i < 8; i++) b[i] = (byte)(token >> i * 8); b[8] = (byte)(body == null ? 1 : 2); if (body != null) Array.Copy(body, 0, b, 9, length);
+            try { if (to != null) fast.SendTo(b, to); else fast.Send(b); return true; } catch (Exception e) when (e is SocketException || e is ObjectDisposedException) { return false; }
+        }
+        void PollFast()
+        {
+            for (int k = 0; k < 400 && fast != null; k++)
+            {
+                int n; EndPoint from = new IPEndPoint(IPAddress.Any, 0); try { if (fast.Available == 0) return; n = IsHost ? fast.ReceiveFrom(small, ref from) : fast.Receive(small); } catch (SocketException) { continue; } catch (ObjectDisposedException) { return; }
+                if (n < 9) continue; long token = 0; for (int i = 0; i < 8; i++) token |= (long)small[i] << i * 8; var body = new byte[n - 9]; Array.Copy(small, 9, body, 0, n - 9);
+                if (IsHost) { var g = guests.FirstOrDefault(x => x.In && x.Token == token); if (g == null) continue; g.Udp = from; if (small[8] == 1) Shoot(null, 0, from, token); else Heard(g, body, body.Length); }
+                else if (token == myToken) { if (small[8] == 1) fastOk = true; else Heard(null, body, body.Length); }
+            }
+        }
+        void Poke()
+        {
+            if (IsHost || host == null || fast == null || Room == null || NetPipe.Clock < nextPoke) return; if (!fastOk && pokes >= PokeTries) return; pokes++; nextPoke = NetPipe.Clock + (fastOk ? KeepPoke : PokeEvery); Shoot(null, 0, null, myToken);
+        }
+
+        // ================= 每一帧 =================
+        public void Tick(float dt)
+        {
+            if (joinDone != null) Dial();
+            if (door != null) { Welcome(); for (int i = guests.Count - 1; i >= 0; i--) if (i < guests.Count) Serve(guests[i]); }
+            if (host != null) { var h = host; h.Poll(FromHost); if (host == h) { if (h.Dead) Gone("和房主断开了"); else { if (NetPipe.Clock - h.Heard > SilentSeconds) Gone("房主那边很久没有回音"); else Beat(h, ref nextPing); } } }
+            PollFast(); Poke();
+            if (Room != null && Room.Phase == RoomPhase.Countdown && (Room.CountdownLeft -= dt) <= 0) { if (IsHost) Begin(); else Room.CountdownLeft = 0; }
+            Flush();
+        }
+        void Beat(NetPipe p, ref double next) { if (NetPipe.Clock < next) return; next = NetPipe.Clock + PingEvery; p.Send((int)M.Ping, w.Clear().Int((int)(NetPipe.Clock * 1000))); }
+
+        void Welcome()
+        {
+            while (door != null) { Socket s; try { s = door.Accept(); } catch (SocketException) { break; } catch (ObjectDisposedException) { break; } if (guests.Count >= 16) { s.Close(); continue; } guests.Add(new Guest { Pipe = new NetPipe(s), Id = nextId++, Since = NetPipe.Clock }); }
+        }
+        void Serve(Guest g)
+        {
+            g.Pipe.Poll((k, r) => FromGuest(g, k, r)); if (!guests.Contains(g)) return;
+            bool silent = NetPipe.Clock - g.Pipe.Heard > SilentSeconds || (!g.In && NetPipe.Clock - g.Since > HelloSeconds); if (g.Pipe.Dead || silent) { Drop(g, silent ? "很久没有回音，先离开了" : "离开了"); return; }
+            if (g.In) Beat(g.Pipe, ref g.NextPing);
+        }
+        void Drop(Guest g, string how)
+        {
+            guests.Remove(g); g.Pipe.Close(); var p = PlayerOf(g); if (!g.In || p == null || Room == null) return; string name = Room.DisplayName(p); int seat = p.Seat; bool playing = Room.Phase == RoomPhase.InGame;
+            Room.Remove(p); here.Remove(seat); Tell(name + " " + how + (playing ? "，电脑接着打" : "")); if (playing) Left?.Invoke(seat); Share();
+        }
+
+        void Refuse(Guest g, RoomError why) { g.Pipe.Send((int)M.Refuse, w.Clear().Byte((int)why)); g.Pipe.Flush(); g.Pipe.Close(); guests.Remove(g); }
+
+        void FromGuest(Guest g, int kind, WireReader r)
+        {
+            if (!g.In)
+            {
+                if (kind != (int)M.Hello || r.Int() != Magic) throw new WireException("不是我们的游戏"); if (r.Short() != Version) { Refuse(g, RoomError.VersionMismatch); return; } string name = r.Name(), animal = r.Animal(); var look = r.Look();
+                if (Room == null || Room.Phase == RoomPhase.InGame) { Refuse(g, RoomError.AlreadyStarted); return; } int seat = Room.FirstEmptySeat(); if (seat < 0) { Refuse(g, RoomError.Full); return; }
+                g.In = true; g.Token = (long)TableDeal.Below(int.MaxValue) << 32 | (uint)TableDeal.Below(int.MaxValue); g.Pipe.Send((int)M.Welcome, w.Clear().Short(g.Id).Long(g.Token)); var p = new SeatPlayer { Seat = seat, Name = name, AnimalId = animal, Look = look, Peer = g.Id }; Room.Players.Add(p); Room.StopCountdown(); Tell(Room.DisplayName(p) + " 坐下了", p); Share(); return;
+            }
+            var who = PlayerOf(g); if (who == null) return;
+            if (kind >= (int)TableMsg.Hands) { if (g.Seated && kind <= (int)TableMsg.Pose) Got?.Invoke(who.Seat, (TableMsg)kind, r); return; }
+            switch ((M)kind)
+            {
+                case M.SetReady: bool on = r.Bool(); Apply(who, (x, p) => x.SetReady(p, on), null, on ? "准备好了" : "取消了准备"); break;
+                case M.Move: int seat = r.Byte(); Apply(who, (x, p) => x.Move(p, seat), null, "换到了 " + (seat + 1) + " 号座"); break;
+                case M.Profile: string name = r.Name(), animal = r.Animal(); var look = r.Look(); Apply(who, (x, p) => x.ChangeProfile(p, name, animal, look), null, null); break;
+                case M.AtTable: if (Room.Phase == RoomPhase.InGame && !g.Seated) { g.Seated = true; here.Add(who.Seat); Arrived?.Invoke(who.Seat); } break;
+                case M.Bye: Drop(g, "离开了"); break;
+                case M.Ping: g.Pipe.Send((int)M.Pong, w.Clear().Int(r.Int())); break;
+                case M.Pong: g.Pipe.Measured(r.Int() / 1000.0); break;
+                case M.Voice: var b = r.Bytes(r.Left); Heard(g, b, b.Length); break;
+                default: throw new WireException("不认识的消息 " + kind);
+            }
+        }
+
+        void FromHost(int kind, WireReader r)
+        {
+            if (Room == null && joinDone == null) return;
+            if (kind >= (int)TableMsg.Seat) { if (Room != null && !Ended) Got?.Invoke(-1, (TableMsg)kind, r); return; }
+            switch ((M)kind)
+            {
+                case M.Refuse: GiveUp((RoomError)r.Pick((int)RoomError.Last)); break;
+                case M.Welcome: myId = r.Short(); myToken = r.Long(); fastOk = false; pokes = 0; nextPoke = 0; try { fast = Udp(); fast.Connect(host.Socket.RemoteEndPoint); } catch (SocketException) { fast = null; } break;
+                case M.Room:
+                    var s = new RoomState { Bots = true, Code = joinCode, SeatCount = r.Byte(), Phase = (RoomPhase)r.Pick(2), CountdownLeft = r.Float() }; int me = r.Short(), n = r.Byte(); for (int i = 0; i < n; i++) { var p = r.Player(); p.IsLocal = p.Peer == me && !p.IsHost; s.Players.Add(p); } if (s.Me == null) throw new WireException("房间里没有我");
+                    Room = s; if (joinDone != null) { var d = joinDone; joinDone = null; Changed?.Invoke(); d(RoomReply.Fine); } else Changed?.Invoke(); break;
+                case M.Note: Notice?.Invoke(r.Text()); break;
+                case M.Start: Begin(r); break;
+                case M.Closed: Ended = true; Got?.Invoke(-1, 0, null); break;
+                case M.Kicked: CloseHost(); Room = null; Changed?.Invoke(); Lost?.Invoke("房主把你请出去了"); break;
+                case M.Bye: Gone("房主走了，这桌散了"); break;
+                case M.Ping: host.Send((int)M.Pong, w.Clear().Int(r.Int())); break;
+                case M.Pong: host.Measured(r.Int() / 1000.0); break;
+                case M.Voice: var b = r.Bytes(r.Left); Heard(null, b, b.Length); break;
+            }
+        }
+    }
+}

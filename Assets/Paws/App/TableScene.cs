@@ -23,6 +23,8 @@ namespace Paws.App
         public RoundDirector Round { get; private set; }
         /// <summary>语音聊天。</summary>
         public VoiceTable Voice { get; private set; }
+        /// <summary>联机的收发。没联机时是 null。</summary>
+        public NetTable Net { get; private set; }
         TableSession session; float began;
 
         void Start()
@@ -35,7 +37,7 @@ namespace Paws.App
         {
             if (s != null) session = s;
             Table = PawsFactories.Table(transform, session.SeatCount);
-            var deck = Shuffled(session.Seed);
+            var deal = session.Deal; var deck = deal == null ? Shuffled(session.Seed) : null;   // 联机时牌已经由房主发好了
             if (Application.isPlaying) foreach (var p in session.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 几只一起在后台算，比一只一只等快得多
             foreach (var p in session.Players.OrderBy(x => x.Seat))
             {
@@ -44,17 +46,18 @@ namespace Paws.App
                 if (me) Cam = PawsFactories.SeatCamera != null ? PawsFactories.SeatCamera(rig) : FallbackCamera.Create(rig);
             }
             var players = session.Players.OrderBy(x => x.Seat).ToList();   // 和 Rigs 同序；座位号可以不连续（空椅子）
-            Pile = new DrawPile(deck.Skip(Rigs.Count * HandTiming.StartingCards)); if (PawsFactories.Hands != null) PileView = DrawPileView.Create(Table.Root, Pile);
+            Pile = new DrawPile(deal != null ? deal.Pile : deck.Skip(Rigs.Count * HandTiming.StartingCards)); if (PawsFactories.Hands != null) PileView = DrawPileView.Create(Table.Root, Pile);
             for (int i = 0; i < Rigs.Count; i++)
             {
-                var cards = deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards); bool me = players[i].Seat == session.LocalSeat;
-                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null, DrawPile = PileView.Top }));
+                var cards = deal != null ? deal.Hands[players[i].Seat] : deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards); bool me = players[i].Seat == session.LocalSeat;
+                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null, DrawPile = PileView.Top, Online = session.Online, Remote = session.Online && !me && !(session.Wire.IsHost && players[i].Bot) }));
             }
             Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam, Pile);
-            if (session.FullRound) Round = RoundDirector.Create(transform, Table, session, Hands, Cam, Pile, PileView, Sheriff, () => TableSession.Finished?.Invoke(Result()));
+            if (session.FullRound) Round = RoundDirector.Create(transform, Table, session, Hands, Cam, Pile, PileView, Sheriff, Finish); Net = NetTable.Create(transform, session, Hands, Cam, Sheriff, Round, Finish);
             Voice = VoiceTable.Create(transform, session, Rigs, players, Cam, PawsFactories.Voice);
         }
 
+        void Finish() => TableSession.Finished?.Invoke(Result());
         static List<CardItem> Shuffled(int seed)
         {
             var d = CardCatalog.BuildDeck(); var r = new System.Random(seed);

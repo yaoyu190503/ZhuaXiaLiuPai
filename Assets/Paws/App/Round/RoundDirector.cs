@@ -34,6 +34,8 @@ namespace Paws.App
         public bool AutoPlay = true;
         public int Me { get; private set; }
         public bool MyTurn => Game.Phase == RoundPhase.Play && Game.Turn == Me;
+        /// <summary>联机：房主还在等人摆好牌桌，先别开始。</summary>
+        public Func<bool> Hold; public bool Waiting => Hold != null ? Hold() : Game.Held;
         /// <summary>警长正在吹哨、指人或判定，回合停住。</summary>
         public bool Paused => Sheriff.Game.Phase != SheriffPhase.Watching;
         /// <summary>牌堆最上面那张在哪里。</summary>
@@ -43,7 +45,7 @@ namespace Paws.App
 
         struct Cue { public float At, Volume, Pitch; public bool Down; }
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, RoundBot> bots = new Dictionary<int, RoundBot>(); readonly List<Cue> cues = new List<Cue>(); readonly System.Random random = new System.Random(5);
-        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide; Action finish; float clock, over; bool blocked, skip, finished;
+        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide; Action finish; float clock, over; bool blocked, skip, finished, online; int botSeed;
 
         /// <summary>没有双手或警长（占位版）时打不了，返回 null。</summary>
         public static RoundDirector Create(Transform parent, ITableView table, TableSession s, IEnumerable<IHandsDriver> drivers, ISeatCamera cam, DrawPile stock, DrawPileView pile, SheriffDirector sheriff, Action finish)
@@ -54,15 +56,18 @@ namespace Paws.App
         void Init(ITableView t, TableSession s, IEnumerable<HandsController> all, ISeatCamera cam, DrawPile stock, DrawPileView p, SheriffDirector sheriff, Action done)
         {
             table = t; pile = p; Sheriff = sheriff; finish = done; Me = s.LocalSeat; Cam = cam.Camera; foreach (var h in all) { hands[h.Setup.Seat] = h; h.Fan.HoldBack(); }
-            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3); sheriff.Close(true);
-            foreach (var h in hands) if (h.Value.Performer != null) bots[h.Key] = new RoundBot(Game, h.Key, h.Value.Performer, s.Seed * 13 + h.Key * 101);
+            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
+            foreach (int seat in hands.Keys) AddBot(seat);
             speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide");
             Roles = new RoleCards(Game, t, Me, Cam.transform); View = new RoundView(this); sheriff.View.DockTag();
             Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
             foreach (var h in hands.Values) h.Advance(0); View.Changed(Game.Phase); Refresh(0);
         }
 
-        /// <summary>菜单打开时整个停住，关上接着来。</summary>
+        /// <summary>这个座位由陪练打。没有陪练的座位（真人）不理。</summary>
+        public void AddBot(int seat) { var p = hands[seat].Performer; if (p != null) bots[seat] = new RoundBot(Game, seat, p, botSeed + seat * 101); }
+
+        /// <summary>菜单打开时整个停住，关上接着来。联机时只停自己的操作，牌局照常走。</summary>
         public bool InputBlocked { get => blocked; set { if (blocked && !value) skip = true; blocked = value; View.Refresh(0); } }
 
         void Changed(RoundPhase p)
@@ -82,6 +87,7 @@ namespace Paws.App
             if (blocked) return; if (skip) { skip = false; return; } bool click = m != null && m.leftButton.wasPressedThisFrame;
             if (Game.Phase == RoundPhase.Roles)
             {
+                if (Waiting) return;
                 bool mine = Game.SlotOf(Me) < 0; Roles.Hover = mine && m != null ? Roles.Pick(RayAt(m.position.ReadValue())) : -1; if (!mine) return;
                 if (click && Roles.Hover >= 0) { Game.TakeRole(Me, Roles.Hover); return; }
                 if (k != null) for (int i = 0; i < Game.RoleCount; i++) if (k[Key.Digit1 + i].wasPressedThisFrame || k[Key.Numpad1 + i].wasPressedThisFrame) { Game.TakeRole(Me, i); return; }
@@ -100,14 +106,14 @@ namespace Paws.App
 
         public void Advance(float dt)
         {
-            if (blocked) return; clock += dt;
-            if (!Paused) { if (AutoPlay) foreach (var b in bots) b.Value.Tick(dt, b.Key == Sheriff.Game.Sheriff); Game.Step(dt); }
+            if (blocked && !online) return; clock += dt;
+            if (!Paused && !Waiting) { if (AutoPlay) foreach (var b in bots) b.Value.Tick(dt, b.Key == Sheriff.Game.Sheriff); Game.Step(dt); }
             for (int i = cues.Count - 1; i >= 0; i--) if (clock >= cues[i].At) { var c = cues[i]; cues.RemoveAt(i); if (c.Down) Slaps++; speaker.pitch = c.Pitch; speaker.PlayOneShot(c.Down ? down : slide, c.Volume * GameSettings.Current.Volume); }
             if (Game.Phase == RoundPhase.Over) { over += dt; if (over > OverSeconds) Finish(); }
         }
         public void Refresh(float dt)
         {
-            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(c.Face.Number) : (Func<CardItem, bool>)null; if (!blocked) Roles.Refresh(dt); View.Refresh(dt);
+            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(c.Face.Number) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt);
         }
         void Sound(bool isDown, float after, float volume = 1) => cues.Add(new Cue { At = clock + after, Down = isDown, Volume = volume, Pitch = .94f + .12f * (float)random.NextDouble() });
         void Finish() { if (finished) return; finished = true; finish?.Invoke(); }

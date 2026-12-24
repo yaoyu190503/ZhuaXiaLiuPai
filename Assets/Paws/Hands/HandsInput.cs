@@ -29,7 +29,7 @@ namespace Paws.Hands
                         KeyControl key = k[keys[s, j]]; if (key.wasReleasedThisFrame) m.Release((HandSide)s, (HandAction)(j + 1), now); if (key.wasPressedThisFrame) m.Press((HandSide)s, (HandAction)(j + 1), shift, now);
                     }
                 if (k.rKey.wasPressedThisFrame) hands.ResetHands();
-                dev.Keys(k);
+                if (!hands.Setup.Online) dev.Keys(k);
             }
             if (mouse != null) Point(m, mouse, now);
         }

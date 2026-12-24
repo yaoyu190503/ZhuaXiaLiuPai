@@ -14,6 +14,10 @@ namespace Paws.Shared
         public Camera Camera;
         /// <summary>牌堆最上面那张的位置，摸的牌从这里飞过来。没有就从桌子中央来。</summary>
         public Transform DrawPile;
+        /// <summary>联机的一局：练习用的按键（重置、慢放、开发面板）都不管用。</summary>
+        public bool Online;
+        /// <summary>这双手不归这台电脑管：别处的真人，或者照房主说的演。</summary>
+        public bool Remote;
     }
 
     public interface IHandsDriver

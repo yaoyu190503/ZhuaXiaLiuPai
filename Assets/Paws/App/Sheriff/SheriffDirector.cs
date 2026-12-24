@@ -26,7 +26,7 @@ namespace Paws.App
         public AudioSource Speaker { get; private set; }
 
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, SeatPlayer> people = new Dictionary<int, SeatPlayer>();
-        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip, opened;
+        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip, opened, online;
         static readonly Key[] digits = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 }, pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
 
         /// <summary>双手没接上（占位版）时没有东西可抓，返回 null。</summary>
@@ -38,9 +38,9 @@ namespace Paws.App
 
         void Init(ITableView table, TableSession s, List<HandsController> all, ISeatCamera cam, DrawPile pile)
         {
-            me = s.LocalSeat; foreach (var h in all) hands[h.Setup.Seat] = h; foreach (var p in s.Players) people[p.Seat] = p;
+            me = s.LocalSeat; online = s.Online; foreach (var h in all) hands[h.Setup.Seat] = h; foreach (var p in s.Players) people[p.Seat] = p;
             for (int i = 1; i < s.SeatCount; i++) { int seat = (me + i) % s.SeatCount; if (hands.ContainsKey(seat)) Others.Add(seat); }   // 座位顺时针排，下一位在自己左手边
-            Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me, pile) { PassBadge = s.PassBadge, FineCards = s.FineCards }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
+            Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me, pile, s.Follows) { PassBadge = s.PassBadge, FineCards = s.FineCards }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
             Speaker = gameObject.AddComponent<AudioSource>(); Speaker.playOnAwake = false; Speaker.spatialBlend = 0; if (Application.isPlaying) _ = Whistle.Clip;   // 先算好，吹的时候不卡
             badge = new SheriffBadge(table, cam.Camera.transform); View = new SheriffView(this, cam.Camera); Game.Changed += Changed; ShowBadge();
         }
@@ -51,7 +51,7 @@ namespace Paws.App
         /// <summary>动物名在前，昵称在后，太长的昵称截短。</summary>
         public string NameOf(int seat) { string n = people.TryGetValue(seat, out var p) ? p.Name ?? "" : ""; if (n.Length > 8) n = n.Substring(0, char.IsHighSurrogate(n[6]) ? 6 : 7) + "…"; return AnimalOf(seat) + (n == "" ? "" : "（" + n + "）"); }
 
-        /// <summary>菜单打开时整个停住，关上接着来。</summary>
+        /// <summary>菜单打开时整个停住，关上接着来。联机时只停自己的操作。</summary>
         public bool InputBlocked { get => blocked; set { if (blocked && !value) skip = true; blocked = value; View.Refresh(0); } }
 
         void Changed(SheriffPhase p)
@@ -78,7 +78,7 @@ namespace Paws.App
             if (Game.Phase == SheriffPhase.Watching && k != null)
             {
                 if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine && !Game.Closed) View.Nudge("只有警长能吹哨抓人");
-                if (k.f2Key.wasPressedThisFrame && !Game.Closed && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
+                if (!online && k.f2Key.wasPressedThisFrame && !Game.Closed && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
             }
             else if (Game.Phase == SheriffPhase.Pointing && mine)
             {
@@ -89,7 +89,7 @@ namespace Paws.App
 
         public void Advance(float dt)
         {
-            if (blocked) return; if (!IsMe(Game.Sheriff)) bot.Tick(dt); Game.Step(dt);
+            if (blocked && !online) return; if (hands[Game.Sheriff].Performer != null) bot.Tick(dt); Game.Step(dt);
             bool down = Game.Phase == SheriffPhase.Verdict && (Game.Left * SheriffTiming.VerdictSeconds < .30f || (Game.Fined > 0 && Game.Clock > SheriffTiming.WrongHandDown));   // 恢复行动之前先把手放下；罚摸时早点放下，两手接牌
             foreach (var h in hands) h.Value.PointAt = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? RootOf(Game.Aim).TransformPoint(new Vector3(0, 1.10f, .06f)) : (Vector3?)null;
         }

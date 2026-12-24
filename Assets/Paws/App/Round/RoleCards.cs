@@ -20,7 +20,7 @@ namespace Paws.App
         const float Follow = 9f, FlipSeconds = .42f, Stagger = .07f; public const float LeaveSeconds = .45f;
 
         sealed class Card { public Transform T; public float Flip, Hover, Size; public Vector3 Pos; }
-        readonly RoundGame game; readonly ITableView table; readonly int me; readonly Transform eye, root; readonly List<Card> cards = new List<Card>(); float clock;
+        readonly RoundGame game; readonly ITableView table; readonly int me; readonly Transform eye, root; readonly List<Card> cards = new List<Card>(); float clock; bool faced;
         /// <summary>鼠标指着第几张，-1 是没有。</summary>
         public int Hover = -1;
         public bool Gone { get; private set; }
@@ -28,7 +28,7 @@ namespace Paws.App
         public RoleCards(RoundGame g, ITableView t, int seat, Transform viewer)
         {
             game = g; table = t; me = seat; eye = viewer; root = Prim.Node("RoleCards", t.Root);
-            for (int i = 0; i < g.RoleCount; i++) cards.Add(new Card { T = CardLook.MakeRole(g.IsSheriffCard(i), root), Pos = t.PlayPile.position + Vector3.up * .01f, Size = .2f }); Refresh(0);
+            for (int i = 0; i < g.RoleCount; i++) cards.Add(new Card { T = CardLook.MakeRole(!g.Follows && g.IsSheriffCard(i), root), Pos = t.PlayPile.position + Vector3.up * .01f, Size = .2f }); Refresh(0);
         }
 
         /// <summary>第 slot 张排在哪里。眼睛的位置取座位的标准位置，鼠标转头时牌不跟着晃。</summary>
@@ -37,6 +37,7 @@ namespace Paws.App
         public void Refresh(float dt)
         {
             if (Gone) return; clock += dt; float k = 1 - Mathf.Exp(-dt * Follow); bool open = game.Phase != RoundPhase.Roles, leave = game.Phase != RoundPhase.Roles && game.Phase != RoundPhase.Reveal;
+            if (open && !faced) { faced = true; if (game.Follows) for (int i = 0; i < cards.Count; i++) CardLook.TurnRole(cards[i].T, game.IsSheriffCard(i)); }   // 联机时，翻开这一刻房主才说哪张是警长
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i]; int who = game.TakenBy(i); if (who < 0 && clock < i * Stagger) continue; c.Hover = Mathf.MoveTowards(c.Hover, who < 0 && Hover == i ? 1 : 0, dt / .10f);

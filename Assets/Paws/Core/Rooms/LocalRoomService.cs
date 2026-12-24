@@ -29,7 +29,8 @@ namespace Paws.Core
         public RoomState Room { get; private set; }
         public bool Busy => pending != null;
         public bool IsOnline => false;
-        public event Action Changed; public event Action<string> Notice; public event Action<TableSession> Started;
+        public event Action Changed; public event Action<string> Notice; public event Action<TableSession> Started; public event Action<string> Lost { add { } remove { } }
+        public void FindDoors() { }
 
         // ---- 建房、加入、离开 ----
         public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null)

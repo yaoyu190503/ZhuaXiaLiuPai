@@ -66,6 +66,7 @@ namespace Paws.Hands
         public void Arrange(float dt)
         {
             if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Come = 1; i.Placed = false; } Forget(); }
+            foreach (var c in model.Hand) if (items.TryGetValue(c.Id, out var back) && back.Card == c && back.Fly >= 0) { back.T.SetParent(root, false); back.Fly = -1; back.Come = 1; back.Placed = false; }   // 联机：以为打出去了，房主说没打成，牌回到手里
             Drop(); foreach (var c in model.Hand) if (!items.ContainsKey(c.Id)) Welcome(c);
             float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
             root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean - rig.Root.forward * TuckIn, pocket.position, p) + rig.Root.TransformDirection(0, -.02f, .05f) * (4 * p * (1 - p)); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);

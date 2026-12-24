@@ -12,6 +12,9 @@ namespace Paws.Core
         public int Count => cards.Count;
         /// <summary>拿走最上面一张。空了返回 null。</summary>
         public CardItem Take() { if (cards.Count == 0) return null; var c = cards[cards.Count - 1]; cards.RemoveAt(cards.Count - 1); return c; }
+        /// <summary>联机时客人那边的牌堆：只知道还有几张，不知道是什么。</summary>
+        public static readonly CardItem Blank = new CardItem(0, default);
+        public void Resize(int count) { while (cards.Count > count) cards.RemoveAt(cards.Count - 1); while (cards.Count < count) cards.Add(Blank); }
         /// <summary>还回来的牌塞到最底下。</summary>
         public void Return(CardItem c) => cards.Insert(0, c);
     }

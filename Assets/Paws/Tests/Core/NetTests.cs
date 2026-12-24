@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using NUnit.Framework;
+using Paws.Core;
+
+namespace Paws.Tests.Core
+{
+    /// <summary>假网线：在一个程序里接上房主和几位客人，延迟和抖动随便调，时间由测试推着走。</summary>
+    public sealed class Cable
+    {
+        public sealed class End : ITableWire
+        {
+            public Cable Net; public int Seat = -1; public readonly HashSet<int> Seated = new HashSet<int>(); public bool IsHost => Seat < 0; public int Ping => 0; public IReadOnlyCollection<int> Here => Seated; public bool Ended => false;
+            public event Action<int, TableMsg, WireReader> Got; public event Action<int> Arrived, Left; public event Action<byte[], int> Voice; readonly Queue<(double, int, TableMsg, byte[])> inbox = new Queue<(double, int, TableMsg, byte[])>(); double last;
+            public long Bytes;
+            public void Send(int seat, TableMsg kind, WireWriter body) { var b = body.ToArray(); Bytes += b.Length + 3; if (IsHost) Net.Guests[seat].Drop(-1, kind, b); else Net.Host.Drop(Seat, kind, b); }
+            void Drop(int from, TableMsg kind, byte[] b) { last = Math.Max(last, Net.Now + Net.Lag + Net.Jitter * Net.Rng.NextDouble()); inbox.Enqueue((last, from, kind, b)); }
+            public void Ready() => Net.Host.Come(Seat); void Come(int seat) { Seated.Add(seat); Arrived?.Invoke(seat); }
+            public void Go(int seat) { Seated.Remove(seat); Left?.Invoke(seat); }
+            public void Poll() { while (inbox.Count > 0 && inbox.Peek().Item1 <= Net.Now) { var m = inbox.Dequeue(); if (IsHost && !Seated.Contains(m.Item2)) continue; Got?.Invoke(m.Item2, m.Item3, new WireReader(m.Item4)); } }
+            public void SendVoice(byte[] packet, int length) => Voice?.Invoke(packet, length); public void Flush() { }
+        }
+        public double Now, Lag, Jitter; public readonly Random Rng = new Random(3); public readonly End Host; public readonly Dictionary<int, End> Guests = new Dictionary<int, End>();
+        public Cable(params int[] guests) { Host = new End { Net = this }; foreach (int s in guests) Guests[s] = new End { Net = this, Seat = s }; }
+        public void Poll() { Host.Poll(); foreach (var g in Guests.Values) g.Poll(); }
+    }
+
+    /// <summary>一台电脑上的一桌，只有规则没有画面。</summary>
+    public sealed class Desk
+    {
+        public readonly SortedDictionary<int, HandsModel> Hands = new SortedDictionary<int, HandsModel>(); public readonly DrawPile Pile; public readonly RoundGame Round; public readonly SheriffGame Sheriff; public TableHost Host; public TableGuest Guest; public readonly int Me; public readonly List<string> Heard = new List<string>();
+        readonly Dictionary<int, HandsPerformer> acting = new Dictionary<int, HandsPerformer>(); readonly Dictionary<int, RoundBot> bots = new Dictionary<int, RoundBot>(); readonly HandsPerformer myself; readonly RoundBot mind; readonly SheriffBot eyes;
+        public Desk(TableDeal deal, int me, ITableWire wire, IEnumerable<int> people, bool human, bool openSheriff = true)
+        {
+            Me = me; foreach (var h in deal.Hands) Hands[h.Key] = new HandsModel(h.Value); Pile = new DrawPile(deal.Pile); Round = new RoundGame(Hands, Pile, 11, !wire.IsHost); Sheriff = new SheriffGame(Hands, 0, Pile, !wire.IsHost) { Closed = true };
+            Round.Changed += p => { Heard.Add(p.ToString()); if (p == RoundPhase.Reveal) Sheriff.Appoint(Round.Sheriff); if (p == RoundPhase.Play) Sheriff.Closed = !openSheriff; if (p == RoundPhase.Over) Sheriff.Closed = true; };
+            if (wire.IsHost) { Host = new TableHost(wire, Hands, people, Round, Sheriff); foreach (int s in Hands.Keys) if (s != me && !people.Contains(s)) Bot(s); Host.Vacated += Bot; } else Guest = new TableGuest(wire, Hands, me, Round, Sheriff, deal.Book);
+            if (human) { myself = new HandsPerformer(Hands[me], 100 + me); mind = new RoundBot(Round, me, myself, 200 + me); myself.CarryOdds = .5; } eyes = new SheriffBot(Sheriff, 5);
+        }
+        void Bot(int s) { acting[s] = new HandsPerformer(Hands[s], s * 7); bots[s] = new RoundBot(Round, s, acting[s], s * 13); }
+        public void Frame(float dt)
+        {
+            bool still = Sheriff.Phase != SheriffPhase.Watching, wait = Host != null ? Host.Waiting : Round.Held; int law = Sheriff.Sheriff; if (acting.ContainsKey(law) || (law == Me && myself != null)) eyes.Tick(dt); Sheriff.Step(dt); if (!still && !wait) { foreach (var b in bots) b.Value.Tick(dt, b.Key == law); mind?.Tick(dt, law == Me); Round.Step(dt); }
+            foreach (var h in Hands) { double now = Host != null ? Host.Clock(h.Key, dt) : h.Value.Now + dt; var p = h.Key == Me ? myself : acting.TryGetValue(h.Key, out var a) ? a : null; if (p != null) p.Tick(now); else h.Value.Step(now); }
+            Host?.Tick(dt); Guest?.Tick(dt);
+        }
+    }
+
+    public class NetTests
+    {
+        // ================= 房间码 =================
+        [Test] public void Code_CarriesTheAddress()
+        {
+            var r = new Random(1); string[] kinds = { "192.168.{1}.{2}", "10.{0}.{1}.{2}", "172.{3}.{1}.{2}", "100.{4}.{1}.{2}", "26.{0}.{1}.{2}", "25.{0}.{1}.{2}", "169.254.{1}.{2}", "127.0.0.1" }; var seen = new HashSet<string>();
+            for (int i = 0; i < 4000; i++)
+            {
+                var ip = IPAddress.Parse(string.Format(kinds[i % kinds.Length], r.Next(256), r.Next(256), r.Next(256), 16 + r.Next(16), 64 + r.Next(64))); int port = RoomDoor.BasePort + r.Next(RoomDoor.Ports); string code = RoomDoor.Encode(ip, port);
+                Assert.AreEqual(RoomError.None, RoomCode.Check(code)); Assert.IsTrue(RoomDoor.Decode(code, out var back, out int to), code); Assert.AreEqual(ip, back); Assert.AreEqual(port, to); seen.Add(ip + ":" + port + "=" + code);
+            }
+            Assert.AreEqual(seen.Count, seen.Select(x => x.Split('=')[1]).Distinct().Count(), "不同地址不会撞码"); Assert.IsNull(RoomDoor.Encode(IPAddress.Parse("8.8.8.8"), RoomDoor.BasePort));
+        }
+        [Test] public void Code_NeighboursLookDifferent()
+        {
+            for (int i = 1; i < 200; i++) { string a = RoomDoor.Encode(IPAddress.Parse("192.168.1." + i), RoomDoor.BasePort), b = RoomDoor.Encode(IPAddress.Parse("192.168.1." + (i + 1)), RoomDoor.BasePort); Assert.GreaterOrEqual(Enumerable.Range(0, 6).Count(k => a[k] != b[k]), 2, a + " " + b); }
+        }
+        [Test] public void Code_MostTyposAreCaught()
+        {
+            string good = RoomDoor.Encode(IPAddress.Parse("192.168.178.189"), RoomDoor.BasePort); int all = 0, elsewhere = 0; for (int i = 0; i < 6; i++) foreach (char c in RoomCode.Alphabet) { if (c == good[i]) continue; all++; var s = good.ToCharArray(); s[i] = c; if (RoomDoor.Decode(new string(s), out var ip, out _) && ip.ToString().StartsWith("192.168.178.")) elsewhere++; } Assert.LessOrEqual(elsewhere, 1, all + " 种抄错里");
+        }
+        [TestCase("26.12.34.56", "26.12.34.56", 47620)] [TestCase(" 192.168.1.5:47623 ", "192.168.1.5", 47623)] [TestCase("192。168。1。5：47621", "192.168.1.5", 47621)]
+        public void Address_Typed(string raw, string ip, int port) { Assert.IsTrue(RoomDoor.Parse(raw, out var at, out int to)); Assert.AreEqual(ip, at.ToString()); Assert.AreEqual(port, to); }
+        [TestCase("K7M2QX")] [TestCase("1.2.3")] [TestCase("1.2.3.999")] [TestCase("1.2.3.4:99999")] [TestCase("")] [TestCase("1.2.3.4:x")] public void Address_Wrong(string raw) => Assert.IsFalse(RoomDoor.Parse(raw, out _, out _));
+        [TestCase("WLAN Intel Wi-Fi 6", "192.168.178.189", true, 1)] [TestCase("以太网 Realtek PCIe", "10.0.0.8", true, 1)] [TestCase("以太网 2 VirtualBox Host-Only Ethernet Adapter", "192.168.56.1", false, 0)] [TestCase("Radmin VPN Famatech Radmin VPN Ethernet Adapter", "26.1.2.3", true, 2)] [TestCase("ZeroTier One", "10.147.17.5", false, 2)] [TestCase("Tailscale Tunnel", "100.101.1.2", false, 2)]
+        [TestCase("本地连接* 10 Microsoft Wi-Fi Direct", "192.168.137.1", false, 1)] [TestCase("OpenVPN Data Channel Offload", "10.8.0.2", true, 0)] [TestCase("WLAN", "169.254.3.4", false, 0)] [TestCase("Loopback", "127.0.0.1", false, 0)]
+        public void Doors_AreTheRightOnes(string card, string ip, bool gate, int want) => Assert.AreEqual(want, RoomDoor.Judge(card, IPAddress.Parse(ip), gate));
+
+        // ================= 发牌 =================
+        [Test] public void Deal_IsAWholeDeck_AndGuestsSeeOnlyTheirs()
+        {
+            var d = TableDeal.Shuffle(5); var all = d.Hands.Values.SelectMany(x => x).Concat(d.Pile).ToList(); Assert.AreEqual(80, all.Count); Assert.AreEqual(80, all.Select(c => c.Id).Distinct().Count()); CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), all.Select(c => c.Face.ArtName));
+            var deck = CardCatalog.BuildDeck().ToDictionary(c => c.Id, c => c.Face.ArtName); Assert.Less(all.Count(c => deck[c.Id] == c.Face.ArtName), 25, "编号猜不出牌面");
+            var w = new WireWriter(); d.Write(w, 2); var g = TableDeal.Read(new WireReader(w.ToArray()), 2); Assert.AreEqual(d.Pile.Count, g.Pile.Count); foreach (var h in g.Hands) { CollectionAssert.AreEqual(d.Hands[h.Key].Select(c => c.Id), h.Value.Select(c => c.Id)); if (h.Key == 2) CollectionAssert.AreEqual(d.Hands[2].Select(c => c.Face.ArtName), h.Value.Select(c => c.Face.ArtName)); else Assert.IsTrue(h.Value.All(c => !c.Known)); } Assert.IsTrue(g.Pile.All(c => !c.Known));
+            Assert.Less(w.Count, 120, "别人的牌面一个字节都没发");
+        }
+
+        // ================= 双手：存一份再恢复 =================
+        [Test] public void Hands_ReplayingFromAnOlderCopy_EndsUpTheSame()
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var d = TableDeal.Shuffle(2); var w = new WireWriter(); d.Write(w, 0); var g = TableDeal.Read(new WireReader(w.ToArray()), 0); var real = new HandsModel(d.Hands[0]); var mine = new HandsModel(g.Hands[0]); var log = new List<HandOp>(); mine.Did = log.Add;
+                var act = new HandsPerformer(mine, seed) { CarryOdds = .7, Refills = false }; var rng = new Random(seed); double t = 0; while (t < 12) { t += .005 + rng.NextDouble() * .05; act.Tick(t); }
+                int cut = rng.Next(log.Count); for (int i = 0; i < cut; i++) { var o = new WireWriter(); log[i].Write(o); real.Do(HandOp.Read(new WireReader(o.ToArray()))); } string before = Look(mine); real.Write(w.Clear(), true); mine.Catch(new WireReader(w.ToArray()), g.Book, log.Skip(cut)); Assert.AreEqual(before, Look(mine), "第 " + seed + " 次");
+                for (int i = cut; i < log.Count; i++) real.Do(log[i]); real.Step(t); Assert.AreEqual(Look(mine), Look(real));
+            }
+        }
+        static string Look(HandsModel m) { string Ids(IEnumerable<CardItem> c) => string.Join(",", c.Select(x => x.Id)); return Ids(m.Hand) + "|" + Ids(m.Hidden) + "|" + Ids(m.Played) + "|" + m.Selected?.Id + m.Carrying + m.Frozen + m.Dragging + "|" + string.Join(";", new[] { HandSide.Left, HandSide.Right }.Select(s => m[s].Action + " " + m[s].Hides + m[s].Settled + m[s].Card?.Id + m[s].Playing + m.Progress(s).ToString("0.000"))) + "|" + m.Stats().Smokes + "," + m.Stats().EmptyActs; }
+
+        // ================= 整桌 =================
+        static Desk[] Table(Cable net, int seats, bool humans = true, bool sheriff = true, int pile = 0)
+        {
+            var deal = TableDeal.Shuffle(seats); if (pile > 0) deal.Pile.RemoveRange(pile, deal.Pile.Count - pile); var people = net.Guests.Keys.ToList(); var list = new List<Desk> { new Desk(deal, 0, net.Host, people, humans, sheriff) }; foreach (int s in people) { var w = new WireWriter(); deal.Write(w, s); list.Add(new Desk(TableDeal.Read(new WireReader(w.ToArray()), s), s, net.Guests[s], people, humans, sheriff)); } return list.ToArray();
+        }
+        static void Run(Cable net, Desk[] all, float seconds, Action each = null) { const float dt = 1 / 60f; for (float t = 0; t < seconds; t += dt) { net.Now += dt; net.Poll(); foreach (var d in all) d.Frame(dt); each?.Invoke(); if (all[0].Round.Phase == RoundPhase.Over && all.All(d => d.Round.Phase == RoundPhase.Over)) break; } }
+        static string Ids(IEnumerable<CardItem> c) => string.Join(",", c.Select(x => x.Id));
+        static void Same(Desk[] all, int deckSize = 80)
+        {
+            var h = all[0]; foreach (var g in all.Skip(1))
+            {
+                Assert.AreEqual((h.Round.Phase, h.Round.Turn, h.Round.Number, h.Round.Winner, h.Round.Turns, h.Round.Sheriff), (g.Round.Phase, g.Round.Turn, g.Round.Number, g.Round.Winner, g.Round.Turns, g.Round.Sheriff)); Assert.AreEqual(h.Sheriff.Sheriff, g.Sheriff.Sheriff, "警徽"); Assert.AreEqual(h.Pile.Count, g.Pile.Count, "牌堆"); Assert.AreEqual(Ids(h.Round.Table), Ids(g.Round.Table), "弃牌"); CollectionAssert.AreEqual(h.Round.Table.Select(c => c.Face.ArtName), g.Round.Table.Select(c => c.Face.ArtName));
+                foreach (int s in h.Hands.Keys) { Assert.AreEqual(Ids(h.Hands[s].Hand), Ids(g.Hands[s].Hand), "座位 " + s + " 的手牌，客人 " + g.Me); Assert.AreEqual(Ids(h.Hands[s].Hidden), Ids(g.Hands[s].Hidden)); Assert.AreEqual(Ids(h.Hands[s].Played), Ids(g.Hands[s].Played)); }
+                CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Face.ArtName), g.Hands[g.Me].Hand.Select(c => c.Face.ArtName), "自己的牌面"); Assert.IsTrue(g.Hands.Where(x => x.Key != g.Me).All(x => x.Value.Hand.Concat(x.Value.Hidden).All(c => !c.Known)), "别人手里的牌看不出是什么");
+            }
+            var deck = h.Hands.Values.SelectMany(x => x.Hand.Concat(x.Hidden)).Concat(h.Round.Table).Concat(h.Pile.Cards).ToList(); Assert.AreEqual(deckSize, deck.Count, "一张不多一张不少"); Assert.AreEqual(deckSize, deck.Select(c => c.Id).Distinct().Count()); if (deckSize == 80) CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), deck.Select(c => c.Face.ArtName));
+        }
+
+        [TestCase(4, 0, 0)] [TestCase(4, .03, .01)] [TestCase(5, .08, .03)] [TestCase(6, .15, .08)]
+        public void WholeRound_EveryoneAgrees(int seats, double lag, double jitter)
+        {
+            var net = seats == 4 ? new Cable(1) : seats == 5 ? new Cable(1, 3) : new Cable(1, 2, 3, 5); net.Lag = lag; net.Jitter = jitter; var all = Table(net, seats); Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase, "打得完"); Run(net, all, .1f); net.Now += 2; net.Poll(); Same(all);
+            foreach (var d in all) CollectionAssert.AreEqual(new[] { "Reveal", "Deal", "Play", "Over" }, d.Heard);
+        }
+        [Test] public void Reshuffle_MixesTheNumbersToo()
+        {
+            int shuffles = 0; for (int k = 0; k < 4; k++) { var net = new Cable(1, 2) { Lag = .06, Jitter = .04 }; var all = Table(net, 4, pile: 2); all[0].Round.Reshuffled += () => shuffles++; Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase); net.Now += 2; net.Poll(); Same(all, 30); } Assert.Greater(shuffles, 3, "真的重洗过");
+        }
+        [Test] public void Waits_UntilFriendsAreSeated()
+        {
+            var net = new Cable(1); var deal = TableDeal.Shuffle(4); var host = new Desk(deal, 0, net.Host, new[] { 1 }, true); Run(net, new[] { host }, 6); Assert.IsTrue(host.Host.Waiting); Assert.AreEqual(0, host.Round.Clock); Assert.IsFalse(host.Round.TakenBy(0) >= 0 || host.Round.TakenBy(1) >= 0, "没人先抽");
+            var w = new WireWriter(); deal.Write(w, 1); var guest = new Desk(TableDeal.Read(new WireReader(w.ToArray()), 1), 1, net.Guests[1], new[] { 1 }, true); Run(net, new[] { host, guest }, 1); Assert.IsFalse(host.Host.Waiting); Run(net, new[] { host, guest }, 30); Assert.AreEqual(RoundPhase.Play, guest.Round.Phase); Same(new[] { host, guest });
+        }
+        [Test] public void Waits_ButNotForever() { var net = new Cable(1); var host = new Desk(TableDeal.Shuffle(4), 0, net.Host, new[] { 1 }, true); Run(net, new[] { host }, 120); Assert.IsFalse(host.Host.Waiting); Assert.AreEqual(RoundPhase.Play, host.Round.Phase); Assert.Greater(host.Round.Turns, 3, "没来的那位由时间到了代打，不会卡住"); }
+        [Test] public void FriendLeaves_ComputerTakesOver()
+        {
+            var net = new Cable(1, 2) { Lag = .04 }; var all = Table(net, 4); Run(net, all, 30); net.Host.Go(2); int left = -1; var rest = all.Take(2).ToArray(); Run(net, rest, 600, () => left = rest[0].Hands[2].Hand.Count); Assert.AreEqual(RoundPhase.Over, rest[0].Round.Phase); net.Now += 2; net.Poll(); Same(rest);
+        }
+        [Test] public void FriendFreezes_TableGoesOn()
+        {
+            var net = new Cable(1) { Lag = .04 }; var all = Table(net, 4); Run(net, all, 25); int turns = all[0].Round.Turns; Run(net, all.Take(1).ToArray(), 60); Assert.Greater(all[0].Round.Turns, turns + 3, "他卡住了，别人照打"); Run(net, all, 3); Run(net, all, 600); net.Now += 2; net.Poll(); Same(all);   // 他回来了，接着打完
+        }
+        [Test] public void HidingTwoSeconds_WorksWhateverTheNetworkDoes()
+        {
+            for (int k = 0; k < 6; k++)
+            {
+                var net = new Cable(1) { Lag = .1, Jitter = .25 }; var all = Table(net, 4, false, false); Run(net, all, 25); Assert.AreEqual(RoundPhase.Play, all[0].Round.Phase); var m = all[1].Hands[1]; bool full = k % 2 == 0; var card = m.Hand[2];
+                m.BeginTouch(card.Id, HandSide.Left, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandSide.Left, HandAction.TouchNape, true, m.Now)); double from = m.Now; while (m.Now - from < (full ? 2.0 : 1.95)) Run(net, all, 1 / 61f); m.Release(HandSide.Left, HandAction.TouchNape, m.Now); Assert.AreEqual(full, m.Hidden.Count == 1); Run(net, all, 2); Assert.AreEqual(full, all[0].Hands[1].Hidden.Count == 1, "房主那边也一样"); Same(all);
+            }
+        }
+        [Test] public void Whistle_CatchesWhatTheGuestSaw()
+        {
+            var net = new Cable(1) { Lag = .08 }; var all = Table(net, 4, false, false); Run(net, all, 25); var host = all[0]; host.Sheriff.Closed = all[1].Sheriff.Closed = false; host.Sheriff.Appoint(1); Run(net, all, .5f); Assert.AreEqual(1, all[1].Sheriff.Sheriff); var m = host.Hands[0];
+            m.BeginTouch(m.Hand[0].Id, HandSide.Right, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandSide.Right, HandAction.LowerHand, true, m.Now)); Run(net, all, 1.95f); Assert.IsTrue(all[1].Hands[0].IsCatchable(HandSide.Right), "客人看到的还在藏"); Assert.IsTrue(all[1].Sheriff.Blow(1)); Assert.AreEqual(SheriffPhase.Watching, all[1].Sheriff.Phase, "等房主说了算");
+            Run(net, all, .3f); Assert.AreEqual(SheriffPhase.Shout, all[1].Sheriff.Phase); Assert.IsTrue(all[1].Hands[1].Frozen); Run(net, all, 1.4f); Assert.AreEqual(SheriffPhase.Pointing, all[1].Sheriff.Phase); all[1].Sheriff.AimAt(0); Assert.AreEqual(0, all[1].Sheriff.Aim); Run(net, all, .3f); Assert.AreEqual(0, host.Sheriff.Aim); all[1].Sheriff.Accuse(0); Run(net, all, .3f); Assert.AreEqual(SheriffVerdict.Right, host.Sheriff.Verdict); Assert.AreEqual(SheriffVerdict.Right, all[1].Sheriff.Verdict); Run(net, all, 3); Assert.AreEqual(0, all[1].Sheriff.Sheriff, "警徽换人"); Same(all);
+        }
+        [Test] public void Guest_CannotActForOthers()
+        {
+            var net = new Cable(1); var all = Table(net, 4, false, false); Run(net, all, 25); var h = all[0]; h.Sheriff.Closed = false; h.Sheriff.Appoint(0); var w = new WireWriter(); net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)SheriffGame.Wish.Blow).Seat(0)); Run(net, all, .2f); Assert.AreEqual(SheriffPhase.Watching, h.Sheriff.Phase);
+            int before = h.Hands[1].Hand.Count, turns = h.Round.Turns; if (h.Round.Turn != 1) { net.Guests[1].Send(0, TableMsg.Ask, w.Clear().Byte((int)RoundGame.Wish.Draw).Seat(0)); Run(net, all, .2f); Assert.AreEqual(before, h.Hands[1].Hand.Count); }
+            new HandOp(HandOpKind.Press, h.Hands[1].Now + 500, HandSide.Left, HandAction.Smoke).Write(w.Clear().Byte(1).Int(99)); net.Guests[1].Send(0, TableMsg.Hands, w); Assert.Throws<WireException>(() => Run(net, all, .1f), "跳时间不行");
+        }
+        [Test] public void Traffic_IsSmall() { var net = new Cable(1, 2, 3) { Lag = .03 }; var all = Table(net, 6); Run(net, all, 40); double per = net.Host.Bytes / 40.0 / 3; Assert.Less(per, 12000, "每位客人每秒收多少字节"); Assert.Less(net.Guests[1].Bytes / 40.0, 3000); }
+    }
+}

@@ -37,8 +37,8 @@ namespace Paws.Core
         /// <summary>连续几圈没人出得了牌，就让下一位随便出。</summary>
         public const int StuckLaps = 2;
 
-        readonly SortedDictionary<int, HandsModel> hands; readonly List<int> order; readonly DrawPile pile; readonly Random random; readonly int[] takenBy; readonly int sheriffSlot; readonly List<CardItem> table = new List<CardItem>();
-        float clock; int idle;
+        readonly SortedDictionary<int, HandsModel> hands; readonly List<int> order; readonly DrawPile pile; readonly Random random; readonly int[] takenBy; int sheriffSlot; readonly List<CardItem> table = new List<CardItem>();
+        float clock; int idle; bool held;
 
         public RoundPhase Phase { get; private set; }
         /// <summary>抽到警长的座位，翻开以前是 -1。以后警徽归谁看 SheriffGame。</summary>
@@ -72,11 +72,21 @@ namespace Paws.Core
         /// <summary>弃牌重洗，放回牌堆了。</summary>
         public event Action Reshuffled;
 
-        public RoundGame(IDictionary<int, HandsModel> seats, DrawPile stock, int seed)
+        // ---- 联机时用 ----
+        public enum Wish { Take = 0, Draw = 1 }
+        /// <summary>这份是客人那边的：规则不自己往下走，照房主说的来；自己想做什么就问房主。</summary>
+        public readonly bool Follows; public Action<Wish, int> Ask;
+        /// <summary>客人那边：房主还在等人，先别开始。</summary>
+        public bool Held => held;
+        /// <summary>重洗时把编号也打乱，免得别人记得“几号是哪张”。</summary>
+        public bool Relabel;
+
+        public RoundGame(IDictionary<int, HandsModel> seats, DrawPile stock, int seed, bool follows = false)
         {
+            Follows = follows;
             hands = new SortedDictionary<int, HandsModel>(seats); order = hands.Keys.ToList(); pile = stock; random = new Random(seed); if (order.Count < 2) throw new ArgumentException("至少两个人");
-            takenBy = Enumerable.Repeat(-1, order.Count).ToArray(); sheriffSlot = random.Next(order.Count);
-            foreach (var h in hands) { int seat = h.Key; h.Value.Rule = c => WhyNot(seat, c); h.Value.PlayedOut += c => OnPlayed(seat, c); h.Value.Freeze(h.Value.Now); }   // 开打以前谁都不能动
+            takenBy = Enumerable.Repeat(-1, order.Count).ToArray(); sheriffSlot = follows ? -1 : random.Next(order.Count);
+            foreach (var h in hands) { int seat = h.Key; h.Value.Rule = c => WhyNot(seat, c); if (!follows) h.Value.PlayedOut += c => OnPlayed(seat, c); h.Value.Freeze(h.Value.Now); }   // 开打以前谁都不能动
         }
 
         public HandsModel Hands(int seat) => hands[seat];
@@ -92,7 +102,7 @@ namespace Paws.Core
 
         public bool TakeRole(int seat, int slot)
         {
-            if (Phase != RoundPhase.Roles || !hands.ContainsKey(seat) || slot < 0 || slot >= takenBy.Length || takenBy[slot] >= 0 || SlotOf(seat) >= 0) return false;
+            if (Phase != RoundPhase.Roles || !hands.ContainsKey(seat) || slot < 0 || slot >= takenBy.Length || takenBy[slot] >= 0 || SlotOf(seat) >= 0) return false; if (Follows) { Ask?.Invoke(Wish.Take, slot); return true; }
             takenBy[slot] = seat; RoleTaken?.Invoke(seat, slot);
             if (takenBy.All(x => x >= 0)) { Sheriff = takenBy[sheriffSlot]; Go(RoundPhase.Reveal); }
             return true;
@@ -125,7 +135,7 @@ namespace Paws.Core
         /// <summary>没有能接的，摸一张，轮到下一位。刚摸的这张要等下次轮到自己才能打。</summary>
         public bool Draw(int seat)
         {
-            if (WhyNotDraw(seat) != null) return false; if (pile.Count == 0) Reshuffle();
+            if (WhyNotDraw(seat) != null) return false; if (Follows) { Ask?.Invoke(Wish.Draw, 0); return true; } if (pile.Count == 0) Reshuffle();
             var c = hands[seat].Draw(pile); Drew?.Invoke(seat, c); Next(false); return true;
         }
 
@@ -134,9 +144,13 @@ namespace Paws.Core
         {
             if (table.Count < 2) return; var back = table.GetRange(0, table.Count - 1); table.RemoveRange(0, table.Count - 1);
             for (int i = back.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (back[i], back[j]) = (back[j], back[i]); }
-            foreach (var c in back) { foreach (var h in hands.Values) if (h.GiveBack(c)) break; pile.Return(c); }
-            Reshuffled?.Invoke();
+            var ids = back.Select(c => c.Id).ToList(); if (Relabel) for (int i = ids.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (ids[i], ids[j]) = (ids[j], ids[i]); }
+            for (int i = 0; i < back.Count; i++) { var c = back[i]; foreach (var h in hands.Values) if (h.GiveBack(c)) break; pile.Return(Relabel ? new CardItem(ids[i], c.Face) : c); }
+            LastReshuffled = ids; Reshuffled?.Invoke();
         }
+
+        /// <summary>刚才重洗的是哪些编号。</summary>
+        public IReadOnlyList<int> LastReshuffled { get; private set; } = new int[0];
 
         void OnPlayed(int seat, CardItem c)
         {
@@ -156,7 +170,7 @@ namespace Paws.Core
         /// <summary>警长吹哨到判完、菜单打开时不要调用，回合的时间就停住了。</summary>
         public void Step(float dt)
         {
-            if (Phase == RoundPhase.Over) return; clock += dt; if (clock < Length) return;
+            if (Phase == RoundPhase.Over || held) return; clock += dt; if (clock < Length || Follows) return;
             switch (Phase)
             {
                 case RoundPhase.Roles: foreach (int s in order) if (SlotOf(s) < 0) TakeAnyRole(s); break;
@@ -172,6 +186,26 @@ namespace Paws.Core
             var c = h.Hand.FirstOrDefault(x => Fits(x.Face.Number)); if (c != null) h.PlayNow(c, h.Now); else Draw(Turn);
         }
         void Go(RoundPhase p) { Phase = p; clock = 0; Changed?.Invoke(p); }
+
+        // ================= 联机 =================
+        /// <summary>变没变，变了才要发。钟不算。</summary>
+        public (int, int, int, int, int, int, int, int) Mark => ((int)Phase, Sheriff, Turn, Number, Winner, Turns, pile.Count * 100 + table.Count, takenBy.Aggregate(0, (a, b) => a * 8 + b + 1));
+        /// <summary>waiting：还在等人摆好牌桌，钟先停着。drew：上次发过以后谁摸了牌，好让大家听到声音。</summary>
+        public void Write(WireWriter w, bool waiting, List<(int Seat, bool Got)> drew, bool shuffled)
+        {
+            w.Byte((int)Phase).Seat(Sheriff).Seat(Turn).Byte(Number).Seat(Winner).Int(Turns).Float(clock).Bool(waiting).Byte(pile.Count).Byte(takenBy.Length); foreach (int t in takenBy) w.Seat(t);
+            w.Seat(Phase == RoundPhase.Roles ? -1 : sheriffSlot).Ids(table, true).Bool(shuffled).Byte(drew.Count); foreach (var d in drew) w.Seat(d.Seat).Bool(d.Got);   // 没翻开以前不说哪张是警长
+        }
+        public void Read(WireReader r, CardBook book)
+        {
+            var phase = (RoundPhase)r.Pick((int)RoundPhase.Over); int turns = Turns; var before = (int[])takenBy.Clone(); int had = table.Count; Sheriff = r.Seat(); Turn = r.Seat(); Number = r.Byte(); Winner = r.Seat(); Turns = r.Int(); clock = r.Float(); held = r.Bool(); pile.Resize(r.Byte());
+            if (r.Byte() != takenBy.Length) throw new WireException("人数不对"); for (int i = 0; i < takenBy.Length; i++) takenBy[i] = r.Seat(); sheriffSlot = r.Seat(); book.Read(r, true, table); bool shuffled = r.Bool(); int n = r.Byte();
+            for (int i = 0; i < takenBy.Length; i++) if (before[i] < 0 && takenBy[i] >= 0) RoleTaken?.Invoke(takenBy[i], i);
+            if (table.Count > had || (shuffled && table.Count > 0 && n == 0)) Played?.Invoke(-1, table[table.Count - 1]); if (shuffled) Reshuffled?.Invoke();
+            for (int i = 0; i < n; i++) { int seat = r.Seat(); Drew?.Invoke(seat, r.Bool() ? DrawPile.Blank : null); }
+            while (Phase < phase) { Phase++; Changed?.Invoke(Phase); }   // 来晚了也一步一步过，发牌之类的画面不会漏
+            if (Turns != turns && Turn >= 0) TurnBegan?.Invoke(Turn);
+        }
     }
 
     /// <summary>陪练怎么打：抽身份牌、轮到自己时想一会儿再出。一位陪练一个。</summary>

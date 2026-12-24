@@ -16,12 +16,14 @@ namespace Paws.Flow
     {
         public override void Build()
         {
+            var game = TableSession.Current; bool online = game != null && game.Online, guest = online && game.Follows;
             var veil = Ui.Fill(App.BackLayer, "Veil").gameObject.AddComponent<Image>(); veil.color = new Color(.05f, .04f, .08f, .66f);
-            var c = Ui.Card(Root, 540, 88, 520, 712, FlowStyle.NightDeep, "Menu"); Ui.Title(c, "歇一会儿", 36, 20, 340, 76, 48, FlowStyle.Cream); Ui.Seal(c, "暂歇", 420, 20, 42); Ui.Label(c, "先不收你的操作，抓人也先停着。", 38, 98, 420, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
+            var c = Ui.Card(Root, 540, 88, 520, 712, FlowStyle.NightDeep, "Menu"); Ui.Title(c, "歇一会儿", 36, 20, 340, 76, 48, FlowStyle.Cream); Ui.Seal(c, "暂歇", 420, 20, 42); Ui.Label(c, online ? "先不收你的操作，牌局照常往下走。" : "先不收你的操作，抓人也先停着。", 38, 98, 420, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
             First = Ui.Button(c, "继续", 38, 148, 420, 88, Look.Lamp, App.CloseTableMenu, 34); Ui.Button(c, "怎么操作", 38, 254, 420, 74, Look.Cream, () => App.Show(new HelpPage(() => App.Show(new TableMenuPage()))), 28); Ui.Button(c, "设置", 38, 344, 420, 74, Look.Cream, () => App.Show(new SettingsPage(() => App.Show(new TableMenuPage()))), 28);
+            if (guest) { Ui.Button(c, "离开牌桌", 38, 434, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Para(c, "你走了，这个座位由电脑接着打。\n这一局什么时候收，由房主决定。", 38, 526, 420, 80, 21, FlowStyle.CreamDim, TextAnchor.MiddleCenter); Ui.Label(c, "按 Esc 也能继续", 38, 618, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false); return; }
             Ui.Button(c, "结束这一局", 38, 434, 420, 74, Look.Night, App.EndTable, 28, "End"); Ui.Button(c, "离开牌桌", 38, 524, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Label(c, "按 Esc 也能继续", 38, 618, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false);
         }
-        void Ask() => App.Ask("真的要离开？", App.Rooms.Room != null ? "会退出这个房间，回到主菜单。这一局的练习数据不会留下。" : "会回到主菜单，这一局的练习数据不会留下。", ("离开", Look.Brick, App.LeaveTable), ("留下", Look.Night, null));
+        void Ask() => App.Ask("真的要离开？", App.Rooms.IsOnline && App.Rooms.Room != null ? App.Rooms.Room.IAmHost ? "你是房主，你走了这桌就散了，大家都会回到主菜单。" : "会退出这个房间，你的座位由电脑接着打。" : App.Rooms.Room != null ? "会退出这个房间，回到主菜单。这一局的练习数据不会留下。" : "会回到主菜单，这一局的练习数据不会留下。", ("离开", Look.Brick, App.LeaveTable), ("留下", Look.Night, null));
         public override void GoBack() => App.CloseTableMenu();
     }
 
@@ -36,7 +38,7 @@ namespace Paws.Flow
             Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
             Say(60, "怎么藏牌", FlowStyle.BrickDeep, "Hide", "点一张牌，按住 Shift 加动作键。\n按满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏。\n最后一张不能藏，只能打出。");
             Say(560, "警长抓人", FlowStyle.Green, "Catch", "看到有人藏牌，马上按 空格。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n一按下藏牌动作就能抓，不用等。\n指对交出警徽，指错罚摸 1 张。");
-            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "E", "摸牌"); Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
+            var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "上拖", "出牌"); Tip(rest, 2, "移动", "头跟着转"); Tip(rest, 3, "Esc", "菜单"); Tip(rest, 4, "E", "摸牌"); if (App.AtTable && TableSession.Current != null && TableSession.Current.Online) Tip(rest, 5, "1–5", "指人"); else Tip(rest, 5, "F2", "要回警徽"); Tip(rest, 6, "M", "麦克风开关"); Tip(rest, 7, "T", "按住说话");
         }
         void Say(float x, string title, Color color, string name, string text) { var c = Ui.Card(Root, x, 538, 480, 244, color, name); Ui.Label(c, title, 26, 8, 400, 46, 30, FlowStyle.LampLight); Ui.Para(c, text, 26, 58, 420, 156, 24, FlowStyle.Cream); }
         void Hand(float x, string title, string note, string[] keys)

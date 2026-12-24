@@ -10,6 +10,8 @@ namespace Paws.Core
         public int Seat; public string Name = ""; public string AnimalId = ""; public bool IsLocal; public bool IsHost; public bool Ready;
         /// <summary>自定义的打扮，不打扮就是空的。</summary>
         public AnimalLook Look = new AnimalLook();
+        /// <summary>开局时补空位的电脑；联机时是哪一条连接进来的，房主自己是 0。</summary>
+        public bool Bot; public int Peer;
         public SeatPlayer Clone() { var p = (SeatPlayer)MemberwiseClone(); p.Look = AnimalLook.Clean(Look); return p; }
     }
 
@@ -30,6 +32,15 @@ namespace Paws.Core
         /// 关着时是动作练习：谁都能随时出牌，没有胜负。检查脚本和截图用它。
         /// </summary>
         public bool FullRound;
+
+        // ---- 联机时才有，由 NetRoomService 填 ----
+        /// <summary>和其他人通消息的路。null 是没联机。</summary>
+        [NonSerialized] public ITableWire Wire;
+        /// <summary>已经发好的牌。没有就按 Seed 洗。</summary>
+        [NonSerialized] public TableDeal Deal;
+        public bool Online => Wire != null;
+        /// <summary>这台电脑是客人：规则不自己算，照房主说的演。</summary>
+        public bool Follows => Wire != null && !Wire.IsHost;
 
         public static TableSession Current;   // 流程组在进入牌桌前赋值
         /// <summary>牌桌结束一局时触发，流程组接住后切到结算页。</summary>
