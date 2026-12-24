@@ -52,6 +52,9 @@ namespace Paws.Flow
 #if DEVELOPMENT_BUILD
             string test = FlowSelfTest.Folder(); if (test != null) { gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
 #endif
+#if DEVELOPMENT_BUILD
+            { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-netSelfTest"); if (i >= 0 && i + 1 < a.Length) return System.IO.Path.Combine(a[i + 1], "save"); }
+#endif
             return Application.persistentDataPath;
         }
 

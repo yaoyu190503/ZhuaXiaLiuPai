@@ -37,7 +37,7 @@ namespace Paws.App
             for (int i = 0; i < dir.Others.Count; i++)
             {
                 int seat = dir.Others[i]; var face = Ui.Rect(point, x + i * (ChipWidth + 12), 45, ChipWidth, ChipHeight, FlowStyle.Cream, 4, 8, "Chip" + seat); var chip = new Chip { Seat = seat, Box = face.rectTransform, Face = face };
-                chip.Key = Ui.Label(chip.Box, (i + 1).ToString(), 6, 3, 34, ChipHeight - 6, 26, FlowStyle.Brick, TextAnchor.MiddleCenter); chip.Name = Ui.Label(chip.Box, dir.AnimalOf(seat), 40, 3, ChipWidth - 50, ChipHeight - 6, 24, FlowStyle.Ink, TextAnchor.MiddleCenter); chips.Add(chip);
+                chip.Key = Ui.Label(chip.Box, (i + 1).ToString(), 6, 3, 34, ChipHeight - 6, 26, FlowStyle.Brick, TextAnchor.MiddleCenter); chip.Name = Ui.Label(chip.Box, dir.ShortOf(seat), 40, 3, ChipWidth - 50, ChipHeight - 6, 24, FlowStyle.Ink, TextAnchor.MiddleCenter); chips.Add(chip);
             }
             Ui.Rect(point, 16, 103, w - 32, 7, FlowStyle.Dusk, 0, 0, "Track"); timeFill = Ui.Rect(point, 16, 103, w - 32, 7, FlowStyle.Lamp, 0, 0, "Time"); timeFill.Rough = 0; var tf = timeFill.rectTransform; tf.pivot = new Vector2(0, .5f); tf.anchoredPosition = new Vector2(16, tf.anchoredPosition.y);
 
@@ -72,7 +72,7 @@ namespace Paws.App
         public void Changed(SheriffPhase p)
         {
             splash.gameObject.SetActive(p == SheriffPhase.Shout); point.gameObject.SetActive(p == SheriffPhase.Pointing); verdict.gameObject.SetActive(p == SheriffPhase.Verdict); tag.gameObject.SetActive(p == SheriffPhase.Watching); nudgeLeft = 0;
-            if (p == SheriffPhase.Pointing) { atMe = false; tip.color = FlowStyle.LampLight; Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.AnimalOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
+            if (p == SheriffPhase.Pointing) { atMe = false; tip.color = FlowStyle.LampLight; Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.ShortOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
             if (p != SheriffPhase.Verdict) return;
             bool right = G.Verdict == SheriffVerdict.Right; wordBack.color = right ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, right ? "指对了" : G.Verdict == SheriffVerdict.Wrong ? "指错了" : "没指人"); string who = G.Target < 0 ? "" : dir.IsMe(G.Target) ? "你" : dir.NameOf(G.Target);
             Put(reason, right ? who + (G.PassBadge ? dir.IsMe(G.Target) ? "被抓了现行，警徽归你了" : "被抓了现行，接过警徽" : "被抓了现行，牌退回手里") : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" + Fine : "时间到了，这次不算");

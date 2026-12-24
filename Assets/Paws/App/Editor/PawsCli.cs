@@ -20,7 +20,8 @@ namespace Paws.App.Editor
     public static class PawsCli
     {
         const string Res = "Assets/Paws/Shared/Resources/Paws/", Set = "Assets/Settings/";
-        public const string ExePath = "Builds/ZhuaXiaLiuPai/ZhuaXiaLiuPai.exe";
+        /// <summary>打包放哪里。制作人可能正开着平时那份在玩，自查用 -buildTo 打到别处，不去动它。</summary>
+        public static string ExePath => Arg("-buildTo") ?? "Builds/ZhuaXiaLiuPai/ZhuaXiaLiuPai.exe";
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         [MenuItem("爪下留牌/重建全部")] public static void Setup()

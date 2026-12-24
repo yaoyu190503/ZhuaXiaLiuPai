@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Paws.App;
+using Paws.Core;
+using Paws.Hands;
+using Paws.Shared;
+using Paws.Tests.Core;
+using Object = UnityEngine.Object;
+
+namespace Paws.Tests.App
+{
+    /// <summary>两张真牌桌：一张是房主的电脑，一张是客人的，中间接假网线。看客人那边演得对不对。</summary>
+    public class NetTableTests
+    {
+        const float Dt = 1f / 30; Cable net; TableScene a, b; TableResult result; int finished;
+
+        [SetUp] public void Up() { PawsBootstrap.Register(); finished = 0; TableSession.Finished = r => { result = r; finished++; }; }
+        [TearDown] public void Down() { TableSession.Finished = null; foreach (var t in new[] { a, b }) if (t != null) Object.DestroyImmediate(t.gameObject); }
+
+        void Sit(int seats, int guest, double lag = .05)
+        {
+            net = new Cable(guest) { Lag = lag, Jitter = lag / 2 }; var deal = TableDeal.Shuffle(seats); var s = TableSession.Default(seats, 0); s.FullRound = true; s.Seed = 77; s.Deal = deal; s.Wire = net.Host; foreach (var p in s.Players) p.Bot = p.Seat != 0 && p.Seat != guest;
+            var w = new WireWriter(); deal.Write(w, guest); var c = TableSession.Default(seats, guest); c.FullRound = true; c.Seed = 5; c.Deal = TableDeal.Read(new WireReader(w.ToArray()), guest); c.Wire = net.Guests[guest]; foreach (var p in c.Players) p.Bot = p.Seat != 0 && p.Seat != guest;
+            a = new GameObject("HostTable").AddComponent<TableScene>(); a.Build(s); b = new GameObject("GuestTable").AddComponent<TableScene>(); b.transform.position = new Vector3(30, 0, 0); b.Build(c); foreach (var t in new[] { a, b }) t.Cam.Camera.aspect = 16f / 9;
+        }
+        static HandsController H(TableScene t, int seat) => t.Hands.OfType<HandsController>().First(h => h.Setup.Seat == seat);
+        void Frame() { net.Now += Dt; net.Poll(); foreach (var t in new[] { a, b }) { if (t == null) continue; t.Sheriff.Advance(Dt); t.Round.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Sheriff.View.Refresh(Dt); t.Round.Refresh(Dt); t.PileView.Refresh(); t.Net.Step(Dt); } }
+        void Wait(float s, System.Action each = null) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { Frame(); each?.Invoke(); } }
+        /// <summary>抽身份、发牌，开始打。两位真人都马上抽。</summary>
+        void Open() { Wait(.5f); Assert.IsTrue(b.Round.Game.TakeRole(b.Round.Me, 1)); a.Round.Game.TakeRole(0, 0); for (int i = 0; i < 600 && b.Round.Game.Phase != RoundPhase.Play; i++) Frame(); Assert.AreEqual(RoundPhase.Play, b.Round.Game.Phase); }
+        void PlayMyTurn(TableScene t) { var g = t.Round.Game; int me = t.Round.Me; if (g.Phase != RoundPhase.Play || g.Turn != me || t.Round.Paused) return; var m = g.Hands(me); if (m.Frozen || m.Touch != null || m.Flight != null) return; if (g.CanPlay(me)) { var c = m.Hand.First(x => g.Fits(x.Face.Number)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } } else g.Draw(me); }
+
+        [Test] public void Guest_SeesTheSameRound_AndNoFaces()
+        {
+            Sit(4, 2); Assert.IsNotNull(b.Net.Guest); Open(); Assert.AreEqual(a.Round.Game.Sheriff, b.Round.Game.Sheriff); Assert.IsTrue(b.GetComponentsInChildren<HandsController>().Where(h => h.Setup.Seat != 2).All(h => h.Performer == null && !h.Fan.Undealt)); Wait(1);
+            foreach (HandsController h in b.Hands) if (h.Setup.Seat != 2) foreach (var r in h.Fan.Root.GetComponentsInChildren<MeshRenderer>()) Assert.AreEqual(r.sharedMaterials[0], r.sharedMaterials[1], "别人的牌两面都是牌背");
+            int most = 0; Wait(150, () => { PlayMyTurn(a); PlayMyTurn(b); most = Mathf.Max(most, b.Table.PlayPile.childCount); }); Assert.Greater(b.Round.Game.Turns, 12); Assert.Greater(b.Round.Slaps, 5, "听得到落桌声"); Wait(1); Assert.AreEqual(b.Round.Game.Table.Count, b.Table.PlayPile.childCount, "桌上的牌一张不差"); foreach (var c in b.Round.Game.Table) Assert.IsTrue(b.GetComponentsInChildren<Transform>().Any(t => t.name == "Card_" + c.Face.ArtName));
+        }
+        [Test] public void Guest_HeadAndDraggedCard_AreShownToTheHost()
+        {
+            Sit(4, 1); Open(); var look = ((Paws.World.SeatCameraView)b.Cam); look.LookNow(.9f, 0); Wait(1); var there = H(a, 1).Setup.Rig.Head; float turn = Mathf.DeltaAngle(0, there.localEulerAngles.y); look.LookNow(-.9f, 0); Wait(1); float back = Mathf.DeltaAngle(0, there.localEulerAngles.y); Assert.Greater(turn - back, 35, "他转头，房主看得到");
+            look.LookNow(0, 0); var m = H(b, 1).Model; m.BeginTouch(m.Hand[3].Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); var root = H(b, 1).Setup.Rig.Root; H(b, 1).DragTarget = new Pose(root.TransformPoint(new Vector3(.1f, 1.15f, .45f)), root.rotation); Wait(1); var hm = H(a, 1); Assert.IsTrue(hm.Model.Dragging); var at = hm.Setup.Rig.Root.InverseTransformPoint(hm.Fan.PoseOf(hm.Model.Touch).position); Assert.Less((at - new Vector3(.1f, 1.15f, .45f)).magnitude, .03f, "牌举在同一个地方：" + at); m.EndTouch(false, m.Now); Wait(1); Assert.IsFalse(hm.Model.Dragging); Assert.AreEqual(m.Hand.Count, hm.Model.Hand.Count);
+        }
+        [Test] public void Guest_WrongGuess_IsPutRight()
+        {
+            Sit(4, 1, .12); Open(); var g = b.Round.Game; for (int i = 0; i < 4000 && !(g.Turn == 1 && g.CanPlay(1) && !b.Round.Paused); i++) { PlayMyTurn(a); Frame(); } Assert.AreEqual(1, g.Turn); var m = H(b, 1).Model; int had = m.Hand.Count; var c = m.Hand.First(x => g.Fits(x.Face.Number)); a.Sheriff.Game.Appoint(0);
+            a.Sheriff.Game.Blow(0); m.BeginTouch(c.Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); Frame(); Assert.AreEqual(had - 1, m.Hand.Count, "自己这边先打出去"); Wait(1); Assert.AreEqual(had, m.Hand.Count, "房主那边先吹了哨，牌回到手里"); Assert.IsTrue(m.Frozen); Assert.IsTrue(b.GetComponentsInChildren<Transform>().First(t => t.name == "Card_" + c.Face.ArtName).IsChildOf(H(b, 1).Fan.Root)); Wait(9); Assert.IsFalse(m.Frozen);
+        }
+        [Test] public void MenuOpen_DoesNotStopTheTable() { Sit(4, 1); Open(); b.Round.InputBlocked = b.Sheriff.InputBlocked = a.Round.InputBlocked = a.Sheriff.InputBlocked = true; int turns = b.Round.Game.Turns; Wait(45); Assert.Greater(b.Round.Game.Turns, turns + 1); }
+        [Test] public void FriendLeaves_BotPlays() { Sit(4, 1); Open(); Object.DestroyImmediate(b.gameObject); b = null; net.Host.Go(1); Assert.IsNotNull(H(a, 1).Performer); int turns = a.Round.Game.Turns; Wait(60, () => PlayMyTurn(a)); Assert.Greater(a.Round.Game.Turns, turns + 6); }
+        [Test] public void HostEnds_GuestGoesToTheResult() { Sit(4, 1); Open(); net.Host.Send(1, 0, new WireWriter()); Wait(.5f); Assert.AreEqual(1, finished); Assert.AreEqual("", result.Winner); }
+        [Test] public void Online_NoPracticeKeys() { Sit(4, 1); Open(); foreach (var t in new[] { a, b }) { var h = H(t, t.Round.Me); int n = h.Model.Generation; h.ResetHands(); Assert.AreEqual(n, h.Model.Generation); Assert.AreNotEqual(null, t.Voice); Assert.IsTrue(h.Setup.Online); } }
+    }
+}

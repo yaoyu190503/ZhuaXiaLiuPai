@@ -48,8 +48,11 @@ namespace Paws.App
         public bool IsMe(int seat) => seat == me;
         public Transform RootOf(int seat) => hands[seat].Setup.Rig.Root;
         public string AnimalOf(int seat) => people.TryGetValue(seat, out var p) ? AnimalCatalog.Find(p.AnimalId).DisplayName : "座位" + (seat + 1);
+        string Nick(int seat) { string n = people.TryGetValue(seat, out var p) ? p.Name ?? "" : ""; return n.Length > 8 ? n.Substring(0, char.IsHighSurrogate(n[6]) ? 6 : 7) + "…" : n; }
+        /// <summary>短的叫法：联机时真人叫昵称（两个人可能选了同一种动物），电脑和练习时叫动物名。</summary>
+        public string ShortOf(int seat) { string n = online && people.TryGetValue(seat, out var p) && !p.Bot ? Nick(seat) : ""; return n == "" ? AnimalOf(seat) : n; }
         /// <summary>动物名在前，昵称在后，太长的昵称截短。</summary>
-        public string NameOf(int seat) { string n = people.TryGetValue(seat, out var p) ? p.Name ?? "" : ""; if (n.Length > 8) n = n.Substring(0, char.IsHighSurrogate(n[6]) ? 6 : 7) + "…"; return AnimalOf(seat) + (n == "" ? "" : "（" + n + "）"); }
+        public string NameOf(int seat) { string n = Nick(seat); return AnimalOf(seat) + (n == "" ? "" : "（" + n + "）"); }
 
         /// <summary>菜单打开时整个停住，关上接着来。联机时只停自己的操作。</summary>
         public bool InputBlocked { get => blocked; set { if (blocked && !value) skip = true; blocked = value; View.Refresh(0); } }

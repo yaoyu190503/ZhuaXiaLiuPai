@@ -58,11 +58,11 @@ namespace Paws.App
             nudgeLeft = callLeft = 0; var s = dir.Sheriff;
             if (p == RoundPhase.Roles) Put(rolesNote, G.RoleCount + " 张牌：1 张警长，" + (G.RoleCount - 1) + " 张平民。抽到警长的先出牌。");
             if (p == RoundPhase.Reveal) { bool mine = G.Sheriff == dir.Me; ribbonBack.color = mine ? FlowStyle.Night : FlowStyle.Green; Put(word, mine ? "你是警长" : "你是平民"); Put(reason, mine ? "你先出牌，然后往左手边一位一位轮" : s.NameOf(G.Sheriff) + "抽到警长，先出牌"); }
-            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? "你赢了！" : s.AnimalOf(G.Winner) + "赢了"); Put(reason, (mine ? "你" : s.NameOf(G.Winner)) + "第一个把牌出完　点一下去结算"); }
+            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? "你赢了！" : s.ShortOf(G.Winner) + "赢了"); Put(reason, (mine ? "你" : s.NameOf(G.Winner)) + "第一个把牌出完　点一下去结算"); }
         }
         public void TurnBegan(int seat)
         {
-            nudgeLeft = 0; bool mine = seat == dir.Me; callLeft = mine ? CallSeconds : 0; if (mine) Put(callNote, G.CanPlay(seat) ? G.Wanted : "没有能接的，去牌堆摸一张"); Put(who, mine ? "轮到你" : "轮到 " + dir.Sheriff.AnimalOf(seat)); Put(markText, mine ? "" : "轮到 " + dir.Sheriff.AnimalOf(seat)); Put(want, G.Wanted);
+            nudgeLeft = 0; bool mine = seat == dir.Me; callLeft = mine ? CallSeconds : 0; if (mine) Put(callNote, G.CanPlay(seat) ? G.Wanted : "没有能接的，去牌堆摸一张"); Put(who, mine ? "轮到你" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(markText, mine ? "" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(want, G.Wanted);
             who.color = mine ? FlowStyle.LampLight : FlowStyle.Cream; stripBack.Paint(dark, mine ? FlowStyle.Lamp : FlowStyle.Ink);
             for (int i = 0; i < dots.Length; i++) { bool last = G.Number == i + 1, can = G.Fits(i + 1); dots[i].Paint(last ? FlowStyle.Brick : can ? FlowStyle.Lamp : FlowStyle.Dusk, last ? FlowStyle.Cream : FlowStyle.Ink); nums[i].color = last ? FlowStyle.Cream : can ? FlowStyle.Ink : FlowStyle.Grey; }
         }

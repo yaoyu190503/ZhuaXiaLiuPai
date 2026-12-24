@@ -50,7 +50,13 @@ namespace Paws.Flow
         }
         /// <summary>会换行的一段话。中文没有空格，自动缩放会把它当成一个长词缩得很小，所以这里不缩放。</summary>
         public static Text Para(Transform parent, string text, float x, float y, float w, float h, int size, Color color, TextAnchor align = TextAnchor.UpperLeft)
-        { var t = Label(parent, text, x, y, w, h, size, color, align, false); t.resizeTextForBestFit = false; t.verticalOverflow = VerticalWrapMode.Overflow; t.lineSpacing = 1f; return t; }
+        { var t = Label(parent, Glue(text), x, y, w, h, size, color, align, false); t.resizeTextForBestFit = false; t.verticalOverflow = VerticalWrapMode.Overflow; t.lineSpacing = 1f; return t; }
+        /// <summary>中文里夹着英文和数字时，两边的空格换成“不断行”的空格，不然一行没写满就会提早换行。</summary>
+        public static string Glue(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.IndexOf(' ') < 0) return s; var c = s.ToCharArray(); bool Han(int i) => i >= 0 && i < c.Length && c[i] >= 0x2E80;
+            for (int i = 0; i < c.Length; i++) if (c[i] == ' ' && (Han(i - 1) || Han(i + 1))) c[i] = '\u00A0'; return new string(c);
+        }
         /// <summary>大标题：粗黑描边加落影。</summary>
         public static Text Title(Transform parent, string text, float x, float y, float w, float h, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft, float ink = 5)
         {

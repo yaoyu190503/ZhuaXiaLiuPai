@@ -12,11 +12,33 @@ namespace Paws.Flow.Editor
     static class FlowShots
     {
         static FlowApp app;
-        static Camera Make(Action<FlowApp> go, float scale = .8f, string name = "狐狸不吃葱", string animal = "fox")
+        // ---- 联机的几页：真的开房，只在这台电脑里连自己，网络是编的 ----
+        static readonly System.Collections.Generic.List<NetRoomService> nets = new System.Collections.Generic.List<NetRoomService>();
+        static NetRoomService Net() { NetRoomService.OnlyThisPc = true; var s = new NetRoomService(); nets.Add(s); return s; }
+        static Camera Online(Action<FlowApp> go, float scale = .8f, string name = "狐狸不吃葱", string animal = "fox") { foreach (var s in nets) s.Leave(); nets.Clear(); return Make(go, scale, name, animal, Net()); }
+        static void Spin(Func<bool> done, double most = 3) { double end = NetPipe.Clock + most; while (!done() && NetPipe.Clock < end) { foreach (var s in nets.ToArray()) if (s != app.Rooms) s.Tick(.005f); app.Tick(.005f); System.Threading.Thread.Sleep(2); } }
+        static void Doors(FlowApp a, bool near, bool far) { var d = a.Rooms.Room.Doors; d.Clear(); if (near) d.Add(new RoomDoor { Address = "192.168.1.23", Code = RoomDoor.Encode(System.Net.IPAddress.Parse("192.168.1.23"), RoomDoor.BasePort) }); if (far) d.Add(new RoomDoor { Far = true, Address = "26.84.112.7", Code = RoomDoor.Encode(System.Net.IPAddress.Parse("26.84.112.7"), RoomDoor.BasePort) }); }
+        static void HostRoom(FlowApp a, int friends, bool near = true, bool far = true, int seats = 5)
+        {
+            a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }); string code = a.Rooms.Room.Doors[0].Code; Doors(a, near, far); a.Show(new LobbyPage()); string[] who = { "阿珍", "老周", "小满" }, animal = { "cat", "otter", "panda" };
+            for (int i = 0; i < friends; i++) { var g = Net(); g.Join(code, who[i], animal[i], _ => { }); int n = i + 2; Spin(() => a.Rooms.Room.Players.Count == n && g.Room != null); if (i == 0) g.SetReady(true); } Spin(() => friends == 0 || a.Rooms.Room.Players.Count(p => p.Ready) > 0);
+        }
+        static void GuestRoom(FlowApp a) { var h = Net(); h.Create("老周", "otter", 4, RoomAccess.Code, _ => { }); bool ok = false; a.Rooms.Join(h.Room.Code, a.Me.Name, a.Me.AnimalId, r => ok = true); Spin(() => ok); a.Show(new LobbyPage()); }
+        static void Unreachable(FlowApp a) { a.JoinText = RoomDoor.Encode(System.Net.IPAddress.Loopback, RoomDoor.BasePort + 7); a.Show(new JoinPage()); Click("Join"); Spin(() => !a.Rooms.Busy, 6); }
+        [PawsShot("net_01_create")] static Camera N01() => Online(a => a.Show(new CreatePage()));
+        [PawsShot("net_02_join")] static Camera N02() => Online(a => a.Show(new JoinPage()));
+        [PawsShot("net_03_unreachable")] static Camera N03() => Online(Unreachable);
+        [PawsShot("net_04_lobby_host")] static Camera N04() => Online(a => HostRoom(a, 2));
+        [PawsShot("net_04_lobby_host_alone")] static Camera N05() => Online(a => HostRoom(a, 0, true, false, 6));
+        [PawsShot("net_04_lobby_host_bigtext")] static Camera N06() => Online(a => { GameSettings.Current.TextSize = 2; HostRoom(a, 1, false, false, 4); });
+        [PawsShot("net_05_lobby_guest")] static Camera N07() => Online(GuestRoom);
+        [PawsShot("net_06_lost")] static Camera N08() => Online(a => { a.Show(new MenuPage()); a.Ask("房主走了，这桌散了", "已经回到主菜单。可以再输入一次房间码，或者自己开一桌。", ("知道了", Look.Lamp, null)); });
+
+        static Camera Make(Action<FlowApp> go, float scale = .8f, string name = "狐狸不吃葱", string animal = "fox", IRoomService rooms = null)
         {
             var cam = new GameObject("UICam").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = FlowStyle.NightDeep; cam.nearClipPlane = .03f;
             var c = FlowRunner.MakeCanvas(null); c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = .1f; c.scaleFactor = scale;
-            GameSettings.Current = new GameSettings(); app = new FlowApp(c, new FlowStore(Path.Combine(Path.GetTempPath(), "paws_flow_shots")), new LocalRoomService(11)); app.Me.Name = name; app.Me.AnimalId = animal; go(app); return cam;
+            GameSettings.Current = new GameSettings(); app = new FlowApp(c, new FlowStore(Path.Combine(Path.GetTempPath(), "paws_flow_shots")), rooms ?? new LocalRoomService(11)); app.Me.Name = name; app.Me.AnimalId = animal; go(app); return cam;
         }
         static void Run(FlowApp a, float seconds) { for (float t = 0; t < seconds; t += .1f) a.Tick(.1f); }
         static void Lobby(FlowApp a, float wait, int seats = 6) { a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }, a.Me.Look); Run(a, .5f); a.Show(new LobbyPage()); Run(a, wait); }
