@@ -96,7 +96,7 @@ namespace Paws.Hands
                 if (b.Age >= HandsTuning.PuffLife) { if (b.T.gameObject.activeSelf) b.T.gameObject.SetActive(false); continue; }
                 b.Age += dt; bool on = b.Age > 0 && b.Age < HandsTuning.PuffLife; b.T.gameObject.SetActive(on); if (!on) continue;
                 b.P += b.V * dt; b.V = b.V * Mathf.Exp(-1.7f * dt) + Vector3.up * (.055f * dt); float t = b.Age / HandsTuning.PuffLife;
-                b.T.position = b.P; b.T.localScale = Vector3.one * b.Size * (.6f + 3.1f * Mathf.Sqrt(t)); block.SetColor(baseColor, new Color(.93f * HandsTuning.PuffBright, .92f * HandsTuning.PuffBright, .90f * HandsTuning.PuffBright, b.Alpha * strength * amount * Mathf.Clamp01(t * 8) * (1 - t) * (1 - t))); b.R.SetPropertyBlock(block);
+                b.T.position = b.P; b.T.localScale = Vector3.one * b.Size * (.6f + 3.1f * Mathf.Sqrt(t)); block.SetColor(baseColor, new Color(.93f * HandsTuning.PuffBright, .92f * HandsTuning.PuffBright, .90f * HandsTuning.PuffBright, b.Alpha * strength * amount * Mathf.Clamp01(t * 3.5f) * (1 - t) * (1 - t))); b.R.SetPropertyBlock(block);
             }
         }
         void Face(ScriptableRenderContext _, Camera cam) { foreach (var b in bits) if (b.T != null && b.T.gameObject.activeSelf) b.T.rotation = Quaternion.LookRotation(cam.transform.forward, Vector3.up); }

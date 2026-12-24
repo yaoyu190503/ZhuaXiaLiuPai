@@ -49,16 +49,16 @@ namespace Paws.Hands
         /// <summary>进度走到哪里拿起烟、拿稳。</summary>
         public const float CigFrom = 0.30f, CigTo = 0.34f;
         /// <summary>
-        /// 本人视角里，烟在嘴边时手离镜头太近，会挡住半张桌子。所以只在自己的镜头里把手往外下方挪这么多，
-        /// 别人看到的仍然是正好在嘴边。设成零就没有这个差别。
+        /// 本人视角里，抽烟和摸下巴时手离镜头太近，会挡住手牌。所以只在自己的镜头里把手往外下方挪这么多，
+        /// 别人看到的仍然是正好在嘴边、下巴上。设成零就没有这个差别。
         /// </summary>
-        public static readonly Vector3 OwnSmokeShift = new Vector3(.105f, -.085f, .055f);
+        public static readonly Vector3 OwnSmokeShift = new Vector3(.105f, -.085f, .055f), OwnChinShift = new Vector3(.085f, -.050f, .050f);
         /// <summary>举到嘴边以后循环：吸多久、拿开多久、整轮多久。</summary>
         public const float Inhale = 1.0f, SmokeLoop = 4.6f;
         /// <summary>本人吐的烟再淡一些，免得挡住对面。</summary>
         public const float OwnSmoke = 0.32f;
         /// <summary>烟雾提亮几倍。暗屋里不提亮会像一团灰。</summary>
-        public const float PuffBright = 2.6f;
+        public const float PuffBright = 1.9f;
         /// <summary>吐烟：每团几片、活多久、最浓时的不透明度。</summary>
         public const int PuffCount = 7; public const float PuffLife = 1.9f, PuffAlpha = 0.46f;
 

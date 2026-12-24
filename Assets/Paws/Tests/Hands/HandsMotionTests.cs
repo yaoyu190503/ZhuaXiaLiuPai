@@ -50,7 +50,7 @@ namespace Paws.Tests.Hands
 
         [Test] public void Path_IsSmooth_AndClearsTableAndHead([Values(0, 1, 2, 3)] int act, [Values(HandSide.Left, HandSide.Right)] HandSide side, [Values(false, true)] bool ownView)
         {
-            if (ownView && act != 0) return;   // 只有抽烟在本人镜头里会把手挪开
+            if (ownView && act > 1) return;   // 只有抽烟和摸下巴在本人镜头里会把手挪开
             var c = Make(); c.ShowPublic(!ownView); var a = acts[act]; c.Advance(Dt); var prev = Take(c, side); float step = 0, back = 0, turn = 0, turnBack = 0, bend = 0, tableGap = 9, headGap = 9, arm = 9, reach = 0, worst = 0; Vector3 lastV = Vector3.zero;
             Assert.IsTrue(c.Model.Press(side, a, false, c.Model.Now));
             for (int i = 0; i < 1000; i++)
@@ -101,6 +101,13 @@ namespace Paws.Tests.Hands
             var c = Make(); float X() => c.Setup.Rig.Root.InverseTransformPoint(c.Fan.Root.position).x; void Go(float s) { for (int i = 0; i < s / Dt; i++) c.Advance(Dt); }
             Go(.2f); float middle = X(); c.Model.Press(HandSide.Left, HandAction.Smoke, false, c.Model.Now); Go(1); Assert.Greater(X() - middle, .04f, "左手离开，牌靠向右手"); c.Model.Press(HandSide.Right, HandAction.LowerHand, false, c.Model.Now); Go(1); Assert.AreEqual(middle, X(), .005f, "两手都离开，牌在正中的胸袋");
             c.Model.Release(HandSide.Left, HandAction.Smoke, c.Model.Now); Go(1); Assert.Less(X() - middle, -.04f, "右手离开，牌靠向左手"); c.Model.Release(HandSide.Right, HandAction.LowerHand, c.Model.Now); Go(1); Assert.AreEqual(middle, X(), .001f);
+        }
+
+        [Test] public void PublicView_KeepsTheCardInTheHand_AndRestores()
+        {
+            var c = Make(); Select(c, 2); var card = c.Model.Selected; c.Model.Press(HandSide.Left, HandAction.TouchChin, true, c.Model.Now); for (int i = 0; i < 400; i++) c.Advance(Dt);
+            var palm = c.Setup.Rig.Arm(HandSide.Left).Palm; Vector3 InHand() => palm.InverseTransformPoint(c.Fan.PoseOf(card).position); Vector3 held = InHand(), own = palm.position, at = c.Fan.PoseOf(card).position;
+            c.ShowPublic(true); Assert.Greater((palm.position - own).magnitude, .05f, "别人看到的手在下巴上"); Assert.Less((InHand() - held).magnitude, .001f, "牌跟着手"); c.ShowPublic(false); Assert.Less((palm.position - own).magnitude, .001f); Assert.Less((c.Fan.PoseOf(card).position - at).magnitude, .001f, "画完还原");
         }
 
         [Test] public void Smoke_FollowsTheSetting()

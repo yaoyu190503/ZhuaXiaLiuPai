@@ -23,7 +23,7 @@ namespace Paws.Hands
             Canvas.renderMode = RenderMode.ScreenSpaceCamera; Canvas.worldCamera = cam; Canvas.planeDistance = Mathf.Max(cam.nearClipPlane * 1.6f, .06f); Canvas.sortingOrder = 10;
             var s = g.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1600, 900); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; var root = (RectTransform)g.transform;
 
-            dropZone = Box("DropZone", root, new Vector2(.5f, 0), new Vector2(0, 900 * HandsTuning.DropLine), new Vector2(900, 230), Color.clear); drop = Label(dropZone, "", 22, true, TextAnchor.MiddleCenter, new Vector2(0, -8), new Vector2(600, 32), new Vector2(.5f, 1));
+            dropZone = Box("DropZone", root, new Vector2(.5f, 0), new Vector2(0, 900 * HandsTuning.DropLine), new Vector2(900, 230), Color.clear); drop = Label(dropZone, "", 22, true, TextAnchor.MiddleCenter, new Vector2(0, -8), new Vector2(600, 32), new Vector2(.5f, 1)); var rim = drop.gameObject.AddComponent<Outline>(); rim.effectColor = ink; rim.effectDistance = new Vector2(2, -2);
             dropEdge[0] = Box("Top", dropZone, new Vector2(.5f, 1), Vector2.zero, new Vector2(900, 3), cream).GetComponent<Image>(); dropEdge[1] = Box("Bottom", dropZone, new Vector2(.5f, 0), Vector2.zero, new Vector2(900, 3), cream).GetComponent<Image>();
             dropEdge[2] = Box("Left", dropZone, new Vector2(0, .5f), Vector2.zero, new Vector2(3, 230), cream).GetComponent<Image>(); dropEdge[3] = Box("Right", dropZone, new Vector2(1, .5f), Vector2.zero, new Vector2(3, 230), cream).GetComponent<Image>();
             var mid = Cut("Hint", root, new Vector2(.5f, 0), new Vector2(0, 10), new Vector2(520, 46), ground, 0, 7).rectTransform;

@@ -106,7 +106,12 @@ namespace Paws.Hands
         /// <summary>临时换成别人眼里的样子（牌面盖住、选中不抬高、烟正好在嘴边），画完再换回来。</summary>
         public void ShowPublic(bool on)
         {
-            Fan.ShowPublic(on); publicView = on; foreach (var a in arms) if (a.OwnShift != Vector3.zero) { Apply(a); PlaceCigarette(a); }
+            Fan.ShowPublic(on); publicView = on;
+            foreach (var a in arms)
+            {
+                if (a.OwnShift == Vector3.zero) continue; var palm = a.Rig.Palm; Vector3 from = palm.position; var turn = palm.rotation; Apply(a); PlaceCigarette(a);
+                var held = Model[a.Side].Card; if (held == null) continue; var c = Fan.PoseOf(held); turn = palm.rotation * Quaternion.Inverse(turn); Fan.Attach(held, new Pose(palm.position + turn * (c.position - from), turn * c.rotation), 1);   // 手里的牌跟着手走
+            }
         }
 
         /// <summary>其他座位的头轻轻转动，看起来像活的。本人的头由镜头管。</summary>
@@ -125,6 +130,7 @@ namespace Paws.Hands
                 float q = Model.Progress(side), over = Model.HeldSeconds(side) - HandTiming.ActionSeconds; a.Out = q; p = HandPoses.Evaluate(h.Action, q, b, rest, a.Grip);
                 if (over > 0) Linger(h.Action, over, q, ref p);
                 if (Setup.IsLocal && h.Action == HandAction.Smoke) a.OwnShift = SeatMetrics.For(HandsTuning.OwnSmokeShift * Ease((q - .55f) / .45f), side);
+                if (Setup.IsLocal && h.Action == HandAction.TouchChin) a.OwnShift = SeatMetrics.For(HandsTuning.OwnChinShift * Ease((q - .15f) / .5f), side);
                 return p.For(side);
             }
             if ((Model.Dragging && Model.TouchSide == side) || (Model.Flight != null && Model.FlightSide == side && !Model.FlightPlay))
