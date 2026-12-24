@@ -13,8 +13,9 @@ namespace Paws.Tests.Flow
     {
         string dir; GameObject canvas; FlowApp app; readonly List<string> scenes = new List<string>();
         [SetUp] public void Up() { dir = Path.Combine(Path.GetTempPath(), "paws_test_" + System.Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); scenes.Clear(); Open(); }
-        [TearDown] public void Down() { Object.DestroyImmediate(canvas); Directory.Delete(dir, true); GameSettings.Current = new GameSettings(); TableSession.Current = null; TableSession.Finished = null; }
-        void Open() { if (canvas != null) Object.DestroyImmediate(canvas); var c = FlowRunner.MakeCanvas(null); canvas = c.gameObject; app = new FlowApp(c, new FlowStore(dir), new LocalRoomService(3)) { LoadScene = scenes.Add }; app.BootReady(); }
+        [TearDown] public void Down() { Close(); Object.DestroyImmediate(canvas); Directory.Delete(dir, true); GameSettings.Current = new GameSettings(); TableSession.Current = null; TableSession.Finished = null; }
+        void Close() { if (canvas != null) app.Show(null); }
+        void Open() { Close(); if (canvas != null) Object.DestroyImmediate(canvas); var c = FlowRunner.MakeCanvas(null); canvas = c.gameObject; app = new FlowApp(c, new FlowStore(dir), new LocalRoomService(3)) { LoadScene = scenes.Add }; app.BootReady(); }
         void Run(float sec) { for (float t = 0; t < sec; t += .05f) app.Tick(.05f); }
         void Click(string name) { var b = app.Reachable().OfType<PawsButton>().FirstOrDefault(x => x.name == name); Assert.IsNotNull(b, "找不到能点的按钮 " + name + "，当前页 " + app.Page?.GetType().Name); b.onClick.Invoke(); }
         void At<T>() where T : Page => Assert.IsInstanceOf<T>(app.Page);
@@ -57,6 +58,41 @@ namespace Paws.Tests.Flow
             File.WriteAllText(app.Store.ProfilePath, "{\"Name\":\"x\",\"AnimalId\":\"dragon\",\"Done\":true}"); File.WriteAllText(app.Store.SettingsPath, "{\"Quality\":99,\"Width\":3,\"FieldOfView\":-5,\"TextSize\":-1,\"Smoke\":7}"); Open(); var s = GameSettings.Current;
             Assert.IsFalse(app.Me.Done); Assert.AreEqual(AnimalCatalog.All[0].Id, app.Me.AnimalId); Assert.AreEqual(2, s.Quality); Assert.AreEqual(1600, s.Width); Assert.AreEqual(GameSettings.FovMin, s.FieldOfView); Assert.AreEqual(0, s.TextSize); Assert.AreEqual(1f, s.Smoke);
         }
+        [Test] public void Preview_LeavesNothingBehind()
+        {
+            Assert.IsNull(GameObject.Find("AnimalPreviewStage")); int cams = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).Length, lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length; FirstRun("阿珍"); Assert.IsNotNull(app.Page.Preview);
+            foreach (string b in new[] { "Btn_个人资料", "Btn_输入房间码", "Btn_创建房间" }) { Click(b); Click("Back"); } app.Show(new ResultPage(null)); app.Show(new JoinPage());
+            Assert.AreEqual(cams, Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).Length); Assert.AreEqual(lights, Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length); Assert.IsNull(GameObject.Find("AnimalPreviewStage"));
+            Assert.IsFalse(Resources.FindObjectsOfTypeAll<RenderTexture>().Any(t => t.name == "AnimalPreview"));
+        }
+
+        [Test] public void TwentyAnimals_PagesAndRandom()
+        {
+            var was = AnimalCatalog.All.Select(a => a.ModelReady).ToArray(); Assert.AreEqual(20, was.Length); string got = null;
+            try
+            {
+                foreach (var a in AnimalCatalog.All) a.ModelReady = true; app.Show(new AnimalPage(AnimalCatalog.All, "otter", "好", id => got = id, () => { })); var seen = new HashSet<string>();
+                Click("Btn_下一页"); Click("Animal_frog"); Click("Ok"); Assert.AreEqual("frog", got); Click("Btn_上一页"); Click("Animal_hedgehog"); Click("Ok"); Assert.AreEqual("hedgehog", got);
+                for (int i = 0; i < 400; i++) { string before = got; Click("Btn_随机"); Click("Ok"); Assert.AreNotEqual(before, got); seen.Add(got); Assert.IsTrue(app.Reachable().Any(s => s.name == "Animal_" + got), "随机到的动物不在当前页"); Assert.AreEqual(got, app.Page.Preview.AnimalId); }
+                Assert.AreEqual(20, seen.Count);
+                foreach (var a in AnimalCatalog.All) a.ModelReady = a.Number == 3; app.Show(new AnimalPage(AnimalCatalog.All, "otter", "好", id => got = id, () => { })); Click("Ok"); Assert.AreEqual("raccoon", got, "存的动物没做好时，换成第一只做好的"); Assert.IsFalse(app.Reachable().Any(s => s.name == "Animal_otter"));
+            }
+            finally { for (int i = 0; i < was.Length; i++) AnimalCatalog.All[i].ModelReady = was[i]; }
+        }
+
+        [Test] public void Settings_OnlyUnconnectedOnesSayLater()
+        {
+            bool Says(string s) => app.PageLayer.GetComponentsInChildren<Text>().Any(t => t.text == s); app.Show(new SettingsPage(() => { }));
+            // 别的组可能已经登记过，所以只查“标注和登记状态一致”
+            int marked = app.PageLayer.GetComponentsInChildren<Text>().Count(t => t.text == "稍后接入"); Assert.AreEqual(new[] { "LookSpeed", "FieldOfView", "Smoke" }.Count(n => !GameSettings.IsConnected(n)), marked); Assert.AreEqual(!GameSettings.IsConnected("ReduceShake"), Says("牌桌上稍后接入"));
+        }
+
+        [Test] public void Help_OpensFromPracticeAndTable()
+        {
+            FirstRun("阿珍"); Click("Btn_练习"); Click("Btn_怎么操作"); At<HelpPage>(); app.Escape(); At<MenuPage>(); Assert.IsTrue(app.DialogOpen); Click("Btn_4 人桌"); app.AttachTable(null, null);
+            app.Escape(); Click("Btn_怎么操作"); At<HelpPage>(); app.Escape(); At<TableMenuPage>(); app.Escape(); Assert.IsNull(app.Page);
+        }
+
         [Test] public void Settings_SurviveRelaunch() { GameSettings.Current.TextSize = 2; GameSettings.Current.Smoke = .25f; GameSettings.Current.Width = 1920; GameSettings.Current.Height = 1080; app.SaveSettings(); GameSettings.Current = new GameSettings(); Open(); Assert.AreEqual(2, GameSettings.Current.TextSize); Assert.AreEqual(.25f, GameSettings.Current.Smoke); Assert.AreEqual(1920, GameSettings.Current.Width); }
     }
 }

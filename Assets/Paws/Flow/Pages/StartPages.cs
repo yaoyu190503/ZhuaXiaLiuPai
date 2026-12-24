@@ -83,10 +83,11 @@ namespace Paws.Flow
 
             // 右边像一张牌：这就是你坐下后的样子
             var a = AnimalCatalog.Find(App.Me.AnimalId); Ui.CardBack(Root, 752, 330, 250, 13); Ui.CardBack(Root, 1198, 330, 250, -13);
-            var card = Ui.Card(Root, 912, 236, 380, 552, FlowStyle.Green, "Me"); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30); AnimalPortrait.Draw(card, a, 48, 74, 260);
+            var card = Ui.Card(Root, 912, 236, 380, 552, FlowStyle.Green, "Me"); Preview = new AnimalPreview(card, 3, 3, 350, 370, FlowStyle.Green); Preview.Show(a); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30);
             Ui.Rect(card, 0, 372, 356, 156, FlowStyle.Wood, 5, 6); Ui.Seal(card, "常客", 18, 398, 40, -3); Ui.Label(card, App.Me.Name, 78, 386, 262, 62, 36, FlowStyle.Cream); Ui.Para(card, a.DisplayName + "，" + a.Trait, 78, 450, 262, 56, 21, FlowStyle.CreamDim);
         }
-        void AskPractice() => App.Ask("练习", "直接坐下，不用等人。陪练只是坐着，方便你试动作。要几个人的桌子？", ("4 人桌", Look.Lamp, () => App.Practice(4)), ("5 人桌", Look.Lamp, () => App.Practice(5)), ("6 人桌", Look.Lamp, () => App.Practice(6)), ("算了", Look.Night, null));
+        void AskPractice() => App.Ask("练习", "直接坐下，不用等人。陪练只是坐着，方便你试动作。要几个人的桌子？", ("4 人桌", Look.Lamp, () => App.Practice(4)), ("5 人桌", Look.Lamp, () => App.Practice(5)), ("6 人桌", Look.Lamp, () => App.Practice(6)), ("怎么操作", Look.Cream, () => App.Show(new HelpPage(() => { App.Show(new MenuPage()); AskPracticeAgain(); }))), ("算了", Look.Night, null));
+        void AskPracticeAgain() => ((MenuPage)App.Page).AskPractice();
         public override void GoBack() => App.Ask("要走了吗？", "名字、动物和设置都已经存好了。", ("退出游戏", Look.Brick, App.Quit), ("再坐会儿", Look.Night, null));
     }
 }

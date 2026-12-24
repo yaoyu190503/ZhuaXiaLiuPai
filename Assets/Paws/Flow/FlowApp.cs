@@ -12,6 +12,8 @@ namespace Paws.Flow
     public abstract class Page
     {
         public FlowApp App; public RectTransform Root; public Backdrop Back; public Selectable First;
+        /// <summary>这一页的 3D 预览，离开时自动收走。</summary>
+        public AnimalPreview Preview;
         public abstract void Build();
         public virtual void Tick(float dt) { }
         /// <summary>按 Esc 或返回按钮。</summary>
@@ -69,7 +71,7 @@ namespace Paws.Flow
         // ---- 切页 ----
         public void Show(Page p)
         {
-            CloseDialog(); Page?.Closed(); Ui.Clear(PageLayer); Ui.Clear(BackLayer); Page = p; lastFocus = null; if (p == null) return;
+            CloseDialog(); Page?.Closed(); Page?.Preview?.Dispose(); Ui.Clear(PageLayer); Ui.Clear(BackLayer); Page = p; lastFocus = null; if (p == null) return;
             p.App = this; p.Root = Center(PageLayer, p.GetType().Name); p.Build();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(p.First != null && (PawsButton.KeyboardMode || p.First is InputField) ? p.First.gameObject : null);
         }
@@ -110,7 +112,7 @@ namespace Paws.Flow
 
         public void Tick(float dt)
         {
-            Rooms.Tick(dt); if (Page != null) { Page.Back?.Tick(dt); Page.Tick(dt); }
+            Rooms.Tick(dt); if (Page != null) { Page.Back?.Tick(dt); Page.Preview?.Tick(dt); Page.Tick(dt); }
             if (toastLeft > 0 && (toastLeft -= dt) <= 0) toastBox.gameObject.SetActive(false);
         }
 
