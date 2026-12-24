@@ -9,7 +9,7 @@ namespace Paws.Characters
     /// </summary>
     public sealed class Sdf
     {
-        struct Lump { public bool Cone, Pair, Cut; public Vector3 A, B, S; public float Ra, Rb, K; public Quaternion Inv; }
+        struct Lump { public bool Cone, Box, Pair, Cut; public Vector3 A, B, S; public float Ra, Rb, K; public Quaternion Inv; }
         readonly List<Lump> lumps = new List<Lump>();
         Bounds box; bool any;
         public Bounds Bounds => box;
@@ -31,6 +31,8 @@ namespace Paws.Characters
             var s = scale ?? Vector3.one; lumps.Add(new Lump { Cone = true, A = a, B = b, Ra = ra, Rb = rb, S = s, K = k, Pair = pair });
             Grow(a, s * ra, pair); Grow(b, s * rb, pair); return this;
         }
+        /// <summary>圆角方块，half 是半边长，round 是圆角半径。</summary>
+        public Sdf Box(Vector3 c, Vector3 half, float round, float k = .03f) { lumps.Add(new Lump { Box = true, A = c, S = half, Ra = round, K = k, Inv = Quaternion.identity }); Grow(c, half, false); return this; }
         /// <summary>挖掉一个椭球。</summary>
         public Sdf Dig(Vector3 c, Vector3 r, float k = .02f, bool pair = false) { lumps.Add(new Lump { A = c, S = r, K = k, Pair = pair, Cut = true, Inv = Quaternion.identity }); return this; }
 
@@ -46,6 +48,10 @@ namespace Paws.Characters
                 {
                     var o = l.A; q -= o; var ab = l.B - o; q = new Vector3(q.x / l.S.x, q.y / l.S.y, q.z / l.S.z); ab = new Vector3(ab.x / l.S.x, ab.y / l.S.y, ab.z / l.S.z);
                     float t = Mathf.Clamp01(Vector3.Dot(q, ab) / Mathf.Max(1e-9f, ab.sqrMagnitude)); e = ((q - ab * t).magnitude - Mathf.Lerp(l.Ra, l.Rb, t)) * Mathf.Min(l.S.x, l.S.y, l.S.z);
+                }
+                else if (l.Box)
+                {
+                    q -= l.A; q = new Vector3(Mathf.Abs(q.x) - l.S.x + l.Ra, Mathf.Abs(q.y) - l.S.y + l.Ra, Mathf.Abs(q.z) - l.S.z + l.Ra); e = Vector3.Max(q, Vector3.zero).magnitude + Mathf.Min(0, Mathf.Max(q.x, q.y, q.z)) - l.Ra;
                 }
                 else
                 {

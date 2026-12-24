@@ -124,11 +124,13 @@ namespace Paws.Characters
         public Shape Paint(Ink to, Func<Vector3, float> f, params Ink[] from)
         {
             var val = new Dictionary<int, float>(); var cut = new Dictionary<long, int>();
+            for (int pass = 0; pass < 2; pass++) Refine(f, from);
             float F(int i) { if (!val.TryGetValue(i, out var x)) val[i] = x = f(V[i]); return x; }
             int Mid(int a, int b)
             {
                 long k = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; if (cut.TryGetValue(k, out int m)) return m;
-                float p = F(a), q = F(b), h = p / (p - q); m = V.Count; V.Add(Vector3.Lerp(V[a], V[b], h)); N.Add(Vector3.Lerp(N[a], N[b], h).normalized); val[m] = 0; return cut[k] = m;
+                bool up = F(a) > 0; float lo = 0, hi = 1; for (int i = 0; i < 9; i++) { float t = (lo + hi) * .5f; if (f(Vector3.Lerp(V[a], V[b], t)) > 0 == up) lo = t; else hi = t; }
+                float h = Mathf.Clamp((lo + hi) * .5f, .02f, .98f); m = V.Count; V.Add(Vector3.Lerp(V[a], V[b], h)); N.Add(Vector3.Lerp(N[a], N[b], h).normalized); val[m] = 0; return cut[k] = m;
             }
             for (int c = 0; c < Inks; c++)
             {
@@ -145,6 +147,30 @@ namespace Paws.Characters
                 tris[c] = keep;
             }
             return this;
+        }
+        /// <summary>花纹比三角面还窄的地方先把面切小，不然细条纹会断。按边切，两侧用同一个中点，不会裂开。</summary>
+        void Refine(Func<Vector3, float> f, Ink[] from)
+        {
+            var mid = new Dictionary<long, int>(); var sign = new Dictionary<int, bool>(); bool S(int i) { if (!sign.TryGetValue(i, out bool b)) sign[i] = b = f(V[i]) > 0; return b; }
+            int Cut(int a, int b)
+            {
+                long k = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; if (mid.TryGetValue(k, out int m)) return m; bool sa = S(a), thin = false;
+                if (sa == S(b)) for (int i = 1; i < 4 && !thin; i++) thin = f(Vector3.Lerp(V[a], V[b], i * .25f)) > 0 != sa; // 两头一样、中间不一样，说明花纹从中间穿过去了
+                if (!thin) return mid[k] = -1; m = V.Count; V.Add((V[a] + V[b]) * .5f); N.Add((N[a] + N[b]).normalized); return mid[k] = m;
+            }
+            for (int c = 0; c < Inks; c++)
+            {
+                if (from.Length > 0 && Array.IndexOf(from, (Ink)c) < 0) continue; var old = tris[c]; var t = new List<int>(old.Count);
+                for (int i = 0; i < old.Count; i += 3)
+                {
+                    int a = old[i], b = old[i + 1], d = old[i + 2], ab = Cut(a, b), bd = Cut(b, d), da = Cut(d, a), n = (ab >= 0 ? 1 : 0) + (bd >= 0 ? 1 : 0) + (da >= 0 ? 1 : 0);
+                    if (n == 0) { t.Add(a); t.Add(b); t.Add(d); continue; }
+                    if (n == 3) { Tri(t, a, ab, da); Tri(t, ab, b, bd); Tri(t, da, bd, d); Tri(t, ab, bd, da); continue; }
+                    while (ab < 0 || (n == 2 && bd < 0)) { (a, b, d) = (b, d, a); (ab, bd, da) = (bd, da, ab); } // 转到让切开的边排在前面
+                    if (n == 1) { Tri(t, a, ab, d); Tri(t, ab, b, d); } else { Tri(t, ab, b, bd); Tri(t, a, ab, bd); Tri(t, a, bd, d); }
+                }
+                tris[c] = t;
+            }
         }
         /// <summary>把某种颜色的地方沿法线鼓起来，做肉垫。</summary>
         public Shape Puff(Ink ink, Func<Vector3, float> h)

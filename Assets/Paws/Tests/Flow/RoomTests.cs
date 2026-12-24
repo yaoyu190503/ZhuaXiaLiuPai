@@ -91,5 +91,16 @@ namespace Paws.Tests.Flow
         }
 
         [Test] public void Profile_AnimalChangeClearsReady_RenameDoesNot() { Host(); s.SetReady(true); s.ChangeProfile("新名字", "fox"); Assert.IsTrue(s.Room.Me.Ready); s.ChangeProfile("新名字", "otter"); Assert.IsFalse(s.Room.Me.Ready); }
+
+        [Test] public void 陪练不和桌上的人撞动物()
+        {
+            var rng = new System.Random(7);
+            for (int round = 0; round < 50; round++)
+            {
+                var taken = new System.Collections.Generic.List<string> { "fox" };
+                for (int i = 0; i < 5; i++) taken.Add(LocalRoomService.PickAnimal(taken, rng));
+                CollectionAssert.AllItemsAreUnique(taken);
+            }
+        }
     }
 }

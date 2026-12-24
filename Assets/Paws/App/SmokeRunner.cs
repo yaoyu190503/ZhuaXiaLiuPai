@@ -15,7 +15,7 @@ namespace Paws.App
     /// </summary>
     public sealed class SmokeRunner : MonoBehaviour
     {
-        readonly List<string> errors = new List<string>(); string dir;
+        readonly List<string> errors = new List<string>(); string dir, stalls = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -32,11 +32,14 @@ namespace Paws.App
             foreach (int n in new[] { 4, 5, 6 })
             {
                 TableSession.Current = TableSession.Default(n); SceneManager.LoadScene(PawsScenes.Table);
-                yield return new WaitForSecondsRealtime(3); yield return Shot("table" + n + "_a"); yield return new WaitForSecondsRealtime(5); yield return Shot("table" + n + "_b");
+                // 进桌时最长卡多久，坐稳之后最长一帧多久
+                float load = 0, worst = 0; for (float t = 0; t < 3; t += Time.unscaledDeltaTime) { yield return null; if (t < 1) load = Mathf.Max(load, Time.unscaledDeltaTime); else worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
+                stalls += "\ntable" + n + " 进桌最长卡 " + (load * 1000).ToString("F0") + " 毫秒，坐稳后最长一帧 " + (worst * 1000).ToString("F0") + " 毫秒";
+                 yield return Shot("table" + n + "_a"); yield return new WaitForSecondsRealtime(5); yield return Shot("table" + n + "_b");
             }
             int frames = Time.frameCount; float t0 = Time.realtimeSinceStartup; yield return new WaitForSecondsRealtime(3); float fps = (Time.frameCount - frames) / (Time.realtimeSinceStartup - t0);
             SceneManager.LoadScene(PawsScenes.HandsLab); yield return new WaitForSecondsRealtime(4); yield return Shot("lab");
-            File.WriteAllText(Path.Combine(dir, "smoke.txt"), "seconds=" + Time.realtimeSinceStartup.ToString("F0") + "\nfps6=" + fps.ToString("F0") + "\nerrors=" + errors.Count + "\n" + string.Join("\n", errors));
+            File.WriteAllText(Path.Combine(dir, "smoke.txt"), "seconds=" + Time.realtimeSinceStartup.ToString("F0") + "\nfps6=" + fps.ToString("F0") + stalls + "\nerrors=" + errors.Count + "\n" + string.Join("\n", errors));
             Application.Quit(errors.Count == 0 ? 0 : 1);
         }
 

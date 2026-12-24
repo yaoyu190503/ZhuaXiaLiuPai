@@ -95,7 +95,7 @@ namespace Paws.Flow
                 if (a.Muzzle == "wide") { k.Add(V(50, 68), V(50 + s * 20, 67), 3.4f * u, ink); k.Add(V(50 + s * 18, 67.5f), V(50 + s * 31, 60), 3.4f * u, ink); }
                 else if (a.Muzzle == "snout") k.Add(V(50, 78), V(50 + s * 10, 76), 3 * u, ink);
                 else { float my = nose ? ny + 16 : 71; k.Add(V(50, my), V(50 + s * 7, my + 3), 3 * u, ink); k.Add(V(50 + s * 6, my + 3), V(50 + s * 12, my - 2), 3 * u, ink); }
-                if (Mark("胡须")) for (int j = 0; j < 3; j++) k.Add(V(50 + s * 17, 59 + j * 4), V(50 + s * 45, 54 + j * 8), 2.2f * u, ink);
+                if (Mark("胡须")) for (int j = 0; j < 3; j++) k.Add(V(50 + s * 18, 59 + j * 4), V(50 + s * (Mark("短胡须") ? 31 : 45), (Mark("短胡须") ? 57 : 54) + j * (Mark("短胡须") ? 5 : 8)), 2.2f * u, ink);
                 else if (a.Id is "rabbit" or "ferret" || a.Ears == "cat" || a.Ears == "tufted" || a.Ears == "pointed") for (int j = 0; j < 2; j++) k.Add(V(50 + s * 18, 64 + j * 5), V(50 + s * 36, 60 + j * 8), 1.8f * u, ink);
             }
 

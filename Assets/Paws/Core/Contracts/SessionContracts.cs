@@ -25,7 +25,7 @@ namespace Paws.Core
         public static TableSession Default(int seats = 4, int localSeat = 0)
         {
             var s = new TableSession { SeatCount = seats, LocalSeat = localSeat };
-            string[] animals = { "fox", "otter", "fox", "otter", "fox", "otter" };
+            string[] animals = { "fox", "otter", "cat", "panda", "frog", "goat" };
             for (int i = 0; i < seats; i++)
                 s.Players.Add(new SeatPlayer { Seat = i, Name = i == localSeat ? "我" : "座位" + (i + 1), AnimalId = animals[i], IsLocal = i == localSeat, IsHost = i == 0, Ready = true });
             return s;

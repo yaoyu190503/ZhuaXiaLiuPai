@@ -12,7 +12,7 @@ namespace Paws.Shared
     public sealed class ArmRig
     {
         public Transform Shoulder, Elbow, Wrist, Palm;
-        /// <summary>牌夹在指间的位置：牌面中心放在这里，牌的 +Y 朝牌顶，+Z 朝牌背。</summary>
+        /// <summary>牌夹在指间的位置：牌面中心放在这里，牌的 +Y 朝牌顶；牌背朝手背，这样对面只看得到牌背。</summary>
         public Transform CardGrip;
         /// <summary>烟夹在指间的位置：+Z 指向烟头。</summary>
         public Transform CigaretteGrip;

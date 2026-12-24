@@ -15,7 +15,7 @@ namespace Paws.Characters
     {
         readonly Material[] mats = new Material[System.Enum.GetValues(typeof(Ink)).Length];
         public Material this[Ink i] => mats[(int)i];
-        public Palette(AnimalRecord a, string irisHex)
+        public Palette(AnimalRecord a, HeadPlan plan)
         {
             Color fur = PawsMat.Hex(a.Fur), light = PawsMat.Hex(a.FurLight), accent = PawsMat.Hex(a.Accent), paw = PawsMat.Hex(a.Paw), cloth = PawsMat.Hex(a.Cloth), scarf = PawsMat.Hex(a.Scarf);
             Color dark = PawsMat.Hex("#231B22"), cream = PawsMat.Hex("#F3E6CC"), rose = PawsMat.Hex("#D98F88");
@@ -24,8 +24,8 @@ namespace Paws.Characters
             float dim = paw.grayscale; Set(Ink.Pad, dim < .35f ? Mix(PawsMat.Hex("#C08E90"), paw, .10f) : Mix(rose, paw, .25f), .22f); // 深色手配灰粉肉垫，浅色手配粉色肉垫
             Set(Ink.Shirt, Mix(PawsMat.Hex("#E8DAC0"), cloth, .16f)); Set(Ink.Apron, cloth, .08f); Set(Ink.Pocket, Mix(cloth, Color.white, .13f), .08f); Set(Ink.Trim, Mix(scarf, cream, .15f), .08f);
             Set(Ink.Scarf, scarf); Set(Ink.ScarfDark, Mix(scarf, cream, .72f)); Set(Ink.Trousers, Mix(PawsMat.Hex("#3A3540"), cloth, .15f));
-            Set(Ink.EyeWhite, PawsMat.Hex("#FBF5E6"), .55f); Set(Ink.Iris, PawsMat.Hex(irisHex), .6f); Set(Ink.Pupil, PawsMat.Hex("#17111A"), .75f); mats[(int)Ink.Glint] = PawsMat.Glow(new Color(1, .98f, .92f), .55f);
-            Set(Ink.Lid, Mix(fur, accent, .22f)); Set(Ink.Brow, fur.grayscale - accent.grayscale > .12f ? Mix(accent, dark, .25f) : light); Set(Ink.Nose, dark, .55f); Set(Ink.Mouth, dark, .1f);
+            Set(Ink.EyeWhite, PawsMat.Hex("#FBF5E6"), .55f); Set(Ink.Iris, PawsMat.Hex(plan.Eye.IrisHex), .6f); Set(Ink.Pupil, PawsMat.Hex("#17111A"), .75f); mats[(int)Ink.Glint] = PawsMat.Glow(new Color(1, .98f, .92f), .55f);
+            Set(Ink.Lid, plan.DarkLids ? Mix(accent, light, .12f) : Mix(fur, accent, .22f)); Set(Ink.Brow, plan.BrowHex != null ? PawsMat.Hex(plan.BrowHex) : fur.grayscale - accent.grayscale > .12f ? Mix(accent, dark, .25f) : light); Set(Ink.Nose, PawsMat.Hex(plan.NoseHex), plan.NoseHex == "#231B22" ? .55f : .3f); Set(Ink.Mouth, dark, .1f);
             Set(Ink.EarInner, Mix(rose, fur, .30f)); Set(Ink.EarTip, accent); Set(Ink.Horn, PawsMat.Hex("#CDB58A"), .25f); Set(Ink.Tooth, PawsMat.Hex("#FFF6DD"), .4f);
         }
     }
@@ -41,7 +41,7 @@ namespace Paws.Characters
 
         public AnimalRig(AnimalRecord a, Transform seat)
         {
-            AnimalId = a.Id; var head = HeadModel.For(a); ink = new Palette(a, head.Plan.Eye.IrisHex); Root = Prim.Node("Rig_" + a.Id, seat);
+            AnimalId = a.Id; var head = HeadModel.For(a); ink = new Palette(a, head.Plan); Root = Prim.Node("Rig_" + a.Id, seat);
             Part("Torso", Root, "body_torso", BodyShapes.BuildTorso);
             Head = Prim.Node("Head", Root, SeatMetrics.HeadCenter);
             hiddenForSelf.Add(Part("Shell", Head, "head_" + a.Id, head.Build)); hiddenForSelf.Add(Part("Scarf", Root, "body_scarf", BodyShapes.BuildScarf));

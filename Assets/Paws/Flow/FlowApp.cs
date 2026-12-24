@@ -59,10 +59,18 @@ namespace Paws.Flow
             rooms.Started += s => EnterTable(s);
         }
 
+        RectTransform demoTag;
+        /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给双手的按键面板。</summary>
+        void PlaceDemoTag(bool table)
+        {
+            if (demoTag == null) return;
+            demoTag.anchorMin = demoTag.anchorMax = demoTag.pivot = table ? new Vector2(0, 1) : Vector2.zero; demoTag.anchoredPosition = new Vector2(20, table ? -16 : 16);
+        }
+
         void BuildTop()
         {
             // 固定位置的演示标记，每一页和牌桌上都有
-            var tag = Ui.Rect(TopLayer, 0, 0, 250, 34, new Color(.08f, .07f, .11f, .86f), 0, 6, "DemoTag"); var r = tag.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.zero; r.anchoredPosition = new Vector2(20, 16);
+            var tag = Ui.Rect(TopLayer, 0, 0, 250, 34, new Color(.08f, .07f, .11f, .86f), 0, 6, "DemoTag"); demoTag = tag.rectTransform; PlaceDemoTag(false);
             Ui.Oval(tag.transform, 12, 11, 12, 12, FlowStyle.Lamp, 0); Ui.Label(tag.transform, DemoText, 34, 1, 210, 32, 19, FlowStyle.Cream);
             var t = Ui.Rect(TopLayer, 0, 0, 760, 58, FlowStyle.Ink, 4, 9, "Toast"); t.Line = FlowStyle.Lamp; toastBox = t.rectTransform; toastBox.anchorMin = toastBox.anchorMax = new Vector2(.5f, 0); toastBox.anchoredPosition = new Vector2(0, 42);
             toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false);
@@ -131,8 +139,8 @@ namespace Paws.Flow
         // ---- 牌桌 ----
         public void Practice(int seats)
         {
-            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var pool = AnimalCatalog.All.Where(a => a.ModelReady).ToList(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
-            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : pool[rng.Next(pool.Count)].Id, IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }
         void EnterTable(TableSession s) { TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table); }
@@ -141,10 +149,10 @@ namespace Paws.Flow
         public void AttachTable(Func<TableResult> result, Action<bool> block)
         {
             if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); }
-            DetachTable(); tableResult = result ?? (() => new TableResult()); tableBlock = block; TableSession.Finished = FinishTable; Show(null);
+            DetachTable(); tableResult = result ?? (() => new TableResult()); tableBlock = block; TableSession.Finished = FinishTable; Show(null); PlaceDemoTag(true);
             var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, "Esc 菜单", 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
         }
-        void DetachTable() { tableResult = null; tableBlock = null; if (hint != null) { Ui.Remove(hint); hint = null; } }
+        void DetachTable() { tableResult = null; tableBlock = null; PlaceDemoTag(false); if (hint != null) { Ui.Remove(hint); hint = null; } }
 
         public void OpenTableMenu() { tableBlock?.Invoke(true); if (hint != null) hint.SetActive(false); Show(new TableMenuPage()); }
         public void CloseTableMenu() { Show(null); if (hint != null) hint.SetActive(true); tableBlock?.Invoke(false); }

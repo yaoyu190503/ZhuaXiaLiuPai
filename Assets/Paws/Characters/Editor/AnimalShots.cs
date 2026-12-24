@@ -18,13 +18,15 @@ namespace Paws.Characters.Editor
         }
         static void Studio(Vector3 look)
         {
-            Lamp(look + new Vector3(.9f, 1.1f, 1.5f), look, new Color(1, .93f, .84f), 9); Lamp(look + new Vector3(-1.5f, .3f, 1.2f), look, new Color(.70f, .80f, 1f), 3.2f, 80, false); Lamp(look + new Vector3(-.3f, 1.2f, -1.4f), look, new Color(1, .85f, .7f), 7, 70, false);
+            Lamp(look + new Vector3(.9f, 1.1f, 1.5f), look, new Color(1, .93f, .84f), 5.6f).shadowStrength = .7f; Lamp(look + new Vector3(-1.5f, .3f, 1.2f), look, new Color(.70f, .80f, 1f), 2.6f, 80, false); Lamp(look + new Vector3(-.3f, 1.2f, -1.4f), look, new Color(1, .85f, .7f), 5, 70, false);
         }
         /// <summary>摄影棚里的一只，双手抬到桌面高度，手掌朝下。</summary>
         static ICharacterRig Sit(string id, Vector3 look) { Studio(look); return PawsFactories.Characters.Create(id, new GameObject("Seat").transform, 0); }
 
         static Camera Front(string id) { Sit(id, new Vector3(0, 1.05f, 0)); return Cam(new Vector3(0, 1.14f, 2.1f), new Vector3(0, 1.055f, 0), 23); }
         static Camera Side(string id) { Sit(id, new Vector3(0, 1.05f, 0)); return Cam(new Vector3(1.9f, 1.22f, .55f), new Vector3(0, 1.13f, .06f), 18); }
+        static Camera Bust(string id) { Rest(Sit(id, new Vector3(0, 1.10f, 0))); return Cam(new Vector3(0, 1.20f, 2.1f), new Vector3(0, 1.145f, 0), 17.5f); }
+        static Camera Turn(string id) { Rest(Sit(id, new Vector3(0, 1.10f, 0))); return Cam(new Vector3(1.6f, 1.30f, 1.2f), new Vector3(0, 1.165f, .02f), 17.5f); }
         static Camera Hand(string id, bool palmSide)
         {
             var r = Sit(id, new Vector3(.21f, 1.0f, .5f)); r.SetFirstPerson(true); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
@@ -34,6 +36,46 @@ namespace Paws.Characters.Editor
 
         [PawsShot("animal_fox_front")] static Camera FoxFront() => Front("fox");
         [PawsShot("animal_otter_front")] static Camera OtterFront() => Front("otter");
+        // 第二轮的十八只：正面半身，以及检查用的侧面
+        [PawsShot("animal_face_raccoon", Width = 640, Height = 720)] static Camera Face_raccoon() => Bust("raccoon");
+        [PawsShot("animal_face_cat", Width = 640, Height = 720)] static Camera Face_cat() => Bust("cat");
+        [PawsShot("animal_face_badger", Width = 640, Height = 720)] static Camera Face_badger() => Bust("badger");
+        [PawsShot("animal_face_shiba", Width = 640, Height = 720)] static Camera Face_shiba() => Bust("shiba");
+        [PawsShot("animal_face_beaver", Width = 640, Height = 720)] static Camera Face_beaver() => Bust("beaver");
+        [PawsShot("animal_face_rabbit", Width = 640, Height = 720)] static Camera Face_rabbit() => Bust("rabbit");
+        [PawsShot("animal_face_capybara", Width = 640, Height = 720)] static Camera Face_capybara() => Bust("capybara");
+        [PawsShot("animal_face_hedgehog", Width = 640, Height = 720)] static Camera Face_hedgehog() => Bust("hedgehog");
+        [PawsShot("animal_face_bear", Width = 640, Height = 720)] static Camera Face_bear() => Bust("bear");
+        [PawsShot("animal_face_wolf", Width = 640, Height = 720)] static Camera Face_wolf() => Bust("wolf");
+        [PawsShot("animal_face_goat", Width = 640, Height = 720)] static Camera Face_goat() => Bust("goat");
+        [PawsShot("animal_face_pig", Width = 640, Height = 720)] static Camera Face_pig() => Bust("pig");
+        [PawsShot("animal_face_ferret", Width = 640, Height = 720)] static Camera Face_ferret() => Bust("ferret");
+        [PawsShot("animal_face_panda", Width = 640, Height = 720)] static Camera Face_panda() => Bust("panda");
+        [PawsShot("animal_face_lynx", Width = 640, Height = 720)] static Camera Face_lynx() => Bust("lynx");
+        [PawsShot("animal_face_sloth", Width = 640, Height = 720)] static Camera Face_sloth() => Bust("sloth");
+        [PawsShot("animal_face_sheep", Width = 640, Height = 720)] static Camera Face_sheep() => Bust("sheep");
+        [PawsShot("animal_face_frog", Width = 640, Height = 720)] static Camera Face_frog() => Bust("frog");
+        [PawsShot("animal_face_fox", Width = 640, Height = 720)] static Camera Face_fox() => Bust("fox");
+        [PawsShot("animal_face_otter", Width = 640, Height = 720)] static Camera Face_otter() => Bust("otter");
+        [PawsShot("animal_turn_fox", Width = 640, Height = 720)] static Camera Turn_fox() => Turn("fox");
+        [PawsShot("animal_turn_raccoon", Width = 640, Height = 720)] static Camera Turn_raccoon() => Turn("raccoon");
+        [PawsShot("animal_turn_cat", Width = 640, Height = 720)] static Camera Turn_cat() => Turn("cat");
+        [PawsShot("animal_turn_badger", Width = 640, Height = 720)] static Camera Turn_badger() => Turn("badger");
+        [PawsShot("animal_turn_shiba", Width = 640, Height = 720)] static Camera Turn_shiba() => Turn("shiba");
+        [PawsShot("animal_turn_beaver", Width = 640, Height = 720)] static Camera Turn_beaver() => Turn("beaver");
+        [PawsShot("animal_turn_rabbit", Width = 640, Height = 720)] static Camera Turn_rabbit() => Turn("rabbit");
+        [PawsShot("animal_turn_capybara", Width = 640, Height = 720)] static Camera Turn_capybara() => Turn("capybara");
+        [PawsShot("animal_turn_hedgehog", Width = 640, Height = 720)] static Camera Turn_hedgehog() => Turn("hedgehog");
+        [PawsShot("animal_turn_bear", Width = 640, Height = 720)] static Camera Turn_bear() => Turn("bear");
+        [PawsShot("animal_turn_wolf", Width = 640, Height = 720)] static Camera Turn_wolf() => Turn("wolf");
+        [PawsShot("animal_turn_goat", Width = 640, Height = 720)] static Camera Turn_goat() => Turn("goat");
+        [PawsShot("animal_turn_pig", Width = 640, Height = 720)] static Camera Turn_pig() => Turn("pig");
+        [PawsShot("animal_turn_ferret", Width = 640, Height = 720)] static Camera Turn_ferret() => Turn("ferret");
+        [PawsShot("animal_turn_panda", Width = 640, Height = 720)] static Camera Turn_panda() => Turn("panda");
+        [PawsShot("animal_turn_lynx", Width = 640, Height = 720)] static Camera Turn_lynx() => Turn("lynx");
+        [PawsShot("animal_turn_sloth", Width = 640, Height = 720)] static Camera Turn_sloth() => Turn("sloth");
+        [PawsShot("animal_turn_sheep", Width = 640, Height = 720)] static Camera Turn_sheep() => Turn("sheep");
+        [PawsShot("animal_turn_frog", Width = 640, Height = 720)] static Camera Turn_frog() => Turn("frog");
         [PawsShot("animal_fox_side")] static Camera FoxSide() => Side("fox");
         [PawsShot("animal_otter_side")] static Camera OtterSide() => Side("otter");
         [PawsShot("animal_fox_hand_back")] static Camera FoxBack() => Hand("fox", false);
@@ -64,6 +106,27 @@ namespace Paws.Characters.Editor
             for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .76f + .36f, .30f - i * .6f), new Vector3(8, .72f, .2f), PawsMat.Lit("#3A3440"));
             return Cam(new Vector3(0, 1.75f, 9f), new Vector3(0, 1.44f, 0), 21.5f);
         }
+
+        /// <summary>二十只的黑色剪影，顺序同资料编号，看不靠颜色能不能分出来。</summary>
+        [PawsShot("animal_silhouette", Width = 1920, Height = 480)] static Camera Silhouette()
+        {
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = Color.black; RenderSettings.reflectionIntensity = 0; var black = PawsMat.Glow(Color.black, 0);
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .47f, i < 10 ? .56f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            foreach (var m in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) { var l = m.sharedMaterials; for (int i = 0; i < l.Length; i++) l[i] = black; m.sharedMaterials = l; m.enabled = m.name == "Shell" || m.name == "Scarf"; }
+            var c = Cam(new Vector3(0, 1.485f, 20f), new Vector3(0, 1.485f, 0), 3.6f); c.backgroundColor = new Color(.86f, .85f, .82f); return c;
+        }
+
+        /// <summary>正式餐馆的六人桌，从 0 号位平时的视角看过去。第一个是自己，后面五只按座位顺序。</summary>
+        static Camera Diner(params string[] ids)
+        {
+            var t = PawsFactories.Table(new GameObject("Table").transform, 6); Camera eye = null;
+            for (int i = 0; i < 6; i++) { var r = PawsFactories.Characters.Create(ids[i], t.SeatRoot(i), i); Rest(r); t.SetNamePlate(i, AnimalCatalog.Find(ids[i]).DisplayName); if (i == 0) { r.SetFirstPerson(true); eye = PawsFactories.SeatCamera(r).Camera; } }
+            return eye;
+        }
+        [PawsShot("animal_diner_a", Width = 1920, Height = 1080)] static Camera DinerA() => Diner("otter", "raccoon", "goat", "frog", "panda", "hedgehog");
+        [PawsShot("animal_diner_b", Width = 1920, Height = 1080)] static Camera DinerB() => Diner("fox", "beaver", "wolf", "sheep", "rabbit", "pig");
+        [PawsShot("animal_diner_c", Width = 1920, Height = 1080)] static Camera DinerC() => Diner("otter", "badger", "bear", "capybara", "sloth", "cat");
+        [PawsShot("animal_diner_d", Width = 1920, Height = 1080)] static Camera DinerD() => Diner("bear", "ferret", "shiba", "lynx", "fox", "otter");
 
         /// <summary>坐在 0 号位看对面两只，用占位桌。</summary>
         [PawsShot("animal_across")] static Camera Across()
