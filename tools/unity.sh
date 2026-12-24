@@ -22,5 +22,6 @@ done
 [ -e "$PU/Temp/UnityLockfile" ] && tasklist //FI "IMAGENAME eq Unity.exe" //V 2>/dev/null | grep -q "$(basename "$PU")" && { echo "这个工程已被打开"; exit 7; }
 S=$(date +%s); mkdir -p "$PU/Logs"; LOG="$PU/Logs/paws.log"; A=(-batchmode -projectPath "$P" -executeMethod Paws.App.Editor.PawsCli.Run -paws "$WHAT" -logFile "$P/Logs/paws.log"); [ -n "$FILTER" ] && A+=(-shotFilter "$FILTER")
 timeout 600 "$UNITY" "${A[@]}"; R=$?
-grep -E "error CS[0-9]+|^PAWS|Scripts have compiler errors|No valid Unity Editor license|Crash!!!" "$LOG" | sort -u | head -60
+grep -E "^PAWS test" "$LOG" || { [[ "$WHAT" == *test* ]] && echo "!!! 没找到测试结果，不能算通过"; }   # 先单独打印，免得被下面截掉
+grep -E "error CS[0-9]+|^PAWS|Scripts have compiler errors|No valid Unity Editor license|Crash!!!" "$LOG" | grep -vE "^PAWS (ik|tris|test) ?" | sort -u | head -60
 echo "排队 ${W}s，运行 $(( $(date +%s)-S ))s，退出码 $R，完整日志 $LOG"; exit $R
