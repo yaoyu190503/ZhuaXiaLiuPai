@@ -11,7 +11,7 @@ namespace Paws.Core
     {
         Holding,    // 托着牌扇
         Probing,    // 0–0.7 秒，试探，抓不了
-        Exposed,    // 0.7–2 秒，可抓窗口（这一版只记录，不做抓捕）
+        Exposed,    // 0.7–2 秒，可抓窗口，警长这时吹哨才算抓到
         Settled,    // 满 2 秒，已到位；带牌且能藏的话，牌已藏好
         Returning,  // 松开后 0.12 秒收手
         Smoking     // 夹着烟

@@ -13,6 +13,8 @@ namespace Paws.Core
         const double CarryChance = 0.42, FullChance = 0.58;
         /// <summary>手里剩这么多张就把牌收回来重新表演。</summary>
         const int RefillAt = 2;
+        /// <summary>被警长叫停以后，恢复行动时隔多久再动手。</summary>
+        const double ThawMin = 0.5, ThawMax = 3.0;
         static readonly double[] weights = { 0.24, 0.20, 0.28, 0.28 };   // 抽烟、摸下巴、垂手、摸后颈
 
         readonly HandsModel model; readonly Random random;
@@ -25,6 +27,7 @@ namespace Paws.Core
         public void Tick(double now)
         {
             model.Step(now);
+            if (model.Frozen) { for (int i = 0; i < 2; i++) { holding[i] = HandAction.None; next[i] = now + Range(ThawMin, ThawMax); } return; }
             if (model.Hand.Count <= RefillAt && holding[0] == HandAction.None && holding[1] == HandAction.None && !model.IsBusy(HandSide.Left) && !model.IsBusy(HandSide.Right))
             {
                 if (refill < 0) refill = now + RefillWait; else if (now >= refill) { model.Reset(now); refill = -1; }

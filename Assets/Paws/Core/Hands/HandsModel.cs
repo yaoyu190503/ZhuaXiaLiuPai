@@ -123,7 +123,7 @@ namespace Paws.Core
             var h = this[side]; if (h.Stop.HasValue) return false;
             return h.Action != HandAction.None || IsBusy(side) || (Dragging && TouchSide == side) || (Flight != null && FlightSide == side);
         }
-        /// <summary>可抓窗口：带着要藏的牌，按下 0.7–2 秒之间。这一版只记录，不做抓捕。</summary>
+        /// <summary>可抓窗口：带着要藏的牌，按下 0.7–2 秒之间。警长吹哨时按它取证。</summary>
         public bool IsCatchable(HandSide side) { var h = this[side]; return h.Hides && !h.Settled && Phase(side) == HandPhase.Exposed; }
 
         public HandPhase Phase(HandSide side)
@@ -144,7 +144,7 @@ namespace Paws.Core
         /// <summary>按下动作键。carry 表示同时按着 Shift。返回 false 表示没有开始，原因写在提示里。</summary>
         public bool Press(HandSide side, HandAction action, bool carry, double now)
         {
-            Step(now); if (action == HandAction.None) return false;
+            Step(now); if (action == HandAction.None || Frozen) return false;
             if (TouchedBy(side)) return false;
             if (action == HandAction.Smoke) return PressSmoke(side);
             var h = this[side]; bool hides = carry && action != HandAction.TouchChin;
@@ -181,6 +181,11 @@ namespace Paws.Core
         /// <summary>菜单打开、窗口失去焦点：放开所有按住的动作，拖着的牌退回。</summary>
         public void CancelAll(double now) { ShiftHeld = false; Step(now); EndTouch(false, now, true); Let(HandSide.Left); Let(HandSide.Right); }
 
+        /// <summary>警长吹哨后定住：手收回原位，拖着的牌退回，不能再动，直到 Thaw。已经藏好和打出的牌不受影响。</summary>
+        public bool Frozen { get; private set; }
+        public void Freeze(double now) { CancelAll(now); Frozen = true; }
+        public void Thaw() => Frozen = false;
+
         void Let(HandSide side) { var h = this[side]; if (h.Action != HandAction.None && !h.Stop.HasValue) h.Stop = Now; }
 
         // ================= 鼠标：点击选牌，上拖出牌 =================
@@ -188,7 +193,7 @@ namespace Paws.Core
         /// <summary>在一张牌上按下鼠标。prefer 是鼠标那一侧的手，它忙就换另一只。</summary>
         public bool BeginTouch(int cardId, HandSide prefer, double now)
         {
-            Step(now); if (Touch != null || Flight != null) return false;
+            Step(now); if (Frozen || Touch != null || Flight != null) return false;
             var card = hand.Find(c => c.Id == cardId); if (card == null) return false;
             if (Carrying.HasValue) return No("先等拿牌的手完成动作");
             HandSide? free = Free(prefer) ? prefer : Free(Other(prefer)) ? Other(prefer) : (HandSide?)null;

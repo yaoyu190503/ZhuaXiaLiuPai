@@ -1,0 +1,42 @@
+using System.Linq;
+using UnityEngine;
+using Paws.App.Shots;
+using Paws.Core;
+using Paws.Hands;
+using Paws.Shared;
+
+namespace Paws.App.Editor
+{
+    /// <summary>抓人的截图。手动推进时间摆拍。</summary>
+    static class SheriffShots
+    {
+        const float Dt = 1f / 60;
+        static TableScene Make(int seats, int sheriff = -1) { var t = new GameObject("Table").AddComponent<TableScene>(); var s = TableSession.Default(seats); s.SheriffSeat = sheriff; t.Build(s); t.Cam.Camera.aspect = 16f / 9; foreach (HandsController h in t.Hands) h.AutoPerform = false; return t; }
+        static void Run(TableScene t, float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { t.Sheriff.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); } t.Sheriff.View.Refresh(Dt); }
+        static void Hide(TableScene t, int seat, HandAction a = HandAction.TouchNape, HandSide side = HandSide.Right) { var m = ((HandsController)t.Hands[seat]).Model; m.BeginTouch(m.Hand[3].Id, side, m.Now); m.EndTouch(false, m.Now); m.Press(side, a, true, m.Now); }
+        static TableScene Blown(int seats, int guilty, int sheriff = -1) { var t = Make(seats, sheriff); Run(t, .3f); Hide(t, guilty); Run(t, 1.2f); t.Sheriff.Game.Blow(t.Sheriff.Game.Sheriff); return t; }
+        static TableScene Aimed(int seats, int guilty, int aim, int sheriff = -1) { var t = Blown(seats, guilty, sheriff); Run(t, 1.3f); t.Sheriff.Game.AimAt(aim); Run(t, .5f); return t; }
+        static Camera Done(TableScene t, int seat) { t.Sheriff.Game.Accuse(seat); Run(t, .6f); return t.Cam.Camera; }
+
+        [PawsShot("sheriff_a_watch")] static Camera Watch() { var t = Make(4); Run(t, .3f); Hide(t, 2); Run(t, 1.2f); return t.Cam.Camera; }
+        [PawsShot("sheriff_b_shout")] static Camera Shout() { var t = Blown(4, 2); Run(t, .5f); return t.Cam.Camera; }
+        [PawsShot("sheriff_c_point4")] static Camera Point4() => Aimed(4, 2, 2).Cam.Camera;
+        [PawsShot("sheriff_c_point6")] static Camera Point6() => Aimed(6, 2, 2).Cam.Camera;
+        [PawsShot("sheriff_c_left4")] static Camera Left4() => Aimed(4, 1, 1).Cam.Camera;
+        [PawsShot("sheriff_c_right4")] static Camera Right4() => Aimed(4, 3, 3).Cam.Camera;
+        [PawsShot("sheriff_c_right6")] static Camera Right6() => Aimed(6, 5, 5).Cam.Camera;
+        [PawsShot("sheriff_c_left5")] static Camera Left5() => Aimed(5, 1, 1).Cam.Camera;
+        [PawsShot("sheriff_d_right")] static Camera Right() => Done(Aimed(4, 2, 2), 2);
+        [PawsShot("sheriff_d_wrong")] static Camera Wrong() => Done(Aimed(6, 2, 4), 4);
+        [PawsShot("sheriff_e_other")] static Camera Other() { var t = Blown(4, 0, 2); Run(t, 1.3f); t.Sheriff.Game.AimAt(1); for (int i = 0; i < 30; i++) { t.Sheriff.Game.AimAt(1); foreach (HandsController h in t.Hands) { if (h.Setup.Seat == 2) h.PointAt = t.Sheriff.RootOf(1).TransformPoint(new Vector3(0, 1.1f, .06f)); h.Advance(Dt); } } t.Sheriff.View.Refresh(Dt); return t.Cam.Camera; }
+        [PawsShot("sheriff_f_side")] static Camera Side() => From(Aimed(5, 2, 2), new Vector3(1.15f, 1.45f, -.15f), new Vector3(0, .98f, -.85f), 42);
+        [PawsShot("sheriff_f_hand1")] static Camera Hand1() => From(Aimed(4, 2, 2), new Vector3(.75f, 1.15f, -.45f), new Vector3(.18f, 1.0f, -.58f), 26);
+        [PawsShot("sheriff_f_hand2")] static Camera Hand2() => From(Aimed(4, 2, 2), new Vector3(.02f, 1.18f, .55f), new Vector3(.12f, 1.0f, -.7f), 22);
+        [PawsShot("sheriff_f_hand3")] static Camera Hand3() => From(Aimed(4, 1, 1), new Vector3(.3f, 1.35f, .3f), new Vector3(-.4f, 1.0f, -.75f), 24);
+        static Camera From(TableScene t, Vector3 at, Vector3 to, float fov)
+        {
+            t.Cam.Camera.enabled = false; ((HandsController)t.Hands[0]).Setup.Rig.SetFirstPerson(false); ((HandsController)t.Hands[0]).ShowPublic(true);
+            var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = at; c.transform.LookAt(to); c.fieldOfView = fov; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+        }
+    }
+}

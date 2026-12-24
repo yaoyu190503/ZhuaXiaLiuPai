@@ -14,6 +14,8 @@ namespace Paws.App
         public readonly List<ICharacterRig> Rigs = new List<ICharacterRig>();
         public readonly List<IHandsDriver> Hands = new List<IHandsDriver>();
         public ISeatCamera Cam { get; private set; }
+        /// <summary>警长抓人。双手没接上时是 null。</summary>
+        public SheriffDirector Sheriff { get; private set; }
         TableSession session; float began;
 
         void Start()
@@ -39,6 +41,7 @@ namespace Paws.App
                 var cards = deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards); bool me = players[i].Seat == session.LocalSeat;
                 if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null }));
             }
+            Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam);
         }
 
         static List<CardItem> Shuffled(int seed)
@@ -47,8 +50,8 @@ namespace Paws.App
             for (int i = d.Count - 1; i > 0; i--) { int j = r.Next(i + 1); (d[i], d[j]) = (d[j], d[i]); }
             return d;
         }
-        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; return r; }
-        void Block(bool on) { foreach (var h in Hands) if (h.Setup.IsLocal) h.InputBlocked = on; if (Cam != null) Cam.InputBlocked = on; }
+        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; if (Sheriff != null) { r.CaughtRight = Sheriff.CaughtRight; r.CaughtWrong = Sheriff.CaughtWrong; } return r; }
+        void Block(bool on) { foreach (var h in Hands) if (h.Setup.IsLocal) h.InputBlocked = on; if (Cam != null) Cam.InputBlocked = on; if (Sheriff != null) Sheriff.InputBlocked = on; }
     }
 
     sealed class FallbackCamera : ISeatCamera

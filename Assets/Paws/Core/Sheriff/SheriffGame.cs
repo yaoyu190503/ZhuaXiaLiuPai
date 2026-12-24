@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Paws.Core
+{
+    /// <summary>抓人各步的时间，秒。想调快慢只改这里。</summary>
+    public static class SheriffTiming
+    {
+        /// <summary>哨声和“抓住了”停多久。这段时间里大家的手已经收回原位。</summary>
+        public const float ShoutSeconds = 1.15f;
+        /// <summary>警长最多想多久，到时间没指人就算没抓到。</summary>
+        public const float PointSeconds = 10f;
+        /// <summary>对错亮多久，然后大家恢复行动。</summary>
+        public const float VerdictSeconds = 2.4f;
+        /// <summary>没抓对，恢复行动后多久才能再吹哨。</summary>
+        public const float CooldownSeconds = 2f;
+    }
+
+    public enum SheriffPhase
+    {
+        Watching,   // 平时：警长盯着看
+        Shout,      // 吹哨，“抓住了”，所有人的手收回原位
+        Pointing,   // 大家定住，警长指人
+        Verdict     // 亮出对错
+    }
+    public enum SheriffVerdict { None, Right, Wrong, NoOne }
+
+    /// <summary>
+    /// 警长抓人的规则，不含画面。
+    /// 吹哨那一刻先记下谁正在藏牌，再让所有人收手；警长随后指人，拿当时记下的来判。
+    /// 正在藏牌：带着牌垂手或摸后颈，按下 0.7–2 秒之间，和试玩网页 0.10 的判定一样。
+    /// </summary>
+    public sealed class SheriffGame
+    {
+        readonly SortedDictionary<int, HandsModel> seats; readonly HashSet<int> hiding = new HashSet<int>(); float clock;
+
+        public int Sheriff { get; private set; }
+        public SheriffPhase Phase { get; private set; }
+        /// <summary>警长正指着谁，-1 是还没指。所有人都看得到他的手，但这时还不算数。</summary>
+        public int Aim { get; private set; } = -1;
+        /// <summary>最后指认的是谁，-1 是没指。</summary>
+        public int Target { get; private set; } = -1;
+        public SheriffVerdict Verdict { get; private set; }
+        /// <summary>还要等多久才能再吹哨。</summary>
+        public float Cooldown { get; private set; }
+        /// <summary>抓对以后警徽交给被抓的人。计划书是这样写的；练习时先关着，好让人连着练。</summary>
+        public bool PassBadge;
+        /// <summary>这一步还剩多少，1 到 0。</summary>
+        public float Left => Phase == SheriffPhase.Watching ? 1 : Math.Max(0, 1 - clock / Length(Phase));
+        /// <summary>进入这一步多久了。</summary>
+        public float Clock => clock;
+        public IEnumerable<int> Seats => seats.Keys;
+        public event Action<SheriffPhase> Changed;
+
+        public SheriffGame(IDictionary<int, HandsModel> hands, int sheriff)
+        {
+            seats = new SortedDictionary<int, HandsModel>(hands); if (!seats.ContainsKey(sheriff)) throw new ArgumentException("没有这个座位：" + sheriff); Sheriff = sheriff;
+        }
+
+        static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : float.MaxValue;
+        public HandsModel Hands(int seat) => seats[seat];
+        public bool CanBlow(int seat) => seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0;
+        public bool CanAccuse(int seat) => seat != Sheriff && seats.ContainsKey(seat);
+
+        /// <summary>吹哨。先取证，再让所有人收手，顺序不能反。</summary>
+        public bool Blow(int seat)
+        {
+            if (!CanBlow(seat)) return false; hiding.Clear();
+            foreach (var s in seats) if (s.Key != Sheriff && (s.Value.IsCatchable(HandSide.Left) || s.Value.IsCatchable(HandSide.Right))) hiding.Add(s.Key);
+            foreach (var h in seats.Values) h.Freeze(h.Now);
+            Go(SheriffPhase.Shout); return true;
+        }
+
+        /// <summary>警长的手指向谁，还可以改。-1 是放下手。</summary>
+        public void AimAt(int seat) { if (Phase == SheriffPhase.Pointing) Aim = CanAccuse(seat) ? seat : -1; }
+
+        /// <summary>就是他。指了就不能改。</summary>
+        public bool Accuse(int seat)
+        {
+            if (Phase != SheriffPhase.Pointing || !CanAccuse(seat)) return false;
+            Aim = Target = seat; Verdict = hiding.Contains(seat) ? SheriffVerdict.Right : SheriffVerdict.Wrong; Go(SheriffPhase.Verdict); return true;
+        }
+
+        /// <summary>换人当警长，只能在平时换。</summary>
+        public bool Appoint(int seat) { if (Phase != SheriffPhase.Watching || !seats.ContainsKey(seat)) return false; Sheriff = seat; Cooldown = 0; return true; }
+
+        public void Step(float dt)
+        {
+            if (Phase == SheriffPhase.Watching) { Cooldown = Math.Max(0, Cooldown - dt); return; }
+            clock += dt; if (clock < Length(Phase)) return;
+            switch (Phase)
+            {
+                case SheriffPhase.Shout: Go(SheriffPhase.Pointing); break;
+                case SheriffPhase.Pointing: Aim = Target = -1; Verdict = SheriffVerdict.NoOne; Go(SheriffPhase.Verdict); break;
+                case SheriffPhase.Verdict:
+                    bool right = Verdict == SheriffVerdict.Right; if (right && PassBadge) Sheriff = Target;
+                    Cooldown = right ? 0 : SheriffTiming.CooldownSeconds; Aim = Target = -1; Verdict = SheriffVerdict.None; hiding.Clear();
+                    foreach (var h in seats.Values) h.Thaw(); Go(SheriffPhase.Watching); break;
+            }
+        }
+        void Go(SheriffPhase p) { Phase = p; clock = 0; Changed?.Invoke(p); }
+    }
+
+    /// <summary>
+    /// 陪练当警长：盯着大家的手，看到像在藏牌的，过一会儿吹哨，再指人。会看漏，也会看错。
+    /// </summary>
+    public sealed class SheriffBot
+    {
+        // ---- 可调：眼力和节奏 ----
+        /// <summary>真在藏牌时看出来的机会；空手演戏时被骗的机会；指人时没记错的机会。</summary>
+        const double Notice = 0.55, Fooled = 0.08, Sure = 0.88;
+        /// <summary>看出来以后多久才按哨；两次吹哨至少隔多久；想多久才指。秒。</summary>
+        const double ReactMin = 0.15, ReactMax = 0.80, RestMin = 5, RestMax = 12, ThinkMin = 0.9, ThinkMax = 1.9, HoldArm = 0.8;
+
+        readonly SheriffGame game; readonly Random random; readonly Dictionary<int, double> seen = new Dictionary<int, double>();
+        double now, blowAt = -1, restUntil, pointAt = -1; int suspect = -1, pick = -1;
+
+        public SheriffBot(SheriffGame g, int seed) { game = g; random = new Random(seed); restUntil = Range(RestMin * .5, RestMax * .5); }
+        double Range(double a, double b) => a + (b - a) * random.NextDouble();
+
+        /// <summary>只在警长是陪练时调用。</summary>
+        public void Tick(float dt)
+        {
+            now += dt;
+            if (game.Phase == SheriffPhase.Watching) { pointAt = -1; Watch(); return; }
+            blowAt = -1; restUntil = now + Range(RestMin, RestMax); if (game.Phase != SheriffPhase.Pointing) return;
+            if (pointAt < 0)
+            {
+                var others = game.Seats.Where(game.CanAccuse).ToList(); pick = game.CanAccuse(suspect) && random.NextDouble() < Sure ? suspect : others[random.Next(others.Count)];
+                pointAt = now + Range(ThinkMin, ThinkMax); suspect = -1;
+            }
+            if (now >= pointAt) game.AimAt(pick);
+            if (now >= pointAt + HoldArm) game.Accuse(pick);   // 手先指过去停一下，大家看清楚了再算数
+        }
+
+        void Watch()
+        {
+            foreach (int s in game.Seats)
+            {
+                if (s == game.Sheriff) continue; var m = game.Hands(s);
+                for (int i = 0; i < 2; i++)
+                {
+                    var h = m[(HandSide)i]; if (m.Phase((HandSide)i) != HandPhase.Exposed) continue;
+                    int key = s * 2 + i; if (seen.TryGetValue(key, out var at) && at == h.Start) continue; seen[key] = h.Start;   // 每个动作只判断一次
+                    if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable((HandSide)i) ? Notice : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
+                }
+            }
+            if (blowAt >= 0 && now >= blowAt) { blowAt = -1; game.Blow(game.Sheriff); }
+        }
+    }
+}

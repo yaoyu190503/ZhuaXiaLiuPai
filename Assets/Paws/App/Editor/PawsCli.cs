@@ -106,7 +106,7 @@ namespace Paws.App.Editor
         static bool Test()
         {
             var api = ScriptableObject.CreateInstance<TestRunnerApi>(); var cb = new Tests(); api.RegisterCallbacks(cb);
-            api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode }) { runSynchronously = true });
+            api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, groupNames = Arg("-testFilter") != null ? new[] { Arg("-testFilter") } : null }) { runSynchronously = true });
             Debug.Log($"PAWS test done={cb.Done} pass={cb.Pass} fail={cb.Fail} skip={cb.Skip}"); return cb.Done && cb.Fail == 0 && cb.Pass > 0;
         }
 

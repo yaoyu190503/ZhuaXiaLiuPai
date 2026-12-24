@@ -1,0 +1,93 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Paws.Core;
+using Paws.Hands;
+using Paws.Shared;
+
+namespace Paws.App
+{
+    /// <summary>
+    /// 把抓人规则接到牌桌上：本人是警长时按空格吹哨、鼠标或数字键指人；陪练是警长时由 SheriffBot 代劳。
+    /// 吹哨响、大字、警长伸手指人，每个人的画面都有。
+    /// 截图和测试不等真实时间，直接调用 Read、Advance、Refresh。
+    /// </summary>
+    [DefaultExecutionOrder(250)]
+    public sealed class SheriffDirector : MonoBehaviour
+    {
+        public SheriffGame Game { get; private set; }
+        public SheriffView View { get; private set; }
+        /// <summary>除了本人以外的座位，按本人看到的从左到右排。数字键 1、2、3… 就是这个顺序。</summary>
+        public readonly List<int> Others = new List<int>();
+        /// <summary>本人当警长时，指对和没指对各几次。</summary>
+        public int CaughtRight { get; private set; }
+        public int CaughtWrong { get; private set; }
+        public AudioSource Speaker { get; private set; }
+
+        readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, SeatPlayer> people = new Dictionary<int, SeatPlayer>();
+        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip;
+        static readonly Key[] digits = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 }, pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
+
+        /// <summary>双手没接上（占位版）时没有东西可抓，返回 null。</summary>
+        public static SheriffDirector Create(Transform parent, ITableView table, TableSession session, IEnumerable<IHandsDriver> drivers, ISeatCamera cam)
+        {
+            var all = drivers.OfType<HandsController>().ToList(); if (cam == null || all.Count < 2 || all.All(h => h.Setup.Seat != session.LocalSeat)) return null;
+            var g = new GameObject("Sheriff"); g.transform.SetParent(parent, false); var d = g.AddComponent<SheriffDirector>(); d.Init(table, session, all, cam); return d;
+        }
+
+        void Init(ITableView table, TableSession s, List<HandsController> all, ISeatCamera cam)
+        {
+            me = s.LocalSeat; foreach (var h in all) hands[h.Setup.Seat] = h; foreach (var p in s.Players) people[p.Seat] = p;
+            for (int i = 1; i < s.SeatCount; i++) { int seat = (me + i) % s.SeatCount; if (hands.ContainsKey(seat)) Others.Add(seat); }   // 座位顺时针排，下一位在自己左手边
+            Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me) { PassBadge = s.PassBadge }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
+            Speaker = gameObject.AddComponent<AudioSource>(); Speaker.playOnAwake = false; Speaker.spatialBlend = 0; if (Application.isPlaying) _ = Whistle.Clip;   // 先算好，吹的时候不卡
+            badge = new SheriffBadge(table, cam.Camera.transform); View = new SheriffView(this, cam.Camera); Game.Changed += Changed; ShowBadge();
+        }
+
+        public bool IsMe(int seat) => seat == me;
+        public Transform RootOf(int seat) => hands[seat].Setup.Rig.Root;
+        public string AnimalOf(int seat) => people.TryGetValue(seat, out var p) ? AnimalCatalog.Find(p.AnimalId).DisplayName : "座位" + (seat + 1);
+        /// <summary>动物名在前，昵称在后，太长的昵称截短。</summary>
+        public string NameOf(int seat) { string n = people.TryGetValue(seat, out var p) ? p.Name ?? "" : ""; if (n.Length > 8) n = n.Substring(0, char.IsHighSurrogate(n[6]) ? 6 : 7) + "…"; return AnimalOf(seat) + (n == "" ? "" : "（" + n + "）"); }
+
+        /// <summary>菜单打开时整个停住，关上接着来。</summary>
+        public bool InputBlocked { get => blocked; set { if (blocked && !value) skip = true; blocked = value; View.Refresh(0); } }
+
+        void Changed(SheriffPhase p)
+        {
+            if (p == SheriffPhase.Shout) Speaker.PlayOneShot(Whistle.Clip, GameSettings.Current.Volume);
+            if (p == SheriffPhase.Verdict && IsMe(Game.Sheriff)) { if (Game.Verdict == SheriffVerdict.Right) CaughtRight++; else CaughtWrong++; }
+            View.Changed(p); if (p == SheriffPhase.Watching) ShowBadge();
+        }
+        void ShowBadge() { if (badgeAt != Game.Sheriff) badge.PlaceAt(badgeAt = Game.Sheriff); }
+        public void Appoint(int seat) { if (Game.Appoint(seat)) ShowBadge(); }
+
+        // 先读键盘，再轮到双手推进时间，这样取证的正好是玩家按下时看到的那一幕
+        void Update() { Read(Keyboard.current, Mouse.current); Advance(Mathf.Min(Time.deltaTime, .1f)); }
+        void LateUpdate() => View.Refresh(Time.deltaTime);
+
+        public void Read(Keyboard k, Mouse m)
+        {
+            if (blocked) return; if (skip) { skip = false; return; }   // 刚关上菜单的那一下不算
+            bool mine = IsMe(Game.Sheriff);
+            if (Game.Phase == SheriffPhase.Watching && k != null)
+            {
+                if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine) View.Nudge("只有警长能吹哨抓人");
+                if (k.f2Key.wasPressedThisFrame && (Application.isEditor || Debug.isDebugBuild)) { var seats = Game.Seats.ToList(); Appoint(seats[(seats.IndexOf(Game.Sheriff) + 1) % seats.Count]); }
+            }
+            else if (Game.Phase == SheriffPhase.Pointing && mine)
+            {
+                if (m != null) { int seat = View.Pick(m.position.ReadValue()); Game.AimAt(seat); if (seat >= 0 && m.leftButton.wasPressedThisFrame) { Game.Accuse(seat); return; } }
+                if (k != null) for (int i = 0; i < Others.Count && i < digits.Length; i++) if (k[digits[i]].wasPressedThisFrame || k[pad[i]].wasPressedThisFrame) { Game.Accuse(Others[i]); return; }
+            }
+        }
+
+        public void Advance(float dt)
+        {
+            if (blocked) return; if (!IsMe(Game.Sheriff)) bot.Tick(dt); Game.Step(dt);
+            bool down = Game.Phase == SheriffPhase.Verdict && Game.Left * SheriffTiming.VerdictSeconds < .30f;   // 恢复行动之前先把手放下
+            foreach (var h in hands) h.Value.PointAt = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? RootOf(Game.Aim).TransformPoint(new Vector3(0, 1.10f, .06f)) : (Vector3?)null;
+        }
+    }
+}

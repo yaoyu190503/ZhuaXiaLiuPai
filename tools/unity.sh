@@ -1,5 +1,6 @@
 #!/bin/bash
 # 用法：tools/unity.sh <工程目录> <动作:setup,test,shots,build> [截图前缀，多个用 + 连]
+# 改小东西时可以先只跑几项测试：ONLY=名字里的一段（正则） bash tools/unity.sh . test。存档前一定要不带 ONLY 全跑一遍。
 # 自动排队（全机最多 2 个）、检查内存和磁盘，最长 10 分钟。只打印错误和 PAWS 开头的结果行。
 P=$(cd "$1" && pwd -W) || exit 9; WHAT=$2; FILTER=$3; PU=$(cygpath -u "$P")
 LOCKS=/c/Users/yaoyu/AppData/Local/Temp/claude/s/915379932007/scratchpad/locks; mkdir -p "$LOCKS"
@@ -20,7 +21,7 @@ while :; do
   sleep 3; W=$((W+3)); [ $W -gt 900 ] && { echo "等了 15 分钟还没轮到"; exit 8; }
 done
 [ -e "$PU/Temp/UnityLockfile" ] && tasklist //FI "IMAGENAME eq Unity.exe" //V 2>/dev/null | grep -q "$(basename "$PU")" && { echo "这个工程已被打开"; exit 7; }
-S=$(date +%s); mkdir -p "$PU/Logs"; LOG="$PU/Logs/paws.log"; A=(-batchmode -projectPath "$P" -executeMethod Paws.App.Editor.PawsCli.Run -paws "$WHAT" -logFile "$P/Logs/paws.log"); [ -n "$FILTER" ] && A+=(-shotFilter "$FILTER")
+S=$(date +%s); mkdir -p "$PU/Logs"; LOG="$PU/Logs/paws.log"; A=(-batchmode -projectPath "$P" -executeMethod Paws.App.Editor.PawsCli.Run -paws "$WHAT" -logFile "$P/Logs/paws.log"); [ -n "$FILTER" ] && A+=(-shotFilter "$FILTER"); [ -n "$ONLY" ] && A+=(-testFilter "$ONLY")
 timeout 600 "$UNITY" "${A[@]}"; R=$?
 grep -E "^PAWS test" "$LOG" || { [[ "$WHAT" == *test* ]] && echo "!!! 没找到测试结果，不能算通过"; }   # 先单独打印，免得被下面截掉
 grep -E "error CS[0-9]+|^PAWS|Scripts have compiler errors|No valid Unity Editor license|Crash!!!" "$LOG" | grep -vE "^PAWS (ik|tris|test|两臂|带牌) ?" | sort -u | head -60

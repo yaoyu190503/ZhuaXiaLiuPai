@@ -19,7 +19,7 @@ namespace Paws.Hands
 
         public void Tick()
         {
-            if (hands.InputBlocked) { hands.Fan.Hover = 0; return; }
+            if (hands.InputBlocked || hands.Model.Frozen) { hands.Fan.Hover = 0; hands.Model.ShiftHeld = false; return; }
             var m = hands.Model; double now = m.Now; var k = Keyboard.current; var mouse = Mouse.current;
             if (k != null)
             {

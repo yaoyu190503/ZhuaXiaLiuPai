@@ -41,6 +41,14 @@ namespace Paws.Hands
         /// <summary>拇指：托牌时藏在牌后（不挡数字），做动作时绕到前面捏住。空手也一样。</summary>
         public const float ThumbRest = -4f, ThumbPinch = 27f, ThumbSmoke = 14f;
 
+        // ── 警长指人 ──
+        /// <summary>手掌伸到离肩膀多远、伸出去要多久。目标偏左多少米以上改用左手。</summary>
+        public const float PointReach = 0.455f, PointSeconds = 0.24f, PointLeftFrom = -0.15f;
+        /// <summary>指紧挨着的人时，手会伸到自己的画面外。只在自己的镜头里，把手臂偏出去的角度收到这么多成。</summary>
+        public const float PointOwnTurn = 0.30f;
+        /// <summary>指人时食指、其余三指、拇指各弯多少度；食指伸长几倍，爪子短，伸长一点才看得出在指谁。</summary>
+        public const float PointIndex = -9f, PointCurl = 138f, PointThumb = 62f, PointLong = 1.32f;
+
         // ── 出牌 ──
         /// <summary>屏幕高度的几成以上算桌面，松手就打出。</summary>
         public const float DropLine = 0.38f;

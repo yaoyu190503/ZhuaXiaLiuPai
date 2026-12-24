@@ -17,6 +17,10 @@ namespace Paws.Core
     {
         public int SeatCount = 4; public int LocalSeat = 0; public int Seed = 20261224;
         public List<SeatPlayer> Players = new List<SeatPlayer>();
+        /// <summary>谁先当警长，-1 是本人。</summary>
+        public int SheriffSeat = -1;
+        /// <summary>抓对以后警徽交给被抓的人。练习时先关着，好让人连着练。</summary>
+        public bool PassBadge;
 
         public static TableSession Current;   // 流程组在进入牌桌前赋值
         /// <summary>牌桌结束一局时触发，流程组接住后切到结算页。</summary>
@@ -34,7 +38,7 @@ namespace Paws.Core
 
     /// <summary>这一版没有胜负规则，结算页只展示练习数据。</summary>
     [Serializable]
-    public sealed class TableResult { public int Played, Hidden, Remaining, Smokes, EmptyActs; public float Seconds; }
+    public sealed class TableResult { public int Played, Hidden, Remaining, Smokes, EmptyActs, CaughtRight, CaughtWrong; public float Seconds; }
 
     /// <summary>场景名。</summary>
     public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab"; }

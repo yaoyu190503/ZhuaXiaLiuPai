@@ -40,6 +40,26 @@ namespace Paws.Tests.Hands
             }
         }
 
+        /// <summary>警长指人：抬手、换人、放下，手和小臂都不扫过自己的牌，也不互相撞。</summary>
+        [Test] public void PointingSheriff_DoesNotTouchHisCards([Values(4, 5, 6)] int seats)
+        {
+            var hit = new Worst(); using (var b = new HandsBench("fox", seats))
+            {
+                for (int i = 0; i < 40; i++) b.Go(1f / 120);
+                for (int from = 1; from < seats; from++) for (int to = 0; to < seats; to++)   // 先指 from，再改指 to；0 是放下手
+                    {
+                        if (from == to) continue; for (int i = 0; i < 150; i++)
+                        {
+                            int now = i < 60 ? from : to; b.C.PointAt = now == 0 ? (Vector3?)null : b.C.Setup.Table.SeatRoot(now).TransformPoint(new Vector3(0, 1.10f, .06f)); b.Go(1f / 120); if (i % 3 != 0) continue; b.Sync(); int f = from, t = to, k = i;
+                            hit.Take(Mathf.Max(HandsBench.Depth(b.Hand[0], b.Hand[1]), HandsBench.Depth(b.Fore[0], b.Fore[1])), () => $"两手 {f}→{t} {k}");
+                            for (int s = 0; s < 2; s++) foreach (var c in b.M.Hand) { int h = s; hit.Take(Mathf.Max(HandsBench.Depth(b.Hand[s], new[] { b.Slab(c) }), HandsBench.Depth(b.Fore[s], b.Slab(c))), () => $"{(HandSide)h} 手碰牌 {f}→{t} 第 {k} 帧"); }
+                        }
+                        b.C.PointAt = null; for (int i = 0; i < 40; i++) b.Go(1f / 120);
+                    }
+            }
+            Debug.Log("PAWS 指人 " + seats + " 人桌 最深 " + hit.Text); Assert.Less(hit.Most, .007f, hit.Text);
+        }
+
         [Test] public void Others_NeverSeeAFace([Values(4, 5, 6)] int seats)
         {
             using (var b = new HandsBench("fox", seats))

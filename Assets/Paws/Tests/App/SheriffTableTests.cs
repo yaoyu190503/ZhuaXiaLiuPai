@@ -1,0 +1,83 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Paws.App;
+using Paws.Core;
+using Paws.Hands;
+using Object = UnityEngine.Object;
+
+namespace Paws.Tests.App
+{
+    /// <summary>整张牌桌摆出来，用虚拟键鼠按空格、指人，看画面和手有没有跟上。</summary>
+    public class SheriffTableTests
+    {
+        const string EditModeKeys = "RUN_PLAYER_UPDATES_IN_EDIT_MODE"; const float Dt = 1f / 60;
+        Keyboard kb; Mouse mouse; TableScene t; SheriffDirector d; Vector2 at;
+
+        [SetUp] public void Up() { PawsBootstrap.Register(); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, true); kb = InputSystem.AddDevice<Keyboard>("TestKeys"); mouse = InputSystem.AddDevice<Mouse>("TestMouse"); at = new Vector2(-50, -50); }
+        [TearDown] public void Down() { InputSystem.RemoveDevice(kb); InputSystem.RemoveDevice(mouse); InputSystem.settings.SetInternalFeatureFlag(EditModeKeys, false); if (t != null) Object.DestroyImmediate(t.gameObject); }
+
+        void Sit(int seats, int sheriff = -1, int me = 0) { t = new GameObject("Table").AddComponent<TableScene>(); var s = TableSession.Default(seats, me); s.SheriffSeat = sheriff; t.Build(s); t.Cam.Camera.aspect = 16f / 9; d = t.Sheriff; Assert.IsNotNull(d); foreach (HandsController h in t.Hands) h.AutoPerform = false; Frame(); }
+        HandsController H(int seat) => (HandsController)t.Hands[seat];
+        void Frame() { InputSystem.Update(); kb.MakeCurrent(); mouse.MakeCurrent(); d.Read(kb, mouse); d.Advance(Dt); foreach (HandsController h in t.Hands) { h.ReadInput(); h.Advance(Dt); } d.View.Refresh(Dt); }
+        void Wait(float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) Frame(); }
+        void Tap(Key k) { InputSystem.QueueStateEvent(kb, new KeyboardState(k)); Frame(); InputSystem.QueueStateEvent(kb, new KeyboardState()); Frame(); }
+        void Point(Vector2 p, bool down) { at = p; InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); Frame(); }
+        void Hide(int seat) { var m = H(seat).Model; m.BeginTouch(m.Hand[3].Id, HandSide.Right, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandSide.Right, HandAction.TouchNape, true, m.Now)); }
+        bool Seen(string name) { var x = d.GetComponentsInChildren<Transform>(true).First(q => q.name == name); return x.gameObject.activeInHierarchy; }
+        bool Panel => H(d.Others[0] == 0 ? 1 : 0).GetComponentsInChildren<Canvas>().Length > 0;
+
+        [Test] public void SpaceThenClick_CatchesTheHider([Values(4, 5, 6)] int seats)
+        {
+            Sit(seats); int who = d.Others.First(s => d.View.OnScreen(s, out var m, out _) && m.x > .1f && m.x < .9f); Hide(who); Wait(1.2f); Assert.IsTrue(Seen("Tag")); Assert.IsTrue(Panel);
+            Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); Assert.IsTrue(Seen("Splash")); Wait(.5f); Assert.IsFalse(Panel, "叫停时不显示按键面板"); foreach (HandsController h in t.Hands) Assert.AreEqual(HandAction.None, h.Model[HandSide.Right].Action);
+            Wait(.8f); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.IsTrue(Seen("Point")); Assert.IsFalse(Seen("Splash")); Assert.IsFalse(Seen("Ring"));
+            d.View.OnScreen(who, out var mid, out var size); var cam = t.Cam.Camera; Point(cam.ViewportToScreenPoint(mid), false); Assert.AreEqual(who, d.Game.Aim); Assert.IsTrue(Seen("Ring")); Point(cam.ViewportToScreenPoint(mid - new Vector2(0, size.y * .5f)), false); Assert.AreEqual(who, d.Game.Aim);
+            Wait(.5f); Pointed(who); Point(at, true); Point(at, false); Assert.AreEqual(SheriffVerdict.Right, d.Game.Verdict); Assert.IsTrue(Seen("Verdict")); Assert.AreEqual(1, d.CaughtRight);
+            Wait(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Assert.IsTrue(Panel); Assert.IsFalse(Seen("Ring")); var p = H(0).Setup.Rig.Arm(HandSide.Right).Fingers[0]; Assert.AreEqual(Vector3.one, p.localScale, "食指缩回来");
+        }
+
+        /// <summary>警长的食指真的朝着那个人，手臂不穿过自己的头。</summary>
+        void Pointed(int who)
+        {
+            var c = H(d.Game.Sheriff); if (c.Setup.IsLocal) c.ShowPublic(true); var rig = c.Setup.Rig; var goal = d.RootOf(who).TransformPoint(new Vector3(0, 1.10f, .06f)); var side = rig.Root.InverseTransformPoint(goal).x < HandsTuning.PointLeftFrom ? HandSide.Left : HandSide.Right; var arm = rig.Arm(side);
+            Assert.Less(Vector3.Angle(arm.Palm.forward, goal - arm.Palm.position), 4f, "手指的方向"); Assert.Greater(Vector3.Distance(arm.Palm.position, rig.Head.position), .28f); if (!c.Setup.IsLocal) return;
+            c.ShowPublic(false); var v = t.Cam.Camera.WorldToViewportPoint(arm.Palm.position); Assert.That(v.x, Is.InRange(.02f, .98f), "自己看得到指人的手"); Assert.That(v.y, Is.InRange(0f, 1f)); Assert.Less(Vector3.Angle(arm.Palm.forward, goal - arm.Palm.position), 4f, "自己眼里也指得准");
+        }
+        [Test] public void EveryPair_IsPointedAt([Values(4, 5, 6)] int seats)
+        {
+            Sit(seats); for (int s = 0; s < seats; s++) for (int w = 0; w < seats; w++)
+                {
+                    if (s == w) continue; while (d.Game.Phase != SheriffPhase.Watching || d.Game.Cooldown > 0) d.Game.Step(.5f); d.Appoint(s); d.Game.Blow(s); d.Game.Step(2); for (int i = 0; i < 45; i++) { d.Game.AimAt(w); foreach (HandsController h in t.Hands) { h.PointAt = h.Setup.Seat == s ? d.RootOf(w).TransformPoint(new Vector3(0, 1.10f, .06f)) : (Vector3?)null; h.Advance(Dt); } } Pointed(w); d.Game.Accuse(w);
+                }
+        }
+
+        [Test] public void NumberKeys_GoFromLeftToRight([Values(4, 5, 6)] int seats, [Values(0, 2)] int me)
+        {
+            Sit(seats, -1, me); Assert.AreEqual(seats - 1, d.Others.Count); var root = d.RootOf(me); float last = -180; foreach (int s in d.Others) { var p = root.InverseTransformPoint(d.RootOf(s).position); float a = Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg; Assert.Greater(a, last); last = a; }
+            Tap(Key.Space); Wait(1.3f); Tap((Key)((int)Key.Digit1 + seats - 2)); Assert.AreEqual(d.Others.Last(), d.Game.Target); Assert.AreEqual(SheriffVerdict.Wrong, d.Game.Verdict); Assert.AreEqual(1, d.CaughtWrong);
+        }
+
+        [Test] public void Menu_StopsTheClock_AndKeysDoNothing()
+        {
+            Sit(4); Tap(Key.Space); Wait(1.3f); float left = d.Game.Left; d.InputBlocked = true; Wait(3); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.AreEqual(left, d.Game.Left); Assert.IsFalse(Seen("Point")); d.InputBlocked = false; Frame(); Assert.IsTrue(Seen("Point")); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase);
+        }
+        [Test] public void SpaceThatClosedTheMenu_DoesNotBlow() { Sit(4); d.InputBlocked = true; Frame(); d.InputBlocked = false; Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase); }
+
+        [Test] public void OrdinaryPlayer_CannotBlow_ButSeesItAll()
+        {
+            Sit(4, 2); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Hide(0); Wait(1.2f); d.Game.Blow(2); Frame(); Assert.IsTrue(Seen("Splash")); Assert.IsTrue(H(0).Model.Frozen); Wait(1.3f); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase, "不是警长，按数字键没用");
+            for (int i = 0; i < 300 && d.Game.Phase == SheriffPhase.Pointing; i++) Frame(); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "陪练警长自己会指"); Assert.AreEqual(0, d.CaughtRight + d.CaughtWrong);
+        }
+        [Test] public void Badge_StandsInFrontOfTheSheriff() { Sit(5); var b = t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge"); Assert.AreSame(t.Table.SeatRoot(0), b.parent); Tap(Key.F2); Assert.AreEqual(1, d.Game.Sheriff); Assert.AreSame(t.Table.SeatRoot(1), b.parent); }
+
+        [Test] public void Whistle_SoundsLikeOne()
+        {
+            const int rate = 44100; var s = Whistle.Samples(rate); float peak = s.Max(x => Mathf.Abs(x)); Assert.IsFalse(s.Any(float.IsNaN)); Assert.That(peak, Is.InRange(.7f, .9f), "不破音"); Assert.That(s.Length / (float)rate, Is.InRange(.5f, 1.2f)); Assert.Less(Mathf.Abs(s[0]), .02f); Assert.Less(Mathf.Abs(s[s.Length - 1]), .02f, "头尾不能有啪的一声");
+            int from = rate / 5, n = rate / 2, cross = 0; for (int i = from; i < from + n; i++) if (s[i] <= 0 && s[i + 1] > 0) cross++; float pitch = cross / .5f; Debug.Log($"PAWS 哨声 音高约 {pitch:F0} 赫兹，最响 {peak:F2}"); Assert.That(pitch, Is.InRange(2400f, 3200f));
+        }
+    }
+}

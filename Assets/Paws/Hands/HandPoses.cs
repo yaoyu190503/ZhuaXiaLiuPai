@@ -96,6 +96,18 @@ namespace Paws.Hands
         /// <summary>出牌时手往桌子中间送。</summary>
         public static HandPose Push(in BodyPoints b) => new HandPose(V(.105f, .905f, .500f), V(-.18f, .30f, .93f), V(.05f, .92f, -.30f), V(.80f, -.58f, -.10f), 6);
 
+        /// <summary>伸直手臂指人。target 是对方脸的位置（座位坐标系，已换到右手一侧）。</summary>
+        public static HandPose Point(Vector3 target)
+        {
+            var from = SeatMetrics.Shoulder; var pos = from + (target - from).normalized * HandsTuning.PointReach; return new HandPose(pos, target - pos, V(.30f, 1, 0), V(.80f, -.60f, -.05f), 6);
+        }
+
+        /// <summary>自己镜头里，指人的手往画面中间挪多少。</summary>
+        public static Vector3 PointOwnShift(Vector3 target)
+        {
+            var d = (target - SeatMetrics.Shoulder).normalized; float yaw = Mathf.Atan2(d.x, d.z), flat = new Vector2(d.x, d.z).magnitude, y = yaw * HandsTuning.PointOwnTurn; return (V(Mathf.Sin(y) * flat, d.y, Mathf.Cos(y) * flat) - d) * HandsTuning.PointReach;
+        }
+
         /// <summary>夹着牌跟着鼠标走。给定牌的位置和朝向，反推手掌。card 的 +Y 是牌顶，+Z 是牌背。</summary>
         public static HandPose Holding(Vector3 card, Quaternion rot, HandSide side)
         {
