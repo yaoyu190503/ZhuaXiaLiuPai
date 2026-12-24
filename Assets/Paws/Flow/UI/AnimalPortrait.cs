@@ -5,7 +5,7 @@ using Paws.Shared;
 namespace Paws.Flow
 {
     /// <summary>
-    /// 用色块拼的动物头像，等 3D 预览接上前先用它认脸。头形、耳朵、口鼻认 AnimalCatalog 里的零件名；
+    /// 用色块拼的动物头像，候场小卡片和选动物的格子用它认脸，长相跟着动物组的 3D 头走。头形、耳朵、口鼻认 AnimalCatalog 里的零件名；
     /// 眼圈、门牙、角这类记号直接看“特征”那句话里写了什么。不认识的零件按圆的画。
     /// </summary>
     public static class AnimalPortrait
@@ -14,7 +14,7 @@ namespace Paws.Flow
         {
             var o = Ui.Box(parent, "Portrait_" + a.Id, x, y, size, size); float u = size / 100f, ln = Mathf.Max(2f, 2.4f * u);
             Color C(string hex) { var c = PawsMat.Hex(hex); return muted ? FlowStyle.Mix(new Color(c.grayscale, c.grayscale, c.grayscale), FlowStyle.Night, .45f) : c; }
-            Color fur = C(a.Fur), light = C(a.FurLight), dark = C(a.Accent), cloth = C(a.Cloth), scarf = C(a.Scarf), bone = C("#F1E3C2"), ink = FlowStyle.Ink;
+            Color fur = C(a.Fur), light = C(a.FurLight), dark = C(a.Accent), cloth = C(a.Cloth), scarf = C(a.Scarf), bone = C("#F1E3C2"), pink = C("#E39A97"), ink = FlowStyle.Ink;
             bool Mark(string word) => a.Trait != null && a.Trait.Contains(word);
             Shape Ov(Transform p, float px, float py, float w, float h, Color c, float l) => Ui.Oval(p, px * u, py * u, w * u, h * u, c, l);
             Shape Po(Transform p, float px, float py, float w, float h, Color c, float l, params float[] xy) => Ui.Poly(p, px * u, py * u, w * u, h * u, c, l, xy);
@@ -42,7 +42,12 @@ namespace Paws.Flow
                     case "cat": Po(side, 13, 5, 31, 34, ear, ln, .14f, 1, 1, .4f, .06f, 0); Po(side, 18, 13, 18, 20, light, 0, .14f, 1, 1, .4f, .06f, 0); break;
                     case "pointed": Po(side, 13, -3, 29, 46, ear, ln, .12f, 1, 1, .3f, .1f, 0); Po(side, 18, 8, 16, 28, dark, 0, .12f, 1, 1, .3f, .1f, 0); break;
                     case "tufted": Po(side, 13, 3, 30, 38, ear, ln, .12f, 1, 1, .32f, .1f, 0); Po(side, 12, -9, 9, 20, dark, 0, .2f, 1, 1, 0, .1f, 0); break;
-                    case "folded": if (a.Id == "rabbit") Ov(side, 3, 20, 19, 54, ear, ln); else Po(side, 8, 10, 28, 28, ear, ln, .55f, 1, 1, .55f, .5f, .35f, .05f, 0, .05f, .7f); break;
+                    // 兔子两只长耳朵竖着，左边那只折下来一半
+                    case "lop": case "folded" when a.Id == "rabbit":
+                        if (s == 1) { Ov(side, 22, -11, 18, 46, ear, ln); Ov(side, 27, -5, 8, 34, pink, 0); }
+                        else { Ov(side, 23, -5, 17, 40, ear, ln); Ov(side, 29, 3, 7, 26, pink, 0); Po(side, 7, -7, 30, 31, ear, ln, 1, .72f, .82f, 1, .45f, .94f, .12f, .5f, 0, .06f, .22f, 0, .5f, .38f); }
+                        break;
+                    case "folded": Po(side, 8, 10, 28, 28, ear, ln, .55f, 1, 1, .55f, .5f, .35f, .05f, 0, .05f, .7f); break;
                     case "side": Ov(side, -5, 30, 28, 15, ear, ln); break;
                     // 扁头的圆耳又小又靠下，贴在脸两侧，水獭就是这样；圆头的圆耳大，长在头顶
                     case "round" when a.Head == "wide": Ov(side, 3, 29, 19, 19, ear, ln); Ov(side, 8, 34, 9, 9, dark, 0); break;
@@ -63,6 +68,8 @@ namespace Paws.Flow
             if (Mark("卷毛")) for (int i = 0; i < 7; i++) { float t = (i - 3) / 3f; Ov(o, 50 + t * 24 - 10, 10 + Mathf.Abs(t) * 9 - (i % 2) * 5, 20, 18, light, ln); }
             if (Mark("白纹")) Po(o, 42, 17, 16, 42, light, 0, .15f, 1, .85f, 1, 1, 0, 0, 0);
             if (Mark("圈")) { Po(o, 20, 34, 27, 23, dark, 0, .55f, 1, 1, .7f, .92f, .2f, .5f, 0, 0, .1f, .1f, .65f); Po(o, 53, 34, 27, 23, dark, 0, .45f, 1, 0, .7f, .08f, .2f, .5f, 0, 1, .1f, .9f, .65f); }
+            if (a.Id == "goat") Ov(o, 44, 15, 12, 30, light, 0);
+            if (a.Id == "ferret") Po(o, 23, 35, 54, 18, dark, 0, .08f, .95f, .4f, .8f, .6f, .8f, .92f, .95f, 1, .4f, .85f, 0, .6f, .3f, .4f, .3f, .15f, 0, 0, .4f);
             if (Mark("垂眼")) { Ov(o, 22, 34, 56, 26, light, 0); Ov(o, 22, 40, 21, 13, dark, 0); Ov(o, 57, 40, 21, 13, dark, 0); }
 
             // 口鼻
@@ -79,15 +86,17 @@ namespace Paws.Flow
                 case "short" when a.Head == "wide": Ov(o, 25, 50, 28, 23, light, ln * .8f); Ov(o, 47, 50, 28, 23, light, ln * .8f); Ov(o, 40, 48, 20, 12, dark, 0); nose = false; k.Add(V(50, 58), V(50, 68), 3 * u, ink); break;
                 default: Ov(o, 29, 50, 42, 30, light, ln * .8f); break;
             }
+            if (a.Id == "rabbit") { Re(o, 45, 74, 5, 8, FlowStyle.Cream, ln * .5f, 1); Re(o, 50, 74, 5, 8, FlowStyle.Cream, ln * .5f, 1); }
+            if (a.Id == "cat") for (int i = -1; i <= 1; i++) k.Add(V(50 + i * 9, 19 + Mathf.Abs(i)), V(50 + i * 8, 28 - Mathf.Abs(i)), 4 * u, dark);
             if (Mark("门牙")) { Re(o, 43, 70, 7, 12, FlowStyle.Cream, ln * .6f, 1); Re(o, 50, 70, 7, 12, FlowStyle.Cream, ln * .6f, 1); }
-            if (nose) { Ov(o, 43, ny, 14, 9.5f, dark, 0); k.Add(V(50, ny + 8), V(50, ny + 17), 3 * u, ink); }
+            if (nose) { Ov(o, 43, ny, 14, 9.5f, a.Id is "cat" or "rabbit" or "ferret" ? C("#D9777A") : dark, 0); k.Add(V(50, ny + 8), V(50, ny + 17), 3 * u, ink); }
             for (int s = -1; s <= 1; s += 2)
             {
                 if (a.Muzzle == "wide") { k.Add(V(50, 68), V(50 + s * 20, 67), 3.4f * u, ink); k.Add(V(50 + s * 18, 67.5f), V(50 + s * 31, 60), 3.4f * u, ink); }
                 else if (a.Muzzle == "snout") k.Add(V(50, 78), V(50 + s * 10, 76), 3 * u, ink);
                 else { float my = nose ? ny + 16 : 71; k.Add(V(50, my), V(50 + s * 7, my + 3), 3 * u, ink); k.Add(V(50 + s * 6, my + 3), V(50 + s * 12, my - 2), 3 * u, ink); }
                 if (Mark("胡须")) for (int j = 0; j < 3; j++) k.Add(V(50 + s * 17, 59 + j * 4), V(50 + s * 45, 54 + j * 8), 2.2f * u, ink);
-                else if (a.Ears == "cat" || a.Ears == "tufted" || a.Ears == "pointed") for (int j = 0; j < 2; j++) k.Add(V(50 + s * 18, 64 + j * 5), V(50 + s * 36, 60 + j * 8), 1.8f * u, ink);
+                else if (a.Id is "rabbit" or "ferret" || a.Ears == "cat" || a.Ears == "tufted" || a.Ears == "pointed") for (int j = 0; j < 2; j++) k.Add(V(50 + s * 18, 64 + j * 5), V(50 + s * 36, 60 + j * 8), 1.8f * u, ink);
             }
 
             // 眼睛和眉毛
@@ -104,7 +113,8 @@ namespace Paws.Flow
                 else if (!Mark("垂眼")) k.Add(V(50 + s * 10, s < 0 ? by - .5f : by - 3), V(50 + s * 23, s < 0 ? by : by - 1), 4 * u, brow);
             }
             k.transform.SetAsLastSibling();
-            Po(o, 21, 80, 58, 14, scarf, ln, .04f, .8f, .5f, 1, .96f, .8f, 1, .2f, .5f, 0, 0, .2f); return o;
+            Po(o, 21, 80, 58, 14, scarf, ln, .04f, .8f, .5f, 1, .96f, .8f, 1, .2f, .5f, 0, 0, .2f);
+            if (a.Id == "goat") Po(o, 43, 79, 14, 15, light, ln * .8f, 0, 1, 1, 1, .8f, .45f, .5f, 0, .2f, .45f); return o;
         }
     }
 }

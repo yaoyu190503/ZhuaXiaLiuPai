@@ -47,7 +47,8 @@ namespace Paws.Flow
 
         void BuildStage()
         {
-            stage = new GameObject("AnimalPreviewStage"); stage.transform.position = Studio; seat = Prim.Node("Seat", stage.transform);
+            stage = new GameObject("AnimalPreviewStage"); stage.transform.position = Studio; if (Application.isPlaying) Object.DontDestroyOnLoad(stage); // 换场景时由页面来收，不跟着场景消失
+            seat = Prim.Node("Seat", stage.transform);
             float k = slot.GetComponentInParent<Canvas>() != null ? Mathf.Clamp(slot.GetComponentInParent<Canvas>().rootCanvas.scaleFactor * 1.25f, 1, 2.5f) : 1.25f;
             rt = new RenderTexture(Mathf.RoundToInt(slot.sizeDelta.x * k), Mathf.RoundToInt(slot.sizeDelta.y * k), 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4, name = "AnimalPreview", hideFlags = HideFlags.DontSave }; image.texture = rt;
             cam = Prim.Node("Camera", stage.transform, new Vector3(0, CamHeight, CamDistance)).gameObject.AddComponent<Camera>(); cam.transform.localRotation = Quaternion.LookRotation(new Vector3(0, LookHeight - CamHeight, -CamDistance));

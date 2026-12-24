@@ -35,7 +35,7 @@ namespace Paws.Flow
             Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header("怎么操作", "手法");
             Hand(60, "左手", "左手用 W A S D", new[] { "W", "A", "S", "D" }); Hand(810, "右手", "右手用方向键", new[] { "↑", "←", "↓", "→" });
             var hide = Ui.Card(Root, 60, 538, 730, 244, FlowStyle.BrickDeep, "Hide"); Ui.Label(hide, "怎么藏牌", 30, 12, 400, 48, 31, FlowStyle.LampLight);
-            Ui.Para(hide, "先点一张牌，再按住 Shift 加动作键。\n按住满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏，抽烟和摸下巴藏不了。", 30, 66, 650, 140, 26, FlowStyle.Cream);
+            Ui.Para(hide, "先点一张牌，再按住 Shift 加动作键。\n按住满 2 秒才藏好，松开就取消。\n只有垂手和摸后颈能藏，抽烟和摸下巴藏不了。\n最后一张不能藏，只能打出。", 30, 62, 650, 164, 26, FlowStyle.Cream);
             var rest = Ui.Card(Root, 810, 538, 730, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, "点击", "选牌"); Tip(rest, 1, "往上拖", "出牌"); Tip(rest, 2, "Shift", "带着选中的牌做动作"); Tip(rest, 3, "按住右键", "拖动转头"); Tip(rest, 4, "C", "镜头回正"); Tip(rest, 5, "Esc", "菜单"); Tip(rest, 6, "F1", "开发面板");
         }
         void Hand(float x, string title, string note, string[] keys)
