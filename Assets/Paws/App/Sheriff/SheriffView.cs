@@ -17,7 +17,7 @@ namespace Paws.App
 
         sealed class Chip { public int Seat; public RectTransform Box; public Shape Face; public Text Name, Key; }
         readonly SheriffDirector dir; readonly Camera cam; readonly RectTransform canvas, stage, tag, splash, bang, point, verdict; readonly CanvasGroup splashFade; readonly Text tagText, tip, word, reason; readonly Shape ring, timeFill, wordBack; readonly List<Chip> chips = new List<Chip>();
-        string nudge; float nudgeLeft;
+        string nudge; float nudgeLeft; bool atMe;
         SheriffGame G => dir.Game;
 
         public SheriffView(SheriffDirector d, Camera c)
@@ -69,7 +69,7 @@ namespace Paws.App
         public void Changed(SheriffPhase p)
         {
             splash.gameObject.SetActive(p == SheriffPhase.Shout); point.gameObject.SetActive(p == SheriffPhase.Pointing); verdict.gameObject.SetActive(p == SheriffPhase.Verdict); tag.gameObject.SetActive(p == SheriffPhase.Watching); nudgeLeft = 0;
-            if (p == SheriffPhase.Pointing) { Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.AnimalOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
+            if (p == SheriffPhase.Pointing) { atMe = false; tip.color = FlowStyle.LampLight; Put(tip, dir.IsMe(G.Sheriff) ? "刚才是谁在藏牌？点那只动物，或按数字键" : dir.NameOf(G.Sheriff) + "正在指人…"); foreach (var c in chips) { bool can = G.CanAccuse(c.Seat); Put(c.Name, can ? dir.AnimalOf(c.Seat) : "警长"); c.Key.enabled = dir.IsMe(G.Sheriff); } }
             if (p != SheriffPhase.Verdict) return;
             bool right = G.Verdict == SheriffVerdict.Right; wordBack.color = right ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, right ? "指对了" : G.Verdict == SheriffVerdict.Wrong ? "指错了" : "没指人"); string who = G.Target < 0 ? "" : dir.IsMe(G.Target) ? "你" : dir.NameOf(G.Target);
             Put(reason, right ? who + "被抓了现行，牌退回手里" : G.Verdict == SheriffVerdict.Wrong ? "没抓到" + who + "的现行" : "时间到了，这次不算");
@@ -89,6 +89,7 @@ namespace Paws.App
                     bang.localScale = Vector3.one * (calm ? 1 : Mathf.Lerp(PopScale, 1, pop)); bang.anchoredPosition = new Vector2(Mathf.Sin(t * 95), Mathf.Cos(t * 121)) * hit; splashFade.alpha = Mathf.Min(Mathf.Clamp01(t / .05f), Mathf.Clamp01((SheriffTiming.ShoutSeconds - t) / FadeSeconds)); break;
                 case SheriffPhase.Pointing:
                     timeFill.rectTransform.localScale = new Vector3(G.Left, 1, 1); timeFill.color = G.Left < .3f ? FlowStyle.Brick : FlowStyle.Lamp;
+                    if (atMe != dir.IsMe(G.Aim)) { atMe = !atMe; tip.color = atMe ? FlowStyle.Cream : FlowStyle.LampLight; Put(tip, dir.NameOf(G.Sheriff) + (atMe ? "正指着你！" : "正在指人…")); }
                     foreach (var c in chips) { bool on = c.Seat == G.Aim, can = G.CanAccuse(c.Seat); c.Face.color = on ? FlowStyle.Lamp : can ? FlowStyle.Cream : FlowStyle.Grey; } break;
             }
             int at = G.Phase == SheriffPhase.Pointing && dir.IsMe(G.Sheriff) ? G.Aim : G.Phase == SheriffPhase.Verdict ? G.Target : -1; bool show = at >= 0 && !dir.IsMe(at) && OnScreen(at, out var mid, out var size) && Circle(mid, size); if (ring.gameObject.activeSelf != show) ring.gameObject.SetActive(show);

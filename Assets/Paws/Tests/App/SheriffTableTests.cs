@@ -72,6 +72,11 @@ namespace Paws.Tests.App
             Sit(4, 2); Tap(Key.Space); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Hide(0); Wait(1.2f); d.Game.Blow(2); Frame(); Assert.IsTrue(Seen("Splash")); Assert.IsTrue(H(0).Model.Frozen); Wait(1.3f); Tap(Key.Digit1); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase, "不是警长，按数字键没用");
             for (int i = 0; i < 300 && d.Game.Phase == SheriffPhase.Pointing; i++) Frame(); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "陪练警长自己会指"); Assert.AreEqual(0, d.CaughtRight + d.CaughtWrong);
         }
+        [Test] public void PointedAtMe_SaysSo()
+        {
+            Sit(4, 2); d.Game.Blow(2); d.Game.Step(2); string Tip() => d.GetComponentsInChildren<UnityEngine.UI.Text>().First(x => x.text.Contains("橘猫")).text;
+            d.View.Refresh(Dt); StringAssert.Contains("正在指人", Tip()); d.Game.AimAt(0); d.View.Refresh(Dt); StringAssert.Contains("正指着你", Tip()); d.Game.AimAt(1); d.View.Refresh(Dt); StringAssert.Contains("正在指人", Tip());
+        }
         [Test] public void Badge_StandsInFrontOfTheSheriff() { Sit(5); var b = t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge"); Assert.AreSame(t.Table.SeatRoot(0), b.parent); Tap(Key.F2); Assert.AreEqual(1, d.Game.Sheriff); Assert.AreSame(t.Table.SeatRoot(1), b.parent); }
 
         [Test] public void Whistle_SoundsLikeOne()
