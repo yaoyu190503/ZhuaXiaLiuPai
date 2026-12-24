@@ -25,7 +25,8 @@ namespace Paws.World
             var t = Prim.Node(name, parent, rim); var k = Prim.Node("Body", t); k.localScale = Vector3.one * scale;
             Shapes.Put("Shade", k, Shell(false), PawsMat.Lit(WorldTuning.Ink, .42f), shadow: false);
             Shapes.Put("Lining", k, Shell(true), WorldTuning.Glow("#E8962E", glow * .75f), shadow: false);
-            Shapes.Put("Bulb", k, Shapes.Turned("Bulb", 24, true, true, new Vector3(.004f, -.010f), new Vector3(.040f, -.010f, .034f), new Vector3(.040f, .056f, .034f), new Vector3(.015f, .080f, .012f), new Vector3(.015f, .135f)), WorldTuning.Glow("#FFE3AE", glow * 1.2f), shadow: false);
+            Shapes.Put("Bulb", k, Shapes.Turned("Bulb", 24, true, true, new Vector3(.004f, -.012f), new Vector3(.046f, -.012f, .040f), new Vector3(.046f, .070f, .040f), new Vector3(.014f, .076f)), WorldTuning.Glow("#FFE3AE", glow * 1.2f), shadow: false);
+            Shapes.Put("Socket", k, Shapes.Turned("Socket", 24, true, false, new Vector3(.018f, .062f), new Vector3(.024f, .064f, .003f), new Vector3(.024f, .15f)), PawsMat.Lit(WorldTuning.Ink, .3f), shadow: false);
             float cord = WorldTuning.Ceiling - rim.y - (H + .01f) * scale;
             Shapes.Put("Cord", t, Shapes.Turned("Cord" + cord.ToString("F3"), 10, false, false, new Vector3(.005f, 0), new Vector3(.005f, cord)), PawsMat.Lit(WorldTuning.Ink, .2f), new Vector3(0, (H + .01f) * scale, 0), shadow: false);
             Shapes.Put("Canopy", t, Shapes.Turned("Canopy", 32, true, false, new Vector3(.03f, 0), new Vector3(.055f, .004f, .01f), new Vector3(.062f, .03f)), PawsMat.Lit(WorldTuning.Ink, .3f), new Vector3(0, WorldTuning.Ceiling - rim.y - .03f, 0), shadow: false);

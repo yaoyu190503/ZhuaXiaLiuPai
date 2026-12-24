@@ -60,7 +60,7 @@ namespace Paws.World.Editor
         static readonly Vector3[] Poses = { SeatMetrics.LowHand, SeatMetrics.PalmRest + Vector3.up * .035f, SeatMetrics.Nape, SeatMetrics.TableEdge + Vector3.up * .04f, SeatMetrics.LowHand, SeatMetrics.Nape };
         [PawsShot("world_acts_4")] static Camera Acts4() => Sit(4, 0, 0, 0, Poses).Camera;
         [PawsShot("world_acts_6")] static Camera Acts6() => Sit(6, 0, 0, 0, Poses).Camera;
-        [PawsShot("world_acts_side")] static Camera ActsSide() => Sit(6, 3, 52, 6, Poses).Camera;
+        [PawsShot("world_acts_side")] static Camera ActsSide() => Sit(6, 3, -58, 14, Poses).Camera;
         [PawsShot("world_seat2_5")] static Camera Seat2() => Sit(5, 2).Camera;
         [PawsShot("world_top_6")] static Camera Top() { var c = Free(new Vector3(0, 4.0f, -1.5f), new Vector3(0, .6f, -.1f), 46, 6); GameObject.Find("Lamp/Body").SetActive(false); GameObject.Find("Lamp/Cord").SetActive(false); return c; }
         [PawsShot("world_room")] static Camera Room() => Free(new Vector3(-1.75f, 1.42f, 2.75f), new Vector3(.62f, 1.02f, -.6f), 66);
