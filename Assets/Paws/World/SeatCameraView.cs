@@ -47,18 +47,19 @@ namespace Paws.World
             v.SitAt(rig); return v;
         }
 
-        public void SitAt(ICharacterRig r) { rig = r; transform.SetParent(r.Root, false); Look.Snap(); Place(); }
+        public void SitAt(ICharacterRig r) { rig = r; transform.SetParent(r.Root, false); Look.Snap(); Place(); foreach (var t in FindObjectsByType<TurnToViewer>(FindObjectsSortMode.None)) t.Face(r.Root.position); }
         public void Recenter() => Look.Home();
 
-        void LateUpdate()
+        void LateUpdate() { if (rig != null) Step(Mouse.current, Keyboard.current, Time.unscaledDeltaTime); }
+        /// <summary>读一帧输入。单独拿出来，测试可以喂假的鼠标和键盘。</summary>
+        public void Step(Mouse m, Keyboard k, float dt)
         {
-            if (rig == null) return; var m = Mouse.current; var k = Keyboard.current;
             if (!InputBlocked)
             {
                 if (m != null && m.rightButton.isPressed) { var d = m.delta.ReadValue(); if (d != Vector2.zero) Look.Drag(d, Screen.height); }
-                if (k != null && k.cKey.wasPressedThisFrame) Recenter();
+                if (k != null && k.cKey.isPressed) Recenter();
             }
-            Look.Tick(Time.unscaledDeltaTime); Place();
+            Look.Tick(dt); Place();
         }
         void Place() => transform.SetPositionAndRotation(rig.Anchor(RigAnchor.Eye).position, rig.Root.rotation * Look.Rotation);
     }

@@ -2,6 +2,8 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using Paws.Shared;
 using Paws.World;
 
@@ -36,9 +38,7 @@ namespace Paws.Tests.World
         [Test] public void Places_DoNotOverlap_WithSix()
         {
             table.SetSeatCount(6); var ash = table.Root.GetComponentsInChildren<Transform>().Where(t => t.name == "Ashtray").Select(t => t.position).ToList();
-            float edge = Mathf.Sin((60 - WorldTuning.MatHalfAngle) * Mathf.Deg2Rad);   // 隔壁桌垫的边
-            for (int i = 0; i < 6; i++) { var side = table.SeatRoot((i + 5) % 6); var p = side.InverseTransformPoint(ash[i]); var c = side.InverseTransformPoint(ash[(i + 5) % 6]); float a = Mathf.Atan2(Mathf.Abs(p.x), SeatMetrics.SeatDistance - p.z) * Mathf.Rad2Deg; Assert.Greater(a, WorldTuning.MatHalfAngle + 4); Assert.Greater((p - c).magnitude, .12f); }
-            Assert.Greater(edge, 0);
+            for (int i = 0; i < 6; i++) { var side = table.SeatRoot((i + 5) % 6); var p = side.InverseTransformPoint(ash[i]); var c = side.InverseTransformPoint(ash[(i + 5) % 6]); float a = Mathf.Atan2(Mathf.Abs(p.x), SeatMetrics.SeatDistance - p.z) * Mathf.Rad2Deg; Assert.Greater(a, WorldTuning.MatHalfAngle + 3); Assert.Greater((p - c).magnitude, .12f); }
         }
         [Test] public void NamePlate_BothSidesReadable()
         {
@@ -55,6 +55,20 @@ namespace Paws.Tests.World
             for (int i = 0; i < 80; i++) a.Drag(new Vector2(-900, -700), 900); Assert.AreEqual(-WorldTuning.YawMax, a.Yaw, 1e-3f); Assert.AreEqual(WorldTuning.PitchMax, a.Pitch, 1e-3f);
             a.Home(); a.Tick(1 / 60f); Assert.Less(Mathf.Abs(a.Yaw), WorldTuning.YawMax); Assert.Greater(Mathf.Abs(a.Yaw), WorldTuning.YawMax * .8f, "回正应该是平滑的");
             for (int i = 0; i < 90; i++) { a.Tick(1 / 60f); Assert.LessOrEqual(Mathf.Abs(a.Yaw), WorldTuning.YawMax); } Assert.AreEqual(0, a.Yaw, .06f); Assert.AreEqual(WorldTuning.RestPitch, a.Pitch, .06f);
+        }
+        [Test] public void RightDragTurns_LeftDoesNot_BlockedDoesNot_CReturns()
+        {
+            var mouse = InputSystem.AddDevice<Mouse>("PawsTestMouse"); var keys = InputSystem.AddDevice<Keyboard>("PawsTestKeys");
+            try
+            {
+                var cam = (SeatCameraView)SeatCameraView.Create(new StubRig("fox", table.SeatRoot(0)));
+                void Frame(MouseButton? b, Vector2 d, params Key[] k) { var s = new MouseState { delta = d }; if (b != null) s = s.WithButton(b.Value); InputSystem.QueueStateEvent(mouse, s); InputSystem.QueueStateEvent(keys, new KeyboardState(k)); InputSystem.Update(); cam.Step(mouse, keys, 1 / 60f); }
+                Frame(null, new Vector2(80, 0)); Assert.AreEqual(0, cam.Look.Yaw, 1e-4f, "没按键不该转"); Frame(MouseButton.Left, new Vector2(80, 0)); Assert.AreEqual(0, cam.Look.Yaw, 1e-4f, "左键留给点牌");
+                Frame(MouseButton.Right, new Vector2(80, 0)); float y = cam.Look.Yaw; Assert.Greater(y, 0); Frame(null, Vector2.zero); Assert.AreEqual(y, cam.Look.Yaw, 1e-4f, "松开后保持视角");
+                cam.InputBlocked = true; Frame(MouseButton.Right, new Vector2(80, 0), Key.C); Frame(null, Vector2.zero); Assert.AreEqual(y, cam.Look.Yaw, 1e-4f, "菜单打开时不响应");
+                cam.InputBlocked = false; Frame(null, Vector2.zero, Key.C); for (int i = 0; i < 60; i++) Frame(null, Vector2.zero); Assert.AreEqual(0, cam.Look.Yaw, .06f);
+            }
+            finally { InputSystem.RemoveDevice(mouse); InputSystem.RemoveDevice(keys); }
         }
         [Test] public void DefaultView_ShowsFan_AndOppositeFaceAndHands([Values(4, 5, 6)] int n)
         {

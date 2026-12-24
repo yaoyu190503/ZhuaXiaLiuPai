@@ -75,19 +75,19 @@ namespace Paws.World
             }
             Color[] lamp = { PawsMat.Hex("#E5A33C"), PawsMat.Hex("#C9583B"), PawsMat.Hex("#4FA08F"), PawsMat.Hex("#E9C98A") };
             for (int i = 0; i < 20; i++) g.Dot(g.R(20, W - 20), g.R(20, H * .36f), g.R(7, 21), lamp[i % 4], g.R(.16f, .42f), 3);
-            var m = new Material(PawsMat.Glow(Color.black, 1f)); m.SetColor("_EmissionColor", Color.white * .62f); m.SetTexture("_EmissionMap", g.Bake(TextureWrapMode.Clamp)); m.SetFloat("_Smoothness", .1f); return m;
+            var m = new Material(PawsMat.Glow(Color.black, 1f)); m.SetColor("_EmissionColor", Color.white * .85f); m.SetTexture("_EmissionMap", g.Bake(TextureWrapMode.Clamp)); m.SetFloat("_Smoothness", .1f); return m;
         });
 
         /// <summary>玻璃上的雨痕，透明底，会慢慢往下流。每个窗用自己的一份，方便各自滚动。</summary>
         public static Material Rain() => Once("Rain", () =>
         {
             const int W = 512, H = 512; var g = new Page(W, H, 31); var drop = PawsMat.Hex("#BFD4F2"); g.Fill((x, y) => new Color(drop.r, drop.g, drop.b, 0));
-            for (int i = 0; i < 120; i++)
+            for (int i = 0; i < 110; i++)
             {
-                float x = g.R(0, W), y = g.R(0, H), len = g.R(18, 96), w = g.R(.8f, 2f), a = g.R(.25f, .6f);
-                for (int s = 0; s < len; s++) { float u = s / len; int yy = ((int)(y + s) % H + H) % H; for (int q = -3; q <= 3; q++) g.Mix((int)(x + s * .10f) + q, yy, drop, a * Mathf.Clamp01(w * (1 - u) * 1.2f - Mathf.Abs(q) + .5f)); }
+                float x = g.R(0, W), y = g.R(0, H), len = g.R(24, 130), w = g.R(1.2f, 2.8f), a = g.R(.35f, .8f);
+                for (int s = 0; s < len; s++) { float u = s / len; int yy = ((int)(y + s) % H + H) % H; for (int q = -4; q <= 4; q++) g.Mix((int)(x + s * .10f) + q, yy, drop, a * Mathf.Clamp01(w * (1 - u) * 1.2f - Mathf.Abs(q) + .5f)); }
             }
-            var m = new Material(PawsMat.Clear(new Color(1, 1, 1, .75f))); m.SetTexture("_BaseMap", g.Bake(TextureWrapMode.Repeat)); m.SetTextureScale("_BaseMap", new Vector2(2.4f, 1.3f)); return m;
+            var m = new Material(PawsMat.Clear(new Color(1, 1, 1, .6f))); m.SetTexture("_BaseMap", g.Bake(TextureWrapMode.Repeat)); m.SetTextureScale("_BaseMap", new Vector2(2.0f, 1.0f)); return m;
         });
     }
 }

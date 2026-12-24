@@ -11,13 +11,12 @@ namespace Paws.World
     static class Diner
     {
         const float X = 3.5f, Z = 3.1f, H = T.Ceiling, Rail = .98f;
-        static readonly Quaternion ToLeft = Quaternion.Euler(0, -90, 0);
 
         public static void Build(Transform parent)
         {
             var r = Prim.Node("Diner", parent);
             Shapes.Put("Floor", r, Shapes.Sheet(X * 2, Z * 2, 1.1f), Paint.Tiles(), shadow: false);
-            Shapes.Put("Ceiling", r, Shapes.Sheet(X * 2, Z * 2, 0), PawsMat.Lit("#2B2A3E", 0f), new Vector3(0, H, 0), Quaternion.Euler(180, 0, 0), false);
+            Shapes.Put("Ceiling", r, Shapes.Sheet(X * 2, Z * 2, 0), PawsMat.Lit("#3A3338", 0f), new Vector3(0, H, 0), Quaternion.Euler(180, 0, 0), false);
             Wall("WallWindow", r, new Vector3(0, 0, Z), 180, X * 2); Wall("WallDoor", r, new Vector3(0, 0, -Z), 0, X * 2); Wall("WallBar", r, new Vector3(X, 0, 0), -90, Z * 2); Wall("WallBooth", r, new Vector3(-X, 0, 0), 90, Z * 2);
             Window(Prim.Node("Window", r, new Vector3(-.55f, 1.16f, Z), Quaternion.Euler(0, 180, 0)));
             Bar(Prim.Node("Bar", r, new Vector3(X, 0, .15f), Quaternion.Euler(0, -90, 0)));
@@ -41,8 +40,8 @@ namespace Paws.World
         static void Window(Transform t)
         {
             const float W = 2.5f, Tall = 1.30f; Material frame = PawsMat.Lit("#5A4038", .3f);
-            Shapes.Put("Street", t, Shapes.Sheet(W, Tall, 0), Paint.NightStreet(), new Vector3(0, Tall / 2, .012f), Quaternion.Euler(90, 0, 0), false);
-            var rain = Shapes.Put("Rain", t, Shapes.Sheet(W, Tall, 0), Paint.Rain(), new Vector3(0, Tall / 2, .020f), Quaternion.Euler(90, 0, 0), false); rain.gameObject.AddComponent<RainDrift>();
+            Shapes.Put("Street", t, Shapes.Sheet(W, Tall, 0), Paint.NightStreet(), new Vector3(0, Tall / 2, .012f), Quaternion.Euler(-90, 180, 0), false);
+            var rain = Shapes.Put("Rain", t, Shapes.Sheet(W, Tall, 0), Paint.Rain(), new Vector3(0, Tall / 2, .020f), Quaternion.Euler(-90, 180, 0), false); rain.gameObject.AddComponent<RainDrift>();
             Box("Top", t, 0, Tall - .02f, .04f, W + .18f, .09f, .10f, frame); Box("Sill", t, 0, -.07f, .08f, W + .28f, .07f, .20f, frame, .03f);
             foreach (int s in new[] { -1, 1 }) Box("Side", t, s * (W / 2 + .03f), -.02f, .04f, .09f, Tall + .02f, .10f, frame);
             Box("MullionA", t, -W / 6, 0, .03f, .035f, Tall, .05f, frame, .01f); Box("MullionB", t, W / 6, 0, .03f, .035f, Tall, .05f, frame, .01f); Box("Cross", t, 0, Tall * .70f, .03f, W, .035f, .05f, frame, .01f);
@@ -81,18 +80,18 @@ namespace Paws.World
                     else Shapes.Put("Bottle", t, bottle, PawsMat.Lit(glass[(i + k * 2) % 5], .55f), new Vector3(x, y + .035f, .13f), shadow: false).localScale = new Vector3(1, .82f + (i * 5 % 4) * .09f, 1);
                 }
             }
-            Shapes.Put("ShelfStrip", t, Shapes.Block(2.4f, .012f, .02f, .005f, .003f), PawsMat.Glow(PawsMat.Hex("#C98B3C"), .75f), new Vector3(0, 1.405f, .20f), shadow: false);
-            PendantLamp.Point("BarGlow", t, new Vector3(0, 1.62f, .75f), 2.3f, .20f, new Color(1f, .72f, .42f));
+            Shapes.Put("ShelfStrip", t, Shapes.Block(2.4f, .012f, .02f, .005f, .003f), T.Glow("#E0963C", .8f), new Vector3(0, 1.405f, .20f), shadow: false);
+            PendantLamp.Point("BarGlow", t, new Vector3(0, 1.62f, .75f), 2.6f, .38f, new Color(1f, .78f, .54f));
             foreach (int s in new[] { -1, 1 }) PendantLamp.Shade("BarLamp", t, new Vector3(s * .82f, 1.98f, Front - .22f), .58f, .55f);
 
             // 吧台上的黑猫和一杯热咖啡，跟牌面里的摆设呼应
-            var cat = Prim.Node("Cat", t, new Vector3(-.98f, 1.075f, Front - .22f), Quaternion.Euler(0, 24, 0)); Material fur = PawsMat.Lit("#1B1620", .25f), eye = PawsMat.Glow(PawsMat.Hex("#E5A93B"), .7f);
+            var cat = Prim.Node("Cat", t, new Vector3(-.98f, 1.075f, Front - .22f), Quaternion.Euler(0, 24, 0)); Material fur = PawsMat.Lit("#1B1620", .25f), eye = T.Glow("#E5A93B", .8f);
             Shapes.Put("Body", cat, Shapes.Turned("CatBody", 28, true, true, new Vector3(.055f, 0), new Vector3(.085f, 0, .03f), new Vector3(.082f, .10f, .06f), new Vector3(.045f, .20f, .03f), new Vector3(.02f, .20f)), fur, shadow: false).localScale = new Vector3(1, 1, 1.15f);
             Shapes.Put("Head", cat, Shapes.Turned("CatHead", 28, true, true, new Vector3(.010f, 0), new Vector3(.062f, 0, .045f), new Vector3(.062f, .10f, .045f), new Vector3(.010f, .10f)), fur, new Vector3(0, .175f, .025f), shadow: false);
             foreach (int s in new[] { -1, 1 }) { Shapes.Put("Ear", cat, Shapes.Turned("CatEar", 12, true, true, new Vector3(.022f, 0), new Vector3(.024f, .004f), new Vector3(.003f, .055f)), fur, new Vector3(s * .036f, .250f, .022f), Quaternion.Euler(0, 0, -s * 14), false).localScale = new Vector3(1, 1, .6f); Prim.Make(PrimitiveType.Sphere, "Eye", cat, new Vector3(s * .023f, .232f, .078f), new Vector3(.020f, .015f, .012f), eye); }
             Prim.Limb("Tail", cat, new Vector3(.07f, .016f, .02f), new Vector3(.03f, .016f, .11f), .015f, fur);
             var hot = Prim.Node("Coffee", t, new Vector3(-.58f, 1.075f, Front - .12f)); Shapes.Put("Saucer", hot, Shapes.Turned("Saucer", 32, true, true, new Vector3(.030f, 0), new Vector3(.060f, .010f, .004f), new Vector3(.058f, .013f), new Vector3(.030f, .005f)), PawsMat.Lit("#A89C8C", .3f), shadow: false); Shapes.Put("Cup", hot, cup, PawsMat.Lit("#B5A68F", .3f), new Vector3(0, .008f, 0), shadow: false); Shapes.Put("Drink", hot, Shapes.Turned("Drink", 24, false, true, new Vector3(.034f, 0), new Vector3(.033f, .001f)), PawsMat.Lit("#3A2118", .5f), new Vector3(0, .066f, 0), shadow: false);
-            // 收银小铃铛盒子一样的旧咖啡机
+            // 旧咖啡机
             var brew = Prim.Node("Brewer", t, new Vector3(1.05f, 1.075f, Front - .28f)); Box("Base", brew, 0, 0, 0, .34f, .06f, .30f, PawsMat.Lit(T.Ink, .4f), .03f); Box("Back", brew, 0, .05f, -.09f, .32f, .30f, .12f, PawsMat.Lit("#8C4335", .45f), .04f); Box("Head", brew, 0, .30f, -.01f, .36f, .12f, .28f, PawsMat.Lit("#8C4335", .45f), .05f); Shapes.Put("Cup", brew, cup, PawsMat.Lit("#B5A68F", .3f), new Vector3(0, .06f, .05f), shadow: false);
         }
 
@@ -101,7 +100,7 @@ namespace Paws.World
             Material leaf = PawsMat.Lit("#3E5B57", .25f), frame = PawsMat.Lit("#5A4038", .3f);
             Box("Frame", t, 0, 0, .05f, 1.08f, 2.18f, .10f, frame, .02f); Box("Leaf", t, 0, .01f, .085f, .92f, 2.08f, .06f, leaf, .02f); Box("Low", t, 0, .22f, .112f, .66f, .62f, .02f, PawsMat.Lit("#486A65", .25f), .008f);
             Shapes.Put("Porthole", t, Shapes.Turned("Porthole", 48, false, false, new Vector3(.24f, 0), new Vector3(.24f, .03f, .01f), new Vector3(.20f, .03f, .01f), new Vector3(.20f, 0)), PawsMat.Lit(T.Brass, .5f), new Vector3(0, 1.52f, .113f), Quaternion.Euler(90, 0, 0), false);
-            Shapes.Put("Glass", t, Shapes.Turned("PortholeGlass", 48, false, true, new Vector3(.205f, 0), new Vector3(.204f, .001f)), PawsMat.Glow(PawsMat.Hex("#1F3157"), .8f), new Vector3(0, 1.52f, .117f), Quaternion.Euler(90, 0, 0), false);
+            Shapes.Put("Glass", t, Shapes.Turned("PortholeGlass", 48, false, true, new Vector3(.205f, 0), new Vector3(.204f, .001f)), T.Glow("#4A6796", .7f), new Vector3(0, 1.52f, .117f), Quaternion.Euler(90, 0, 0), false);
             Prim.Limb("Handle", t, new Vector3(.36f, .98f, .16f), new Vector3(.36f, 1.20f, .16f), .013f, PawsMat.Lit(T.Brass, .5f)); Box("Mat", t, 0, .001f, .55f, 1.0f, .012f, .6f, PawsMat.Lit("#4A3A3C", 0f), .05f);
             // 挂钟
             var clock = Prim.Node("Clock", t, new Vector3(-1.75f, 1.85f, .02f), Quaternion.Euler(90, 0, 0)); Shapes.Put("Case", clock, Shapes.Turned("Clock", 48, true, true, new Vector3(.18f, 0), new Vector3(.19f, 0, .01f), new Vector3(.19f, .05f, .015f), new Vector3(.165f, .05f, .004f), new Vector3(.160f, .038f)), PawsMat.Lit(T.WoodDark, .3f), shadow: false);

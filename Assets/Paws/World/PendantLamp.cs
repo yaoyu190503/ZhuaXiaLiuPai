@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Paws.Shared;
 
 namespace Paws.World
@@ -7,6 +8,8 @@ namespace Paws.World
     static class PendantLamp
     {
         const float H = .19f;
+        // 灯光按层跳过一些东西（只在 Forward 渲染路径下有效）：灯罩不被自己的灯照亮，桌子中央不吃桌面反光。用的是引擎自带的层号，不用改工程设置
+        internal const int CentreLayer = 1; const int LampLayer = 4, NotLamp = ~(1 << LampLayer);
         static Mesh Shell(bool inside) => Shapes.Cached("LampShell" + inside, () =>
         {
             float R = WorldTuning.LampRadius;
@@ -21,8 +24,8 @@ namespace Paws.World
         {
             var t = Prim.Node(name, parent, rim); var k = Prim.Node("Body", t); k.localScale = Vector3.one * scale;
             Shapes.Put("Shade", k, Shell(false), PawsMat.Lit(WorldTuning.Ink, .42f), shadow: false);
-            Shapes.Put("Lining", k, Shell(true), PawsMat.Glow(PawsMat.Hex("#C9822B"), glow * .55f), shadow: false);
-            Shapes.Put("Bulb", k, Shapes.Turned("Bulb", 24, true, true, new Vector3(.004f, -.012f), new Vector3(.034f, -.012f, .03f), new Vector3(.036f, .045f, .03f), new Vector3(.016f, .085f, .01f), new Vector3(.016f, .125f)), PawsMat.Glow(PawsMat.Hex("#FFE2A6"), glow * 1.5f), shadow: false);
+            Shapes.Put("Lining", k, Shell(true), WorldTuning.Glow("#E8962E", glow * .75f), shadow: false);
+            Shapes.Put("Bulb", k, Shapes.Turned("Bulb", 24, true, true, new Vector3(.004f, -.010f), new Vector3(.040f, -.010f, .034f), new Vector3(.040f, .056f, .034f), new Vector3(.015f, .080f, .012f), new Vector3(.015f, .135f)), WorldTuning.Glow("#FFE3AE", glow * 1.2f), shadow: false);
             float cord = WorldTuning.Ceiling - rim.y - (H + .01f) * scale;
             Shapes.Put("Cord", t, Shapes.Turned("Cord" + cord.ToString("F3"), 10, false, false, new Vector3(.005f, 0), new Vector3(.005f, cord)), PawsMat.Lit(WorldTuning.Ink, .2f), new Vector3(0, (H + .01f) * scale, 0), shadow: false);
             Shapes.Put("Canopy", t, Shapes.Turned("Canopy", 32, true, false, new Vector3(.03f, 0), new Vector3(.055f, .004f, .01f), new Vector3(.062f, .03f)), PawsMat.Lit(WorldTuning.Ink, .3f), new Vector3(0, WorldTuning.Ceiling - rim.y - .03f, 0), shadow: false);
@@ -32,10 +35,13 @@ namespace Paws.World
         public static void Build(Transform parent)
         {
             var root = Shade("Lamp", parent, new Vector3(0, WorldTuning.LampRim, 0), 1f, 1.35f);
-            var key = Spot("Key", root, new Vector3(0, .05f, 0), Vector3.down, WorldTuning.LampInner, WorldTuning.LampOuter, WorldTuning.LampRange, WorldTuning.LampPower, WorldTuning.LampColor);
-            key.shadows = LightShadows.Soft; key.shadowStrength = .82f; key.shadowNearPlane = .1f;
+            var key = Spot("Key", root, new Vector3(0, WorldTuning.LampLift, 0), Vector3.down, WorldTuning.LampInner, WorldTuning.LampOuter, WorldTuning.LampRange, WorldTuning.LampPower, WorldTuning.LampColor);
+            key.shadows = LightShadows.Soft; key.shadowStrength = .82f; key.cullingMask = NotLamp; key.shadowNearPlane = .2f; key.shadowBias = WorldTuning.ShadowBias; key.shadowNormalBias = WorldTuning.ShadowNormalBias;
+            key.gameObject.AddComponent<UniversalAdditionalLightData>().usePipelineSettings = false;
             // 从桌面往上的反光，照不到桌面自己，所以桌面不会发白
-            Spot("Bounce", root, new Vector3(0, SeatMetrics.TableTop - .02f - WorldTuning.LampRim, 0), Vector3.up, 150, 178, 2.6f, WorldTuning.BouncePower, WorldTuning.BounceColor);
+            var bounce = Spot("Bounce", root, new Vector3(0, SeatMetrics.TableTop - .02f - WorldTuning.LampRim, 0), Vector3.up, 150, 178, 2.6f, WorldTuning.BouncePower, WorldTuning.BounceColor); bounce.cullingMask = NotLamp & ~(1 << CentreLayer);   // 离账盘和桌铃太近，会照得发白
+            Spot("Up", root, new Vector3(0, .40f, 0), Vector3.up, 60, 172, 4f, WorldTuning.UpPower, WorldTuning.LampColor).cullingMask = NotLamp;
+            foreach (var t in root.Find("Body").GetComponentsInChildren<Transform>()) t.gameObject.layer = LampLayer;
         }
 
         public static Light Spot(string name, Transform parent, Vector3 pos, Vector3 dir, float inner, float outer, float range, float power, Color c)
