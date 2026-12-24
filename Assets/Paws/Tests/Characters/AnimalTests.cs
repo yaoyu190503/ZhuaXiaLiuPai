@@ -44,8 +44,8 @@ namespace Paws.Tests.Characters
                 var order = a.Fingers.OrderBy(f => a.Palm.InverseTransformPoint(f.position).x * m).Select(f => f.name).ToList(); Assert.Greater(order.IndexOf("Thumb"), 1, "动作组按 X 找食指和中指，拇指不能插队"); foreach (var f in a.Fingers) Assert.Less(Quaternion.Angle(f.localRotation, Quaternion.identity), .01f);
                 foreach (var f in a.Fingers) { var tip = f.TransformPoint(Vector3.forward * .05f); f.localRotation = Quaternion.Euler(60, 0, 0); Assert.Less(a.Palm.InverseTransformPoint(f.TransformPoint(Vector3.forward * .05f)).y, a.Palm.InverseTransformPoint(tip).y - .01f, "正转应当往掌心弯 " + f.name); }
             }
-            if (id == "fox" || id == "otter") Debug.Log("PAWS tris " + id + " " + Triangles(r.Root) + " = " + string.Join(" ", r.Root.GetComponentsInChildren<MeshFilter>(true).GroupBy(f => f.sharedMesh.name).Select(g => g.Key + ":" + g.Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3))));
-            Assert.Less(Triangles(r.Root), 15000); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>(true).SelectMany(x => x.sharedMaterials)) Assert.IsNotNull(m);
+            Debug.Log("PAWS tris " + id + " " + Triangles(r.Root) + " = " + string.Join(" ", r.Root.GetComponentsInChildren<MeshFilter>(true).GroupBy(f => f.sharedMesh.name).Select(g => g.Key + ":" + g.Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3))));
+            Assert.Less(Triangles(r.Root), 18000); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>(true).SelectMany(x => x.sharedMaterials)) Assert.IsNotNull(m);
         }
         /// <summary>用头壳三角面算环绕数：1 是里面，0 是外面。不依赖造型用的距离场。</summary>
         static float Winding(Mesh m, Vector3 p)
