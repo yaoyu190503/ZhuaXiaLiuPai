@@ -41,8 +41,8 @@ namespace Paws.App
         void LateUpdate() => Step(Mathf.Min(Time.deltaTime, .1f));
         public void Step(float dt)
         {
-            var mine = hands[me].Show(cam != null ? cam.Look.Yaw : 0, cam != null ? cam.Look.Pitch - cam.Look.Rest : 0); mine.Person = true;
-            if (Host != null) { Host.Poses[me] = mine; foreach (var h in hands) if (h.Key != me && !h.Value.Setup.Remote) Host.Poses[h.Key] = h.Value.Show(0, 0); Host.Tick(dt); } else { Guest.Mine = mine; Guest.Tick(dt); }
+            var mine = hands[me].Show(cam != null ? cam.Gaze : (Vector2?)null); mine.Person = true;
+            if (Host != null) { Host.Poses[me] = mine; foreach (var h in hands) if (h.Key != me && !h.Value.Setup.Remote) Host.Poses[h.Key] = h.Value.Show(h.Value.LooksAt); Host.Tick(dt); } else { Guest.Mine = mine; Guest.Tick(dt); }
             var seen = Host != null ? Host.Poses : Guest.Poses; foreach (var h in hands) if (h.Value.Setup.Remote) h.Value.Seen = seen[h.Key]; Wire.Flush();
         }
         void OnDestroy() { Host?.Dispose(); Guest?.Dispose(); }

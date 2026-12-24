@@ -21,6 +21,7 @@ namespace Paws.Flow
         const float LookHeight = 1.095f;                                  // 镜头对准的高度，大约在下巴
         const float NearFov = 14.4f, NearHeight = 1.27f, NearLook = 1.212f, ZoomSeconds = .35f; // 凑近看脸时的镜头，帽子和领结都在画面里
         static readonly Vector3 HandRest = new Vector3(.115f, .775f, .27f); // 右手搭着的位置，左手对称；界面上的木条正好当桌沿
+        const float CoverAfter = .10f;                                    // 换动物时，等这么久还没备好就先摆 2D 头像
         const float SwingAngle = 26f, SwingSeconds = 9f;                  // 自动转身：左右最多多少度，一个来回多少秒
         const float DragDegrees = 0.45f, HoldSeconds = 2.2f, EaseSeconds = 0.9f; // 拖 1 像素转多少度；松手停多久；多久转回正面
 
@@ -45,7 +46,7 @@ namespace Paws.Flow
         /// <summary>look 是自定义的打扮，不填就是动物本来的样子。</summary>
         public void Show(AnimalRecord a, AnimalLook look = null)
         {
-            bool turn = AnimalId != a.Id; AnimalId = a.Id; look = AnimalLook.Clean(look); var old = slot.Find("Flat"); if (old != null) Ui.Remove(old.gameObject); image.enabled = a.ModelReady;
+            bool turn = AnimalId != a.Id; AnimalId = a.Id; look = AnimalLook.Clean(look); Uncover(); image.enabled = a.ModelReady;
             if (!a.ModelReady)
             {
                 ClearRig(); want = null;
@@ -53,7 +54,7 @@ namespace Paws.Flow
                 var tag = Ui.Rect(flat, w - 132, 14, 116, 40, FlowStyle.Ink, 0, 6); Ui.Label(tag.transform, "还在做", 0, 0, 116, 40, 22, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
             }
             if (stage == null) BuildStage(); if (turn) { yaw = -SwingAngle * .7f; vel = 0; clock = SwingSeconds * .62f; hold = 0; }
-            want = a; wantLook = look; if (Application.isPlaying) { if (job == null) Brew(); } else Swap(a, look);
+            want = a; wantLook = look; if (Application.isPlaying) { if (turn) waited = 0; if (job == null) Brew(); } else Swap(a, look);
         }
         // 一次只算一个：算好就换上，这时如果又选了别的，再接着算最新的那个
         void Brew()
@@ -61,10 +62,17 @@ namespace Paws.Flow
             making = want; makingLook = wantLook; want = null; job = PawsFactories.Characters.Warm(making.Id, makingLook); if (job.IsCompleted) Ready();
         }
         void Ready() { job = null; if (making.Id == AnimalId) Swap(making, makingLook); if (want != null) Brew(); }
+        float waited = 9; RectTransform cover;
+        /// <summary>还没备好的动物，先把它的 2D 头像摆上来，点了马上有反应。</summary>
+        void Cover() { cover = Ui.Rect(slot, 0, 0, slot.sizeDelta.x, slot.sizeDelta.y, back, 0, 0, "Cover").rectTransform; float s = Mathf.Min(slot.sizeDelta.x, slot.sizeDelta.y) * .86f; AnimalPortrait.Draw(cover, want ?? making, (slot.sizeDelta.x - s) / 2, slot.sizeDelta.y - s * 1.12f + 4, s, false, want != null ? wantLook : makingLook); }
+        void Uncover() { if (cover != null) Ui.Remove(cover.gameObject); cover = null; var old = slot.Find("Flat"); if (old != null) Ui.Remove(old.gameObject); }
         void Swap(AnimalRecord a, AnimalLook look)
         {
-            ClearRig(); rig = PawsFactories.Characters.Create(a.Id, seat, 0, look); rig.SetFirstPerson(false); var gaze = rig.Root.GetComponentInChildren<IGaze>(true); if (gaze != null) gaze.Watch = cam.transform; mouth = rig.Root.GetComponentInChildren<ITalker>(true); foreach (var t in rig.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer; Rest(HandSide.Left); Rest(HandSide.Right); Pose(0);
+            waited = 9; Uncover(); ClearRig(); rig = PawsFactories.Characters.Create(a.Id, seat, 0, look); rig.SetFirstPerson(false); var gaze = rig.Root.GetComponentInChildren<IGaze>(true); if (gaze != null) gaze.Watch = cam.transform; mouth = rig.Root.GetComponentInChildren<ITalker>(true); foreach (var t in rig.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer; Rest(HandSide.Left); Rest(HandSide.Right); Pose(0);
         }
+
+        /// <summary>把现在的样子拍一张，换掉以后还留得住。用完自己放掉。</summary>
+        public Texture Photo() { if (rt == null) return null; if (!Application.isPlaying) cam.Render(); var p = new RenderTexture(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "AnimalPhoto", hideFlags = HideFlags.DontSave }; Graphics.Blit(rt, p); return p; }
 
         /// <summary>凑近看头，或者退回去看半身。</summary>
         public void Focus(bool head) { close = head; if (!Application.isPlaying || rig == null) { zoom = head ? 1 : 0; Aim(); if (!Application.isPlaying && cam != null) cam.Render(); } }
@@ -104,7 +112,7 @@ namespace Paws.Flow
 
         public void Tick(float dt)
         {
-            if (job != null && job.IsCompleted) Ready(); var v = PawsFactories.Voice; if (talks && v != null && v.Talking && rig != null) mouth?.Say(v.Loud, v.Bright);
+            if (job != null && job.IsCompleted) Ready(); if (job != null && waited < 9 && (waited += dt) > CoverAfter && cover == null) Cover(); var v = PawsFactories.Voice; if (talks && v != null && v.Talking && rig != null) mouth?.Say(v.Loud, v.Bright);
             float goal = close ? 1 : 0; if (zoom != goal) { zoom = GameSettings.Current.ReduceShake ? goal : Mathf.MoveTowards(zoom, goal, dt / ZoomSeconds); Aim(); }
             if (rig == null) return; if (dragging) { Pose(0); return; } bool still = GameSettings.Current.ReduceShake; if (hold > 0) { hold -= dt; if (hold <= 0) yaw = Mathf.DeltaAngle(0, yaw); Pose(still ? 0 : dt); return; }
             float want = still ? -12 : Mathf.Sin((clock += dt) / SwingSeconds * Mathf.PI * 2) * SwingAngle; yaw = Mathf.SmoothDamp(yaw, want, ref vel, EaseSeconds * .5f, Mathf.Infinity, dt); Pose(still ? 0 : dt);

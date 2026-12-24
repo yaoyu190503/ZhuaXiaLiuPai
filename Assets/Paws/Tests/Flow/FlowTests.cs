@@ -51,12 +51,34 @@ namespace Paws.Tests.Flow
             FirstRun("阿珍"); app.Me.Look = new AnimalLook { Hat = "crown", Outfit = "stripe", Fur = "#7FB2D9", Eyes = 1.2f }; Click("Btn_个人资料"); Click("Btn_换一只"); Click("Animal_fox"); Click("Ok"); At<ProfilePage>(); Click("Btn_自定义角色"); Assert.AreEqual("crown", Wearing.Hat); Assert.AreEqual("stripe", Wearing.Outfit); Assert.AreEqual("", Wearing.Fur); Assert.AreEqual(1, Wearing.Eyes);
             Click("hat_0"); Click("Done"); At<ProfilePage>(); Assert.AreEqual("crown", app.Me.Look.Hat, "没按保存之前不算数"); Click("Save"); Assert.AreEqual("", app.Me.Look.Hat); Assert.AreEqual("fox", app.Me.AnimalId);
         }
-        /// <summary>主菜单上直接换动物：左右箭头、从全部里挑，都马上存好，带到牌桌上。</summary>
+        /// <summary>主菜单上直接换动物：左右箭头、点头像、随机，都马上存好，带到牌桌上。</summary>
         [Test] public void Menu_PickAnotherAnimal()
         {
             FirstRun("阿珍"); app.Me.Look = new AnimalLook { Hat = "crown", Fur = "#7FB2D9" }; var ready = AnimalCatalog.All.Where(a => a.ModelReady).Select(a => a.Id).ToList(); int at = ready.IndexOf("otter"); Click("AnimalNext"); At<MenuPage>(); Assert.AreEqual(ready[(at + 1) % ready.Count], app.Me.AnimalId); Assert.AreEqual(app.Me.AnimalId, app.Page.Preview.AnimalId); Assert.AreEqual("crown", app.Me.Look.Hat); Assert.AreEqual("", app.Me.Look.Fur, "毛色换成新动物自己的");
             Click("AnimalPrev"); Assert.AreEqual("otter", app.Me.AnimalId); var seen = new HashSet<string>(); foreach (string _ in ready) { Click("AnimalPrev"); seen.Add(app.Me.AnimalId); } Assert.AreEqual(ready.Count, seen.Count, "一圈都翻得到"); Assert.AreEqual("otter", app.Me.AnimalId);
-            Click("PickAnimal"); At<AnimalPage>(); app.Escape(); At<MenuPage>(); Assert.AreEqual("otter", app.Me.AnimalId, "没点确定就不换"); Click("PickAnimal"); Click("Animal_fox"); Click("Ok"); At<MenuPage>(); Assert.AreEqual("fox", app.Me.AnimalId); Open(); Assert.AreEqual("fox", app.Me.AnimalId, "重开还在"); Click("Btn_进店"); Click("Btn_练习"); Click("Btn_4 人桌"); Assert.AreEqual("fox", TableSession.Current.Players[0].AnimalId);
+            for (int i = 0; i < 40; i++) { string was = app.Me.AnimalId; Click("AnimalRandom"); Assert.AreNotEqual(was, app.Me.AnimalId, "随机总会换一只"); } foreach (string id in ready) { Click("Face_" + id); At<MenuPage>(); Assert.AreEqual(id, app.Me.AnimalId, "点哪只就是哪只"); Assert.AreEqual(id, app.Page.Preview.AnimalId); Assert.AreEqual("Face_" + id, app.Reachable().OfType<PawsButton>().Single(b => b.name.StartsWith("Face_") && b.Chosen).name); } Click("Face_fox"); Open(); Assert.AreEqual("fox", app.Me.AnimalId, "重开还在"); Click("Btn_进店"); Click("Btn_练习"); Click("Btn_4 人桌"); Assert.AreEqual("fox", TableSession.Current.Players[0].AnimalId);
+        }
+        /// <summary>翻牌：翻到一半是两张牌背，翻完三张牌都回到原位，不留东西；连着点也不乱。</summary>
+        [Test] public void Menu_CardsTurnOver()
+        {
+            FirstRun("阿珍"); var cards = app.PageLayer.GetComponentsInChildren<RectTransform>().First(r => r.name == "Cards"); string Look() => string.Join("|", cards.Cast<RectTransform>().Select(r => r.name + r.anchoredPosition + r.localEulerAngles.z.ToString("0") + r.localScale)); string was = Look(); CardTurn.Always = true;
+            try
+            {
+                foreach (string arrow in new[] { "AnimalNext", "AnimalPrev", "AnimalNext" })
+                {
+                    Click(arrow); var turn = ((MenuPage)app.Page).Cards; Assert.IsTrue(turn.Turning); Assert.AreEqual(4, cards.childCount); var me = (RectTransform)cards.Find("Me"); bool Hidden() => me.Find("Turned").gameObject.activeSelf; turn.Pose(.3f); Assert.IsTrue(Hidden(), "前半程是牌背"); turn.Pose(.5f); Assert.Less(me.localScale.x, .05f, "立起来的那一下"); turn.Pose(.7f); Assert.IsFalse(Hidden(), "后半程翻出来了");
+                    if (arrow == "AnimalPrev") continue; for (int i = 0; i < 20; i++) app.Tick(.05f); Assert.IsFalse(turn.Turning); Assert.AreEqual(was, Look());
+                }
+                Click("AnimalNext"); Click("Btn_设置"); Assert.IsFalse(Resources.FindObjectsOfTypeAll<RenderTexture>().Any(t => t.name == "AnimalPhoto"), "翻到一半换页，照片也收走");
+            }
+            finally { CardTurn.Always = false; }
+        }
+        /// <summary>自定义角色页里能改名字：点完成才存，不合格不放行，返回会先问。</summary>
+        [Test] public void Makeover_RenamesToo()
+        {
+            FirstRun("阿珍"); void Type(string s) => app.PageLayer.GetComponentInChildren<InputField>().text = s; Click("Btn_自定义角色"); Assert.AreEqual("阿珍", app.PageLayer.GetComponentInChildren<InputField>().text); Type("老周"); app.Escape(); Assert.IsTrue(app.DialogOpen, "改了名字没存，先问一句"); Click("Btn_接着打扮"); Click("Done"); At<MenuPage>(); Assert.AreEqual("老周", app.Me.Name);
+            Click("Btn_自定义角色"); Type("啊"); Click("Done"); At<MakeoverPage>(); Type("一二三四五六七八九十一二三"); Click("Done"); At<MakeoverPage>(); Assert.AreEqual("老周", app.Me.Name); Type("小满"); Click("hat_2"); Click("Tab2"); Click("Done"); At<MenuPage>(); Assert.AreEqual("小满", app.Me.Name); Assert.AreNotEqual("", app.Me.Look.Hat); Open(); Assert.AreEqual("小满", app.Me.Name, "重开还在");
+            Click("Btn_进店"); Click("Btn_个人资料"); Click("Btn_自定义角色"); Type("狐狸"); Click("Done"); At<ProfilePage>(); Assert.AreEqual("狐狸", app.PageLayer.GetComponentInChildren<InputField>().text); Assert.AreEqual("小满", app.Me.Name, "个人资料页还没按保存"); Click("Save"); Assert.AreEqual("狐狸", app.Me.Name);
         }
         /// <summary>鼠标滑过按钮响一声；鼠标没动、按钮按不了，都不响。</summary>
         [Test] public void Hover_Pops()
@@ -114,7 +136,7 @@ namespace Paws.Tests.Flow
             try
             {
                 foreach (var a in AnimalCatalog.All) a.ModelReady = true; app.Show(new AnimalPage(AnimalCatalog.All, "otter", "好", id => got = id, () => { })); var seen = new HashSet<string>();
-                Click("Btn_下一页"); Click("Animal_frog"); Click("Ok"); Assert.AreEqual("frog", got); Click("Btn_上一页"); Click("Animal_hedgehog"); Click("Ok"); Assert.AreEqual("hedgehog", got);
+                Assert.AreEqual(20, app.Reachable().Count(s => s.name.StartsWith("Animal_")), "二十只一页看完"); Assert.IsFalse(app.Reachable().Any(s => s.name == "Btn_下一页")); Click("Animal_frog"); Click("Ok"); Assert.AreEqual("frog", got); Click("Animal_hedgehog"); Click("Ok"); Assert.AreEqual("hedgehog", got);
                 for (int i = 0; i < 400; i++) { string before = got; Click("Btn_随机"); Click("Ok"); Assert.AreNotEqual(before, got); seen.Add(got); Assert.IsTrue(app.Reachable().Any(s => s.name == "Animal_" + got), "随机到的动物不在当前页"); Assert.AreEqual(got, app.Page.Preview.AnimalId); }
                 Assert.AreEqual(20, seen.Count);
                 foreach (var a in AnimalCatalog.All) a.ModelReady = a.Number == 3; app.Show(new AnimalPage(AnimalCatalog.All, "otter", "好", id => got = id, () => { })); Click("Ok"); Assert.AreEqual("raccoon", got, "存的动物没做好时，换成第一只做好的"); Assert.IsFalse(app.Reachable().Any(s => s.name == "Animal_otter"));

@@ -47,7 +47,12 @@ namespace Paws.World
         public Camera Camera { get; private set; }
         public bool InputBlocked { get; set; }
         public LookAngles Look { get; } = new LookAngles(WorldTuning.RestPitch(GameSettings.Current.FieldOfView));
-        ICharacterRig rig; Light reading; Vector3 eye;
+        /// <summary>正看着哪个方向，座位坐标系，度：x 往右手边，y 往下。看的是鼠标指着的地方，不是画面正中间，所以鼠标移到谁脸上，就是在看谁。</summary>
+        public Vector2 Gaze
+        {
+            get { float t = Mathf.Tan(Camera.fieldOfView * .5f * Mathf.Deg2Rad); var d = Look.Rotation * new Vector3(at.x * t * Camera.aspect, at.y * t, 1); return new Vector2(Mathf.Atan2(d.x, d.z), -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude)) * Mathf.Rad2Deg; }
+        }
+        ICharacterRig rig; Light reading; Vector3 eye; Vector2 at;
         /// <summary>挨了一拳，镜头歪一下再晃回来。只动镜头，手牌和身体不动。“减少晃动”打开时只剩一点点。</summary>
         public void Knock(Vector2 degrees) { knock = degrees * (GameSettings.Current.ReduceShake ? .2f : 1); knocked = 0; }
         Vector2 knock; float knocked = 9;
@@ -79,12 +84,12 @@ namespace Paws.World
         {
             if (!InputBlocked && m != null && Screen.width > 0 && Screen.height > 0)
             {
-                var p = m.position.ReadValue(); if (p != Vector2.zero) Look.Aim(new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1), GameSettings.Current.LookSpeed, GameSettings.Current.ReduceShake);   // 正好是零表示鼠标还没动过
+                var p = m.position.ReadValue(); if (p != Vector2.zero) Look.Aim(at = new Vector2(Mathf.Clamp(p.x / Screen.width * 2 - 1, -1, 1), Mathf.Clamp(p.y / Screen.height * 2 - 1, -1, 1)), GameSettings.Current.LookSpeed, GameSettings.Current.ReduceShake);   // 正好是零表示鼠标还没动过
             }
             knocked += dt; Look.Tick(dt); Place();
         }
         /// <summary>马上看向鼠标在这个位置时该看的地方，不做缓动。截图和测试用。</summary>
-        public void LookNow(float x, float y) { Look.Aim(new Vector2(x, y)); Look.Snap(); Place(); }
+        public void LookNow(float x, float y) { Look.Aim(at = new Vector2(x, y)); Look.Snap(); Place(); }
         void Place()
         {
             var turn = Quaternion.Euler(Look.Pitch - Look.Rest, Look.Yaw, 0); rig.Root.SetLocalPositionAndRotation(eye - turn * eye, turn);

@@ -24,9 +24,11 @@ namespace Paws.App
         public int CaughtRight { get; private set; }
         public int CaughtWrong { get; private set; }
         public AudioSource Speaker { get; private set; }
+        /// <summary>胸口的警徽和头顶的光环。</summary>
+        public SheriffBadge Badge => badge;
 
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, SeatPlayer> people = new Dictionary<int, SeatPlayer>();
-        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip, opened, online;
+        SheriffBot bot; SheriffBadge badge; int me, badgeAt = -1; bool blocked, skip, opened, online, pinned; Transform eye; AudioClip ding;
         static readonly Key[] digits = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 }, pad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
 
         /// <summary>双手没接上（占位版）时没有东西可抓，返回 null。</summary>
@@ -42,7 +44,7 @@ namespace Paws.App
             for (int i = 1; i < s.SeatCount; i++) { int seat = (me + i) % s.SeatCount; if (hands.ContainsKey(seat)) Others.Add(seat); }   // 座位顺时针排，下一位在自己左手边
             Game = new SheriffGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), hands.ContainsKey(s.SheriffSeat) ? s.SheriffSeat : me, pile, s.Follows) { PassBadge = s.PassBadge, FineCards = s.FineCards }; bot = new SheriffBot(Game, s.Seed * 31 + 7);
             Speaker = gameObject.AddComponent<AudioSource>(); Speaker.playOnAwake = false; Speaker.spatialBlend = 0; if (Application.isPlaying) _ = Whistle.Clip;   // 先算好，吹的时候不卡
-            badge = new SheriffBadge(table, cam.Camera.transform); View = new SheriffView(this, cam.Camera); Game.Changed += Changed; ShowBadge();
+            eye = cam.Camera.transform; badge = new SheriffBadge(seat => hands[seat].Setup.Rig, transform); ding = Resources.Load<AudioClip>("Paws/BadgeOn"); View = new SheriffView(this, cam.Camera); Game.Changed += Changed; ShowBadge();
         }
 
         public bool IsMe(int seat) => seat == me;
@@ -62,13 +64,24 @@ namespace Paws.App
             if (p == SheriffPhase.Shout) { Speaker.PlayOneShot(Whistle.Clip, GameSettings.Current.Volume); MusicPlayer.Duck(.2f, SheriffTiming.ShoutSeconds); }
             if (p == SheriffPhase.Verdict && IsMe(Game.Sheriff)) { if (Game.Verdict == SheriffVerdict.Right) CaughtRight++; else CaughtWrong++; }
             if (p == SheriffPhase.Verdict && Game.Returned > 0) hands[Game.Target].Fan.Flash(Game.Returned);   // 被抓的那张抽出来亮一下，再插回牌扇
-            View.Changed(p); if (p == SheriffPhase.Watching) ShowBadge();
+            pinned = false; View.Changed(p); if (p == SheriffPhase.Watching) ShowBadge();
         }
-        void ShowBadge() { badge.Show(!Game.Closed || opened); if (badgeAt != Game.Sheriff) badge.PlaceAt(badgeAt = Game.Sheriff); }
+        void ShowBadge() { badge.Show(!Game.Closed || opened); if (badgeAt != Game.Sheriff || badge.Wearer != Game.Sheriff || badge.Held) badge.PlaceAt(badgeAt = Game.Sheriff); }
+        /// <summary>警徽要送到哪里。送给别人是他的胸口；送给自己时先递到眼前，不然自己看不到。</summary>
+        Vector3 GiveTo(int seat) => IsMe(seat) ? eye.TransformPoint(HandsTuning.BadgeShown) : badge.Chest(seat).position;
+        /// <summary>警徽跟着手走。等手都摆好了再算，由画面每帧来叫。</summary>
+        public void MoveBadge(float dt)
+        {
+            badge.Refresh(dt); if (Game.Phase != SheriffPhase.Passing || Game.Target < 0 || hands[Game.Sheriff].Setup.Rig.Root == null || hands[Game.Target].Setup.Rig.Root == null) return; float t = Game.Clock; int from = Game.Sheriff, to = Game.Target;
+            if (pinned) return; if (t < HandsTuning.BadgeTake) return;
+            Transform a = badge.Chest(from), b = badge.Chest(to); var tip = hands[from].Fingertips; float lift = Mathf.SmoothStep(0, 1, (t - HandsTuning.BadgeTake) / (HandsTuning.BadgeLift - HandsTuning.BadgeTake)), turn = Mathf.SmoothStep(0, 1, (t - HandsTuning.BadgeLift) / (HandsTuning.BadgeReach - HandsTuning.BadgeLift)), on = Mathf.SmoothStep(0, 1, (t - HandsTuning.BadgeReach - .10f) / (HandsTuning.BadgePin - HandsTuning.BadgeReach - .10f));
+            if (on >= 1) { pinned = true; badge.Pin(badgeAt = to); if (ding != null && Application.isPlaying) Speaker.PlayOneShot(ding, GameSettings.Current.Volume); return; }
+            var face = IsMe(to) ? Quaternion.LookRotation(-eye.forward, eye.up) : b.rotation; if (IsMe(to)) tip += (eye.up * HandsTuning.BadgeUp - eye.forward * HandsTuning.BadgeNear) * turn; badge.Hold(new Pose(Vector3.Lerp(Vector3.Lerp(a.position, tip, lift), b.position, on), Quaternion.Slerp(Quaternion.Slerp(a.rotation, face, turn), b.rotation, on)));
+        }
         public void Appoint(int seat) { if (Game.Appoint(seat)) ShowBadge(); }
         /// <summary>正式开局：抽完身份以前没有警长；开打以后才能吹哨；打完就收哨。</summary>
         public void Close(bool on) { Game.Closed = on; if (!on) opened = true; ShowBadge(); View.Refresh(0); }
-        /// <summary>身份翻开了，把警徽摆到他面前。这时还没开打，不能吹哨。</summary>
+        /// <summary>身份翻开了，给他戴上警徽。这时还没开打，不能吹哨。</summary>
         public void Unveil(int seat) { opened = true; Appoint(seat); ShowBadge(); }
 
         // 先读键盘，再轮到双手推进时间，这样取证的正好是玩家按下时看到的那一幕
@@ -97,9 +110,9 @@ namespace Paws.App
 
         public void Advance(float dt)
         {
-            if (blocked && !online) return; if (hands[Game.Sheriff].Performer != null) bot.Tick(dt); Game.Step(dt);
-            bool down = Game.Phase == SheriffPhase.Verdict && (Game.Left * SheriffTiming.VerdictSeconds < .30f || (Game.Fined > 0 && Game.Clock > SheriffTiming.WrongHandDown));   // 恢复行动之前先把手放下；罚摸时早点放下，两手接牌
-            foreach (var h in hands) { int at = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? Game.Aim : Game.Phase == SheriffPhase.Watching && AlsoPoint != null ? AlsoPoint(h.Key) : -1; h.Value.PointAt = at >= 0 ? Chest(at) : (Vector3?)null; }
+            if (blocked && !online) return; bool auto = hands[Game.Sheriff].Performer != null; if (auto) bot.Tick(dt); Game.Step(dt); foreach (var h in hands) h.Value.StareAt(auto && h.Key == Game.Sheriff && bot.Eye >= 0 ? hands[bot.Eye].Setup.Rig.Head : null);
+            bool down = Game.Phase == SheriffPhase.Passing || Game.Phase == SheriffPhase.Verdict && (Game.Left * SheriffTiming.VerdictSeconds < .30f || (Game.Fined > 0 && Game.Clock > SheriffTiming.WrongHandDown));   // 恢复行动之前先把手放下；罚摸时早点放下，两手接牌
+            foreach (var h in hands) { int at = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? Game.Aim : Game.Phase == SheriffPhase.Watching && AlsoPoint != null ? AlsoPoint(h.Key) : -1; h.Value.PointAt = at >= 0 ? Chest(at) : (Vector3?)null; h.Value.Handing = Game.Phase == SheriffPhase.Passing && h.Key == Game.Sheriff && Game.Target >= 0 ? (Game.Clock, badge.Chest(h.Key).position, GiveTo(Game.Target)) : ((float, Vector3, Vector3)?)null; }
         }
     }
 }

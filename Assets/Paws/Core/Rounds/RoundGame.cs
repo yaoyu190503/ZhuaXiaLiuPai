@@ -32,6 +32,7 @@ namespace Paws.Core
     /// 警徽会因为抓人换主人，出牌的顺序不变。
     /// 打出响铃牌，所有人抢按空格，最后按的多摸 1 张，然后才轮到下一位，见 BellRace。
     /// 打出加单，其他人按座次每人摸 1 张。打出抽牌，选一个人，让他从自己手里抽走 1 张；抽走的正好是最后一张，也算出完了。见 CardTrick。
+    /// 打出贴牌，等几秒：谁手里有同数字的都可以再贴 1 张（自己也行，先到先得），贴上的牌照样有它自己的效果，然后从贴的人下家接着出。没人贴就照常往下轮。
     /// 私账只有现在的警长能打，别人只能藏掉；手里只剩 1 张私账时，摸 1 张并给它盖章，之后就能正常打（计划书的“补签”）。
     /// </summary>
     public sealed class RoundGame
@@ -92,7 +93,7 @@ namespace Paws.Core
         public Func<int> SheriffNow;
         int Boss => SheriffNow != null ? SheriffNow() : Sheriff;
         /// <summary>特殊牌的效果还没走完，这时候谁都不能出牌、摸牌。没有就是 null。</summary>
-        public string Busy => Bell.On ? "先抢铃" : Trick.Phase == TrickPhase.Extra ? "先等大家摸完" : Trick.On ? "先等抽牌抽完" : null;
+        public string Busy => Bell.On ? "先抢铃" : Sticking ? "先等贴牌" : Trick.Phase == TrickPhase.Extra ? "先等大家摸完" : Trick.On ? "先等抽牌抽完" : null;
 
         public RoundGame(IDictionary<int, HandsModel> seats, DrawPile stock, int seed, bool follows = false)
         {
@@ -127,7 +128,11 @@ namespace Paws.Core
         // ================= 出牌 =================
         /// <summary>两个数字挨不挨着。1 和 5 也挨着。</summary>
         public static bool Beside(int a, int b) { int d = Math.Abs(a - b); return d == 1 || d == Highest - Lowest; }
-        public bool Fits(int number) => Number == 0 || Beside(Number, number);
+        public bool Fits(int number) => Sticking ? number == Number : Number == 0 || Beside(Number, number);
+        /// <summary>正等着谁贴一张同数字的。这时候不管轮到谁，有就能打。</summary>
+        public bool Sticking => Trick.Phase == TrickPhase.Stick;
+        /// <summary>桌上最上面那张是谁贴上去的，不是贴的就是 -1。</summary>
+        public int Sticker { get; private set; } = -1;
         /// <summary>这个人能不能打这种牌。私账只有警长能打，盖过章的除外。</summary>
         public bool MayPlay(int seat, CardItem c) => c.Face.Kind != CardKind.Ledger || c.Stamped || seat == Boss;
         /// <summary>这张牌他现在接不接得上：种类能打，数字也挨着。</summary>
@@ -135,16 +140,17 @@ namespace Paws.Core
         /// <summary>只剩 1 张打不出去的私账：摸 1 张，顺便给它盖章。</summary>
         public bool NeedsStamp(int seat) { var h = hands[seat].Hand; return h.Count == 1 && !MayPlay(seat, h[0]); }
         /// <summary>现在能接哪几个数字，说给人听。</summary>
-        public string Wanted => Number == 0 ? "随便出一张" : "接 " + string.Join(" 或 ", Enumerable.Range(Lowest, Highest).Where(n => Beside(Number, n)));
+        public string Wanted => Sticking ? "贴 " + Number : Number == 0 ? "随便出一张" : "接 " + string.Join(" 或 ", Enumerable.Range(Lowest, Highest).Where(n => Beside(Number, n)));
 
         /// <summary>这个座位现在为什么不能打这张牌，能打就是 null。</summary>
         public string WhyNot(int seat, CardItem card)
         {
             if (Phase == RoundPhase.Over) return "这一局已经打完了"; if (Phase != RoundPhase.Play) return "还没开始出牌";
-            if (Busy != null) return Busy; if (seat != Turn) return "还没轮到你出牌"; if (!MayPlay(seat, card)) return "私账只有警长能打，找机会藏掉它";
+            const string ledger = "私账只有警长能打，找机会藏掉它"; if (Sticking) return !Fits(card.Face.Number) ? "现在只能贴 " + Number : MayPlay(seat, card) ? null : ledger;
+            if (Busy != null) return Busy; if (seat != Turn) return "还没轮到你出牌"; if (!MayPlay(seat, card)) return ledger;
             return Fits(card.Face.Number) ? null : "桌上是 " + Number + "，只能" + Wanted;
         }
-        public bool CanPlay(int seat) => Phase == RoundPhase.Play && Busy == null && seat == Turn && hands[seat].Hand.Any(c => Fits(seat, c));
+        public bool CanPlay(int seat) => Phase == RoundPhase.Play && (Sticking || Busy == null && seat == Turn) && hands[seat].Hand.Any(c => Fits(seat, c));
 
         /// <summary>现在为什么不能摸牌，能摸就是 null。</summary>
         public string WhyNotDraw(int seat)
@@ -187,6 +193,7 @@ namespace Paws.Core
                 case TrickPhase.Extra:
                     int others = order.Count - 1; while (Trick.Given < others && Trick.Clock >= TrickTiming.ExtraFirst + TrickTiming.ExtraEach * Trick.Given) Take(order[(order.IndexOf(Trick.From) + ++Trick.Given) % order.Count]);
                     if (Trick.Clock >= TrickTiming.ExtraFirst + TrickTiming.ExtraEach * (others - 1) + TrickTiming.ExtraAfter) { Trick.End(); Next(true); } break;
+                case TrickPhase.Stick: if (Trick.Clock >= TrickTiming.StickSeconds) { Trick.End(); Next(true); } break;   // 没人贴
                 case TrickPhase.Choose: if (Trick.Clock >= TrickTiming.ChooseSeconds) Choose(Trick.From, order[(order.IndexOf(Trick.From) + 1 + random.Next(order.Count - 1)) % order.Count]); break;
                 case TrickPhase.Pick: if (Trick.Clock >= TrickTiming.PickSeconds) { var h = hands[Trick.From].Hand; Pick(Trick.Target, h[random.Next(h.Count)].Id); } break;
                 case TrickPhase.Show:
@@ -209,6 +216,7 @@ namespace Paws.Core
 
         void OnPlayed(int seat, CardItem c)
         {
+            bool stuck = Sticking; Sticker = stuck ? seat : -1; if (stuck) { Turn = seat; Trick.End(); }   // 贴上来的人就当是刚出完牌，往下从他的下家轮
             table.Add(c); Number = c.Face.Number; Played?.Invoke(seat, c);
             if (hands[seat].Hand.Count == 0) { Win(seat); return; }   // 最后一张不管是什么牌，打出去就赢，效果不用走
             switch (c.Face.Kind)
@@ -216,6 +224,7 @@ namespace Paws.Core
                 case CardKind.Bell: Still(); Bell.Begin(seat); break;   // 铃响以前大家先收手，抢完再放开
                 case CardKind.Draw: Still(); Trick.Begin(TrickPhase.Choose, seat); break;   // 抽牌时手里的牌不能动，不然挑好的那张可能已经不在了
                 case CardKind.Extra: Trick.Begin(TrickPhase.Extra, seat); break;   // 发牌时大家的手照样能动，正是藏牌的好时候
+                case CardKind.Stick: Trick.Begin(TrickPhase.Stick, seat); break;
                 default: Next(true); break;
             }
         }
@@ -227,7 +236,7 @@ namespace Paws.Core
 
         void Next(bool played)
         {
-            idle = played ? 0 : idle + 1; if (idle >= order.Count * StuckLaps) { idle = 0; Number = 0; }
+            if (!played) Sticker = -1; idle = played ? 0 : idle + 1; if (idle >= order.Count * StuckLaps) { idle = 0; Number = 0; }
             Begin(After(Turn));
         }
         void Begin(int seat) { Turn = seat; clock = 0; Turns++; TurnBegan?.Invoke(seat); }
@@ -260,12 +269,12 @@ namespace Paws.Core
         public void Write(WireWriter w, bool waiting, List<(int Seat, bool Got)> drew, bool shuffled)
         {
             w.Byte((int)Phase).Seat(Sheriff).Seat(Turn).Byte(Number).Seat(Winner).Int(Turns).Float(clock).Bool(waiting).Byte(pile.Count).Byte(takenBy.Length); foreach (int t in takenBy) w.Seat(t);
-            w.Seat(Phase == RoundPhase.Roles ? -1 : sheriffSlot).Ids(table, true).Bool(shuffled).Byte(drew.Count); foreach (var d in drew) w.Seat(d.Seat).Bool(d.Got); Bell.Write(w); Trick.Write(w);   // 没翻开以前不说哪张是警长
+            w.Seat(Phase == RoundPhase.Roles ? -1 : sheriffSlot).Seat(Sticker).Ids(table, true).Bool(shuffled).Byte(drew.Count); foreach (var d in drew) w.Seat(d.Seat).Bool(d.Got); Bell.Write(w); Trick.Write(w);   // 没翻开以前不说哪张是警长
         }
         public void Read(WireReader r, CardBook book)
         {
             var phase = (RoundPhase)r.Pick((int)RoundPhase.Over); int turns = Turns; var before = (int[])takenBy.Clone(); int had = table.Count; Sheriff = r.Seat(); Turn = r.Seat(); Number = r.Byte(); Winner = r.Seat(); Turns = r.Int(); clock = r.Float(); held = r.Bool(); pile.Resize(r.Byte());
-            if (r.Byte() != takenBy.Length) throw new WireException("人数不对"); for (int i = 0; i < takenBy.Length; i++) takenBy[i] = r.Seat(); sheriffSlot = r.Seat(); book.Read(r, true, table); bool shuffled = r.Bool(); int n = r.Byte();
+            if (r.Byte() != takenBy.Length) throw new WireException("人数不对"); for (int i = 0; i < takenBy.Length; i++) takenBy[i] = r.Seat(); sheriffSlot = r.Seat(); Sticker = r.Seat(); book.Read(r, true, table); bool shuffled = r.Bool(); int n = r.Byte();
             for (int i = 0; i < takenBy.Length; i++) if (before[i] < 0 && takenBy[i] >= 0) RoleTaken?.Invoke(takenBy[i], i);
             if (table.Count > had || (shuffled && table.Count > 0 && n == 0)) Played?.Invoke(-1, table[table.Count - 1]); if (shuffled) Reshuffled?.Invoke();
             for (int i = 0; i < n; i++) { int seat = r.Seat(); bool got = r.Bool(); Drew?.Invoke(seat, got ? DrawPile.Blank : null); }   // 先读完再通知：没人听的时候，括号里的也不会读
@@ -287,6 +296,8 @@ namespace Paws.Core
         const double StuckOdds = 0.30;
         /// <summary>抽牌：选人想多久，挑牌想多久；选牌最少的那位的机会，其余时候随便选。</summary>
         const double ChooseMin = 1.1, ChooseMax = 2.4, PickMin = 1.2, PickMax = 2.6, Leader = .7;
+        /// <summary>贴牌：手里有同数字的，有时会贴；看清楚到动手要多久。故意慢一点，真人才抢得到。</summary>
+        const double StickOdds = .60, StickMin = 1.7, StickMax = 3.9;
 
         readonly RoundGame game; readonly int seat; readonly HandsPerformer hands; readonly Random random; double now, roleAt, actAt = -1, slapAt, trickAt; int turn = -1, bell; (int, TrickPhase) trick;
 
@@ -307,10 +318,17 @@ namespace Paws.Core
         /// <summary>打出抽牌时选谁、被选中时抽哪张。</summary>
         void Trick()
         {
-            hands.ToPlay = null; var t = game.Trick; bool choose = t.Phase == TrickPhase.Choose && t.From == seat, pick = t.Phase == TrickPhase.Pick && t.Target == seat; if (!choose && !pick) return;
+            var t = game.Trick; if (t.Phase == TrickPhase.Stick) { Stick(t); return; }
+            hands.ToPlay = null; bool choose = t.Phase == TrickPhase.Choose && t.From == seat, pick = t.Phase == TrickPhase.Pick && t.Target == seat; if (!choose && !pick) return;
             if (trick != (t.Count, t.Phase)) { trick = (t.Count, t.Phase); trickAt = choose ? Range(ChooseMin, ChooseMax) : Range(PickMin, PickMax); } if (t.Clock < trickAt) return;
             if (pick) { var his = game.Hands(t.From).Hand; if (his.Count > 0) game.Pick(seat, his[random.Next(his.Count)].Id); return; }
             var others = game.Seats.Where(s => s != seat).ToList(); int least = others.Min(s => game.Hands(s).Hand.Count); if (random.NextDouble() < Leader) others.RemoveAll(s => game.Hands(s).Hand.Count > least); game.Choose(seat, others[random.Next(others.Count)]);
+        }
+        /// <summary>有人打了贴牌：有同数字的就抢着贴一张。</summary>
+        void Stick(CardTrick t)
+        {
+            if (trick != (t.Count, t.Phase)) { trick = (t.Count, t.Phase); hands.ToPlay = null; trickAt = random.NextDouble() < StickOdds ? Range(StickMin, StickMax) : 99; }
+            var m = game.Hands(seat); if (t.Clock < trickAt || hands.ToPlay != null || m.Frozen || m.Hiding != null) return; hands.ToPlay = m.Hand.FirstOrDefault(c => game.Fits(seat, c)); if (hands.ToPlay == null) trickAt = 99;
         }
         void Slap()
         {

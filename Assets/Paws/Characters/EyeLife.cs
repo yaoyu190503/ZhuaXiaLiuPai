@@ -6,7 +6,8 @@ namespace Paws.Characters
 {
     /// <summary>
     /// 让眼睛活起来：时不时眨一下（偶尔连眨两下），看看桌上的人、桌子中间和自己的牌，视线停住时也有细小的抖动，往下看时眼皮跟着垂。
-    /// 看哪里全是随机的，不看任何人手上在做什么，所以盯着别人的眼睛猜不出谁在藏牌。只在自己电脑上演，不用联机同步。
+    /// 头真的会朝看的人转过去，别人一眼看得出他在看谁。
+    /// 没人管的时候看哪里全是随机的，不看任何人手上在做什么，所以盯着别人的眼睛猜不出谁在藏牌。真人看哪边由他自己的鼠标决定，见 Told；陪练警长在盯谁见 Focus。
     /// </summary>
     public sealed class EyeLife : MonoBehaviour, IGaze
     {
@@ -14,7 +15,8 @@ namespace Paws.Characters
         const float BlinkSeconds = .20f, BlinkMin = 1.8f, BlinkMax = 5.5f, Twice = .16f; // 眨一下多久；隔多久眨一次；连眨两下的机会
         const float HoldMin = .8f, HoldMax = 3.0f;                                       // 看一个地方停多久
         const float SideMost = 22, UpMost = 13, DownMost = 18, Snap = 30;                // 眼珠最多转多少度；转过去有多快
-        const float TurnSeconds = .17f, TurnShare = .34f, NodShare = .22f;                // 头跟过去有多快；头分担多少
+        const float TurnSeconds = .17f, TurnShare = .74f, NodShare = .50f;                // 头跟过去有多快；头分担多少，剩下的眼珠转
+        const float TurnMost = 60, NodUp = 12, NodDown = 20, FocusOdds = .88f;           // 头最多转多少度；盯人时有多少时间真看着他
         const float Company = 2.7f;                                                      // 多近的算同桌
 
         internal sealed class One { public Transform Ball, Up, Low; public float Side, Open, Lower, Slant, Yaw; public Vector2 Look; }
@@ -25,6 +27,9 @@ namespace Paws.Characters
         /// <summary>有几只眼睛。</summary>
         public int Count => Eyes.Count;
         public Transform Watch { get; set; }
+        public Transform Focus { get => focus; set { if (focus == value) return; focus = value; hold = 0; } } Transform focus;
+        public Vector2? Told { get; set; }
+        public Vector2 Toward { get { if (Told.HasValue) return Told.Value; var s = Bearing(); return new Vector2(s.x, -s.y); } }
         /// <summary>眼睛闭了多少，0 睁开，1 闭上。</summary>
         public float Shut { get; private set; }
         /// <summary>眼珠转了多少度，x 往自己右边，y 往上。</summary>
@@ -42,7 +47,8 @@ namespace Paws.Characters
         public void Advance(float dt)
         {
             if (rnd == null) rnd = new System.Random(GetInstanceID()); if (!started) { started = true; next = R(.4f, BlinkMax); Choose(); }
-            if ((hold -= dt) <= 0) { var was = Goal(); Choose(); if ((Goal() - was).magnitude > 14 && blink < 0 && R(0, 1) < .45f) blink = 0; } // 眼神大幅挪开时常常顺带眨一下
+            if (Told.HasValue) { hold = 0; aimAt = null; aim = Rig.Seat().TransformPoint(SeatMetrics.HeadCenter + Quaternion.Euler(Told.Value.y, Told.Value.x, 0) * new Vector3(0, 0, 2)); }
+            else if ((hold -= dt) <= 0) { var was = Goal(); Choose(); if ((Goal() - was).magnitude > 14 && blink < 0 && R(0, 1) < .45f) blink = 0; } // 眼神大幅挪开时常常顺带眨一下
             if ((jitter -= dt) <= 0) { jitter = R(.25f, 1.1f); tremble = new Vector2(R(-1.7f, 1.7f), R(-1.1f, 1.1f)); }
             var want = Watch != null ? Vector2.zero : Neck(); float vx = turning.x, vy = turning.y; Turn = new Vector2(Mathf.SmoothDamp(Turn.x, want.x, ref vx, TurnSeconds * Slow, 999, Mathf.Max(dt, 1e-4f)), Mathf.SmoothDamp(Turn.y, want.y, ref vy, TurnSeconds * Slow, 999, Mathf.Max(dt, 1e-4f))); turning = new Vector2(vx, vy);
             Gaze = Vector2.Lerp(Gaze, Goal() + tremble, 1 - Mathf.Exp(-dt * Snap / Slow));
@@ -73,15 +79,14 @@ namespace Paws.Characters
 
         void Choose()
         {
-            hold = R(HoldMin, HoldMax) * Slow; aimAt = null; var seat = Rig.Seat(); float r = R(0, 1); if (Watch != null) { if (r < .72f) { aimAt = Watch; return; } aim = Ahead(); return; }
+            hold = R(HoldMin, HoldMax) * Slow; aimAt = null; var seat = Rig.Seat(); float r = R(0, 1); if (Watch != null) { if (r < .72f) { aimAt = Watch; return; } aim = Ahead(); return; } if (focus != null && r < FocusOdds) { aimAt = focus; return; }
             var near = new List<Transform>(); foreach (var f in faces) if (f != Rig && f.Root != null && (f.Head.position - Rig.Head.position).sqrMagnitude < Company * Company) near.Add(f.Head);
             if (near.Count == 0) aim = Ahead(); else if (r < .55f) aimAt = near[rnd.Next(near.Count)]; else if (r < .72f) aim = seat.TransformPoint(new Vector3(R(-.25f, .25f), SeatMetrics.TableTop, SeatMetrics.SeatDistance + R(-.3f, .1f))); else if (r < .86f) aimAt = Rig.Anchor(RigAnchor.Fan); else aim = Ahead();
             Vector3 Ahead() => seat.TransformPoint(SeatMetrics.HeadCenter + new Vector3(R(-.75f, .75f), R(-.35f, .25f), 2));
         }
-        Vector2 Neck()
-        {
-            var d = Rig.Seat().InverseTransformPoint(aimAt != null ? aimAt.position : aim) - SeatMetrics.HeadCenter; float side = Mathf.Atan2(d.x, Mathf.Max(.05f, d.z)) * Mathf.Rad2Deg, up = Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; return new Vector2(Mathf.Clamp(side, -42, 42) * TurnShare, Mathf.Clamp(up, -22, 22) * NodShare);
-        }
+        /// <summary>要看的地方在座位的哪个方向，度，x 往右手边，y 往上。</summary>
+        Vector2 Bearing() { var d = Rig.Seat().InverseTransformPoint(aimAt != null ? aimAt.position : aim) - SeatMetrics.HeadCenter; return new Vector2(Mathf.Atan2(d.x, Mathf.Max(.05f, d.z)), Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude)) * Mathf.Rad2Deg; }
+        Vector2 Neck() { var b = Bearing(); return new Vector2(Mathf.Clamp(b.x * TurnShare, -TurnMost, TurnMost), Mathf.Clamp(b.y * NodShare, -NodDown, NodUp)); }
         /// <summary>要看的地方在头的哪个方向，度。</summary>
         Vector2 Goal()
         {

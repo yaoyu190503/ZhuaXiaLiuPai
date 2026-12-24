@@ -68,6 +68,18 @@ namespace Paws.Hands
         /// <summary>指人时食指、其余三指、拇指各弯多少度；食指伸长几倍，爪子短，伸长一点才看得出在指谁。</summary>
         public const float PointIndex = -9f, PointCurl = 138f, PointThumb = 62f, PointLong = 1.32f;
 
+        // ── 交接警徽 ──
+        /// <summary>从这一步开始算，秒：手摸到自己胸口的警徽、拿起来、伸到对方胸前、按着别好、手收回来。</summary>
+        public const float BadgeTake = .42f, BadgeLift = .56f, BadgeReach = 1.14f, BadgePin = 1.46f, BadgeHome = 2.08f;
+        /// <summary>手掌停在离对方胸口多远（指尖正好碰到）；别的时候往前按多少；伸长以后手放大几倍；手指弯多少。</summary>
+        public const float BadgeStop = .088f, BadgePress = .016f, BadgeBig = 1.18f, BadgeCurl = 26f;
+        /// <summary>警徽捏在掌心前面哪里（手掌坐标）。</summary>
+        public static readonly Vector3 BadgeGrip = new Vector3(0f, -.012f, .080f);
+        /// <summary>对方是自己时，警徽先递到眼前哪里（镜头坐标），再落到胸口。</summary>
+        public static readonly Vector3 BadgeShown = new Vector3(.015f, -.045f, .47f);
+        /// <summary>这时警徽比手指再靠近眼睛多少、高多少，不让手挡住。</summary>
+        public const float BadgeNear = .055f, BadgeUp = .030f;
+
         // ── 抢铃拍桌 ──
         /// <summary>按下空格多久手拍到桌面、停到什么时候、什么时候收回来。抬起多高再拍下去。</summary>
         public const float SlapDown = .085f, SlapHold = .50f, SlapBack = .90f, SlapHigh = .10f;
@@ -117,8 +129,6 @@ namespace Paws.Hands
         // ── 其他座位 ──
         /// <summary>头轻轻转动的幅度（度）。</summary>
         public const float HeadSway = 9f;
-        /// <summary>联机的真人转镜头时，别人看到他的头跟着转几成：左右、上下。</summary>
-        public const float SeenYaw = .8f, SeenPitch = .8f;
         /// <summary>慢放倍率，和网页一致。</summary>
         public const float SlowMotion = 0.35f;
     }

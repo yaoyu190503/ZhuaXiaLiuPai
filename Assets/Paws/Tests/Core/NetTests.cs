@@ -81,7 +81,7 @@ namespace Paws.Tests.Core
         // ================= 发牌 =================
         [Test] public void Deal_IsAWholeDeck_AndGuestsSeeOnlyTheirs()
         {
-            var d = TableDeal.Shuffle(5); var all = d.Hands.Values.SelectMany(x => x).Concat(d.Pile).ToList(); Assert.AreEqual(80, all.Count); Assert.AreEqual(80, all.Select(c => c.Id).Distinct().Count()); CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), all.Select(c => c.Face.ArtName));
+            var d = TableDeal.Shuffle(5); var all = d.Hands.Values.SelectMany(x => x).Concat(d.Pile).ToList(); Assert.AreEqual(90, all.Count); Assert.AreEqual(90, all.Select(c => c.Id).Distinct().Count()); CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), all.Select(c => c.Face.ArtName));
             var deck = CardCatalog.BuildDeck().ToDictionary(c => c.Id, c => c.Face.ArtName); Assert.Less(all.Count(c => deck[c.Id] == c.Face.ArtName), 25, "编号猜不出牌面");
             var w = new WireWriter(); d.Write(w, 2); var g = TableDeal.Read(new WireReader(w.ToArray()), 2); Assert.AreEqual(d.Pile.Count, g.Pile.Count); foreach (var h in g.Hands) { CollectionAssert.AreEqual(d.Hands[h.Key].Select(c => c.Id), h.Value.Select(c => c.Id)); if (h.Key == 2) CollectionAssert.AreEqual(d.Hands[2].Select(c => c.Face.ArtName), h.Value.Select(c => c.Face.ArtName)); else Assert.IsTrue(h.Value.All(c => !c.Known)); } Assert.IsTrue(g.Pile.All(c => !c.Known));
             Assert.Less(w.Count, 120, "别人的牌面一个字节都没发");
@@ -107,7 +107,7 @@ namespace Paws.Tests.Core
         }
         static void Run(Cable net, Desk[] all, float seconds, Action each = null) { const float dt = 1 / 60f; for (float t = 0; t < seconds; t += dt) { net.Now += dt; net.Poll(); foreach (var d in all) d.Frame(dt); each?.Invoke(); if (all[0].Round.Phase == RoundPhase.Over && all.All(d => d.Round.Phase == RoundPhase.Over)) break; } }
         static string Ids(IEnumerable<CardItem> c) => string.Join(",", c.Select(x => x.Id));
-        static void Same(Desk[] all, int deckSize = 80)
+        static void Same(Desk[] all, int deckSize = 90)
         {
             var h = all[0]; foreach (var g in all.Skip(1))
             {
@@ -115,7 +115,7 @@ namespace Paws.Tests.Core
                 foreach (int s in h.Hands.Keys) { Assert.AreEqual(Ids(h.Hands[s].Hand), Ids(g.Hands[s].Hand), "座位 " + s + " 的手牌，客人 " + g.Me); Assert.AreEqual(Ids(h.Hands[s].Hidden), Ids(g.Hands[s].Hidden)); Assert.AreEqual(Ids(h.Hands[s].Played), Ids(g.Hands[s].Played)); }
                 CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Face.ArtName), g.Hands[g.Me].Hand.Select(c => c.Face.ArtName), "自己的牌面"); Assert.IsTrue(g.Hands.Where(x => x.Key != g.Me).All(x => x.Value.Hand.Concat(x.Value.Hidden).All(c => !c.Known || g.Gave.Contains(c.Id))), "别人手里的牌看不出是什么"); CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Stamped), g.Hands[g.Me].Hand.Select(c => c.Stamped), "盖过的章");
             }
-            var deck = h.Hands.Values.SelectMany(x => x.Hand.Concat(x.Hidden)).Concat(h.Round.Table).Concat(h.Pile.Cards).ToList(); Assert.AreEqual(deckSize, deck.Count, "一张不多一张不少"); Assert.AreEqual(deckSize, deck.Select(c => c.Id).Distinct().Count()); if (deckSize == 80) CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), deck.Select(c => c.Face.ArtName));
+            var deck = h.Hands.Values.SelectMany(x => x.Hand.Concat(x.Hidden)).Concat(h.Round.Table).Concat(h.Pile.Cards).ToList(); Assert.AreEqual(deckSize, deck.Count, "一张不多一张不少"); Assert.AreEqual(deckSize, deck.Select(c => c.Id).Distinct().Count()); if (deckSize == 90) CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), deck.Select(c => c.Face.ArtName));
         }
 
         [TestCase(4, 0, 0)] [TestCase(4, .03, .01)] [TestCase(5, .08, .03)] [TestCase(6, .15, .08)]
@@ -154,7 +154,7 @@ namespace Paws.Tests.Core
         {
             var net = new Cable(1) { Lag = .08 }; var all = Table(net, 4, false, false); Run(net, all, 25); var host = all[0]; host.Sheriff.Closed = all[1].Sheriff.Closed = false; host.Sheriff.Appoint(1); Run(net, all, .5f); Assert.AreEqual(1, all[1].Sheriff.Sheriff); var m = host.Hands[0];
             m.BeginTouch(m.Hand[0].Id, m.Now); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(HandAction.Smoke, true, m.Now)); Run(net, all, 1.95f); Assert.IsTrue(all[1].Hands[0].IsCatchable, "客人看到的还在藏"); Assert.IsTrue(all[1].Sheriff.Blow(1)); Assert.AreEqual(SheriffPhase.Watching, all[1].Sheriff.Phase, "等房主说了算");
-            Run(net, all, .3f); Assert.AreEqual(SheriffPhase.Shout, all[1].Sheriff.Phase); Assert.IsTrue(all[1].Hands[1].Frozen); Run(net, all, 1.4f); Assert.AreEqual(SheriffPhase.Pointing, all[1].Sheriff.Phase); all[1].Sheriff.AimAt(0); Assert.AreEqual(0, all[1].Sheriff.Aim); Run(net, all, .3f); Assert.AreEqual(0, host.Sheriff.Aim); all[1].Sheriff.Accuse(0); Run(net, all, .3f); Assert.AreEqual(SheriffVerdict.Right, host.Sheriff.Verdict); Assert.AreEqual(SheriffVerdict.Right, all[1].Sheriff.Verdict); Run(net, all, 3); Assert.AreEqual(0, all[1].Sheriff.Sheriff, "警徽换人"); Same(all);
+            Run(net, all, .3f); Assert.AreEqual(SheriffPhase.Shout, all[1].Sheriff.Phase); Assert.IsTrue(all[1].Hands[1].Frozen); Run(net, all, 1.4f); Assert.AreEqual(SheriffPhase.Pointing, all[1].Sheriff.Phase); all[1].Sheriff.AimAt(0); Assert.AreEqual(0, all[1].Sheriff.Aim); Run(net, all, .3f); Assert.AreEqual(0, host.Sheriff.Aim); all[1].Sheriff.Accuse(0); Run(net, all, .3f); Assert.AreEqual(SheriffVerdict.Right, host.Sheriff.Verdict); Assert.AreEqual(SheriffVerdict.Right, all[1].Sheriff.Verdict); Run(net, all, 3); foreach (var d in all) { Assert.AreEqual(SheriffPhase.Passing, d.Sheriff.Phase, "两边都在看他别警徽"); Assert.AreEqual(1, d.Sheriff.Sheriff); } Assert.AreEqual(host.Sheriff.Clock, all[1].Sheriff.Clock, .25f, "动作差不多同时"); Run(net, all, 2.2f); foreach (var d in all) { Assert.AreEqual(0, d.Sheriff.Sheriff, "警徽换人"); Assert.AreEqual(SheriffPhase.Watching, d.Sheriff.Phase); } Same(all);
         }
         /// <summary>客人先拍，可他的消息因为延迟更晚才到房主那里：还是算他快。</summary>
         [Test] public void Bell_IsFair_WhateverTheLag([Values(0f, .12f, .28f)] float lag)
@@ -185,6 +185,20 @@ namespace Paws.Tests.Core
             Run(net, all, lag * 2 + .6f); foreach (var d in all) { Assert.AreEqual(TrickPhase.Choose, d.Round.Trick.Phase); Assert.AreEqual(1, d.Round.Trick.From); Assert.IsTrue(d.Hands[d.Me].Frozen); } Assert.IsFalse(all[2].Round.Choose(2, 1), "只有出牌的人能选"); Assert.IsTrue(all[1].Round.Choose(1, 2)); Run(net, all, lag * 2 + .1f); foreach (var d in all) { Assert.AreEqual(TrickPhase.Pick, d.Round.Trick.Phase); Assert.AreEqual(2, d.Round.Trick.Target); }
             var mine = all[1].Hands[1].Hand; int had = mine.Count, his = all[2].Hands[2].Hand.Count; var c3 = mine[2]; string face = c3.Face.ArtName; Assert.IsFalse(all[2].Hands[1].Hand[2].Known, "抽以前只看得到牌背"); Assert.IsTrue(all[2].Round.Pick(2, all[2].Hands[1].Hand[2].Id)); Run(net, all, lag * 2 + .1f);
             foreach (var d in all) { Assert.AreEqual(TrickPhase.Show, d.Round.Trick.Phase); Assert.AreEqual(c3.Id, d.Round.Trick.Card); Assert.AreEqual(had - 1, d.Hands[1].Hand.Count); Assert.AreEqual(his + 1, d.Hands[2].Hand.Count); } Assert.AreEqual(face, all[2].Hands[2].Hand.Last().Face.ArtName, "抽到的人看得到是哪张"); Assert.IsFalse(all[3].Hands[2].Hand.Last().Known, "旁边的人看不到"); Run(net, all, TrickTiming.ShowSeconds + 1); foreach (var d in all) { Assert.IsFalse(d.Round.Trick.On); Assert.IsFalse(d.Hands[d.Me].Frozen); } Same(all);
+        }
+        /// <summary>两位客人几乎同时贴：只有先到房主那里的算数，另一位的牌自己回到手里，三边看到的一样。</summary>
+        [Test] public void Stick_TwoGuestsAtOnce([Values(0f, .12f, .28f)] float lag)
+        {
+            Cable net; Desk[] all; CardItem stick = null; int from = 0, n = 0, a = 0, b = 0, tries = 0; CardItem Same(int s) => all[s].Hands[s].Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Normal && c.Face.Number == n);
+            while (true)
+            {
+                Assert.Less(++tries, 400, "一直没碰上合适的牌"); net = new Cable(1, 2, 3) { Lag = lag }; all = Table(net, 4, false, false); Run(net, all, 21); from = all[0].Round.Turn; if (from < 0 || all[0].Round.Busy != null) continue; var others = new[] { 1, 2, 3 }.Where(s => s != from).ToList(); a = others[0]; b = others[1];
+                stick = all[from].Hands[from].Hand.FirstOrDefault(c => { n = c.Face.Number; return c.Face.Kind == CardKind.Stick && all[from].Round.Fits(from, c) && Same(a) != null && Same(b) != null; }); if (stick != null && all[from].Hands[from].PlayNow(stick, all[from].Hands[from].Now)) break;
+            }
+            n = stick.Face.Number; Run(net, all, lag * 2 + .15f); foreach (var d in all) { Assert.IsTrue(d.Round.Sticking, "大家都知道能贴了"); Assert.AreEqual(n, d.Round.Number); } int[] had = all.Select(d => d.Hands[d.Me].Hand.Count).ToArray(); var late = Same(a); var quick = Same(b); int turns = all[0].Round.Turns;
+            Assert.IsTrue(all[b].Hands[b].PlayNow(quick, all[b].Hands[b].Now)); Run(net, all, .03f); bool both = all[a].Round.Sticking; if (both) Assert.IsTrue(all[a].Hands[a].PlayNow(late, all[a].Hands[a].Now), "还没听说别人贴了，自己这边先贴上"); if (lag > 0) Assert.IsTrue(both); Run(net, all, lag * 2 + .3f);
+            foreach (var d in all) { Assert.AreEqual(b, d.Round.Sticker); Assert.AreEqual(turns + 1, d.Round.Turns); Assert.AreEqual((b + 1) % 4, d.Round.Turn, "从贴上的人下家接着"); Assert.AreEqual(quick.Id, d.Round.Table.Last().Id); Assert.IsFalse(d.Round.Trick.On); }
+            Assert.AreEqual(had[a], all[a].Hands[a].Hand.Count, "晚一步的牌回到手里"); Assert.IsTrue(all[a].Hands[a].Hand.Any(c => c.Id == late.Id)); Assert.AreEqual(had[b] - 1, all[b].Hands[b].Hand.Count); NetTests.Same(all);
         }
         /// <summary>盖章的私账：客人自己那边也知道盖好了，能打出去。</summary>
         [Test] public void Stamp_ReachesTheGuest()

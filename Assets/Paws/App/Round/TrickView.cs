@@ -8,7 +8,7 @@ using Paws.Shared;
 namespace Paws.App
 {
     /// <summary>
-    /// 加单和抽牌的画面：谁打的、有什么效果；选人时的名单和圈；被选中时摊开的一排牌背。
+    /// 加单、抽牌、贴牌的画面：谁打的、有什么效果；选人时的名单和圈；被选中时摊开的一排牌背；谁能贴、还剩多久。
     /// 只负责显示和看鼠标指着什么，规则在 RoundGame 和 CardTrick。
     /// </summary>
     public sealed class TrickView
@@ -49,14 +49,23 @@ namespace Paws.App
         public void Changed(TrickPhase p)
         {
             hover = -1; bool from = T.From == dir.Me, to = T.Target == dir.Me; string who = p == TrickPhase.None ? "" : from ? "你" : S.ShortOf(T.From), whom = T.Target < 0 ? "" : to ? "你" : S.ShortOf(T.Target);
-            Show(panel, p != TrickPhase.None); Show(list, Choosing); Show(row, Picking); bool clock = p == TrickPhase.Choose || p == TrickPhase.Pick; Show(track.rectTransform, clock); Show(time.rectTransform, clock); back.color = p == TrickPhase.Extra ? FlowStyle.Green : FlowStyle.Plum; note.rectTransform.anchoredPosition = new Vector2(note.rectTransform.anchoredPosition.x, -(clock ? 56 : 60) - 19);
+            Show(panel, p != TrickPhase.None); Show(list, Choosing); Show(row, Picking); bool clock = p == TrickPhase.Choose || p == TrickPhase.Pick || p == TrickPhase.Stick; Show(track.rectTransform, clock); Show(time.rectTransform, clock); back.Paint(p == TrickPhase.Extra ? FlowStyle.Green : p == TrickPhase.Stick ? Teal : FlowStyle.Plum, FlowStyle.Ink); note.rectTransform.anchoredPosition = new Vector2(note.rectTransform.anchoredPosition.x, -(clock ? 56 : 60) - 19);
             switch (p)
             {
                 case TrickPhase.Extra: Put(title, who + "打出了加单！"); Put(note, from ? "其他人每人摸 1 张，你不用摸" : "除了" + who + "，每人摸 1 张，你也要摸"); break;
                 case TrickPhase.Choose: Put(title, from ? "选一个人" : who + "打出了抽牌！"); Put(note, from ? "点那只动物，或按数字键，让他从你手里抽走 1 张" : "正在选人，选中谁，谁就从他手里抽走 1 张"); break;
                 case TrickPhase.Pick: Put(title, to ? who + "选了你！" : who + (from ? "选了" : " 选了 ") + whom); Put(note, to ? "从他手里挑 1 张，点下面的牌背" : from ? whom + "正在挑你的牌…" : whom + "正在从他手里挑 1 张…"); if (to) Lay(); break;
                 case TrickPhase.Show: Put(title, whom + "抽走了 1 张"); Put(note, Result()); break;
+                case TrickPhase.Stick: Sticking(); break;
             }
+        }
+        /// <summary>贴牌的底色，和牌面一样是青色。</summary>
+        static readonly Color Teal = new Color(.090f, .376f, .416f);
+        /// <summary>等人贴的时候：自己手里有就催一下，只有自己看得到这句。</summary>
+        void Sticking()
+        {
+            int n = dir.Game.Number; bool can = dir.Game.CanPlay(dir.Me); string who = T.From == dir.Me ? "你" : S.ShortOf(T.From);
+            Put(title, can ? "你有 " + n + "，快贴！" : who + "打出了贴牌！"); Put(note, can ? "把 " + n + " 拖上去，再从你的下家接着出" : "谁有 " + n + "，都能马上再贴 1 张"); back.Paint(Teal, can ? FlowStyle.Lamp : FlowStyle.Ink);
         }
         /// <summary>抽走的是哪张，只有给的人和拿的人看得到名字。</summary>
         string Result()
@@ -80,7 +89,7 @@ namespace Paws.App
         /// <summary>calm：警长没在抓人。加单发牌时可能被哨声打断，先收起来。</summary>
         public void Refresh(float dt, bool calm)
         {
-            var p = T.Phase; Show(panel, p != TrickPhase.None && calm); if (p == TrickPhase.None) { Show(ring.rectTransform, false); return; } if (p == TrickPhase.Show) Put(note, Result()); if (Picking && ids.Count != dir.Game.Hands(T.From).Hand.Count) Lay();   // 联机时他的手牌可能晚一点才到
+            var p = T.Phase; Show(panel, p != TrickPhase.None && calm); if (p == TrickPhase.None) { Show(ring.rectTransform, false); return; } if (p == TrickPhase.Show) Put(note, Result()); if (p == TrickPhase.Stick) Sticking(); if (Picking && ids.Count != dir.Game.Hands(T.From).Hand.Count) Lay();   // 联机时他的手牌可能晚一点才到
             if (time.gameObject.activeSelf) { time.rectTransform.localScale = new Vector3(T.Left, 1, 1); time.color = T.Left < .3f ? FlowStyle.Brick : FlowStyle.Lamp; }
             if (Choosing) foreach (var c in chips) c.Face.color = c.Seat == hover ? FlowStyle.Lamp : FlowStyle.Cream;
             if (Picking) for (int i = 0; i < cards.Count; i++) { var c = cards[i]; float to = -CardHeight / 2 + (i == hover ? Raise : 0), k = dt <= 0 ? 1 : 1 - Mathf.Exp(-dt * 22); c.anchoredPosition = new Vector2(c.anchoredPosition.x, Mathf.Lerp(c.anchoredPosition.y, to, k)); }

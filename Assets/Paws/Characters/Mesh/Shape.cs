@@ -228,18 +228,22 @@ namespace Paws.Characters
         }
 
         /// <summary>变成 Mesh。inks 按子网格顺序列出用到的颜色。</summary>
-        public Mesh ToMesh(string name, out Ink[] inks)
+        MeshPack pack; Vector3[] at, up; BoneWeight[] tied; List<Vector3[]> moves;
+        /// <summary>做网格里费时间的那一半：去掉没用到的点、排好顺序、算好跟哪根骨头。后台线程就能做，ToMesh 只剩装进去。</summary>
+        public Shape Pack()
         {
-            // 去掉没用到的点
-            var map = new int[V.Count]; for (int i = 0; i < map.Length; i++) map[i] = -1; var v = new List<Vector3>(); var n = new List<Vector3>(); var used = new List<Ink>(); var subs = new List<int[]>();
+            var map = new int[V.Count]; for (int i = 0; i < map.Length; i++) map[i] = -1; var v = new List<Vector3>(); var n = new List<Vector3>(); pack = new MeshPack();
             for (int c = 0; c < Inks; c++)
             {
-                if (tris[c].Count == 0) continue; var t = tris[c].ToArray(); used.Add((Ink)c); subs.Add(t);
-                for (int i = 0; i < t.Length; i++) { int k = t[i]; if (map[k] < 0) { map[k] = v.Count; v.Add(V[k]); n.Add(N[k]); } t[i] = map[k]; }
+                if (tris[c].Count == 0) continue; var t = tris[c].ToArray(); for (int i = 0; i < t.Length; i++) { int k = t[i]; if (map[k] < 0) { map[k] = v.Count; v.Add(V[k]); n.Add(N[k]); } t[i] = map[k]; } pack.Add((Ink)c, t);
             }
-            var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.SetVertices(v); m.SetNormals(n); m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateBounds(); if (Bones != null) { m.boneWeights = v.ConvertAll(p => Bones.Of(p)).ToArray(); m.bindposes = Bones.Binds; }
-            if (Poses != null) for (int p = 0; p < Poses.Count; p++) { var d = new Vector3[v.Count]; for (int i = 0; i < map.Length; i++) if (map[i] >= 0) d[map[i]] = Poses[p][i] - V[i]; m.AddBlendShapeFrame("pose" + p, 100, d, null, null); } inks = used.ToArray(); return m;
+            at = v.ToArray(); up = n.ToArray(); pack.Close(at); if (Bones != null) { tied = new BoneWeight[at.Length]; for (int i = 0; i < at.Length; i++) tied[i] = Bones.Of(at[i]); }
+            if (Poses != null) { moves = new List<Vector3[]>(); foreach (var pose in Poses) { var d = new Vector3[at.Length]; for (int i = 0; i < map.Length; i++) if (map[i] >= 0) d[map[i]] = pose[i] - V[i]; moves.Add(d); } } return this;
+        }
+        public Mesh ToMesh(string name, out Ink[] inks)
+        {
+            if (pack == null) Pack(); var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetVertices(at); m.SetNormals(up); pack.Into(m); if (tied != null) { m.boneWeights = tied; m.bindposes = Bones.Binds; }
+            if (moves != null) for (int p = 0; p < moves.Count; p++) m.AddBlendShapeFrame("pose" + p, 100, moves[p], null, null); inks = pack.Used.ToArray(); pack = null; at = up = null; tied = null; moves = null; return m;
         }
     }
 }

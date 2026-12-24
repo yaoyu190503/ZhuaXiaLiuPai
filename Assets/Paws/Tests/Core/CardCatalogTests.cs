@@ -7,12 +7,12 @@ namespace Paws.Tests.Core
 {
     public class CardCatalogTests
     {
-        [Test] public void FortyFaces_AllDifferent() { var f = CardCatalog.AllFaces(); Assert.AreEqual(40, f.Count); Assert.AreEqual(40, f.Select(x => x.ArtName).Distinct().Count()); }
-        [Test] public void Deck_Is80_WithPlannedCounts()
+        [Test] public void FiftyFaces_AllDifferent() { var f = CardCatalog.AllFaces(); Assert.AreEqual(50, f.Count); Assert.AreEqual(50, f.Select(x => x.ArtName).Distinct().Count()); }
+        [Test] public void Deck_Is90_WithPlannedCounts()
         {
             var d = CardCatalog.BuildDeck(); int N(CardKind k) => d.Count(c => c.Face.Kind == k);
-            Assert.AreEqual(CardCatalog.DeckSize, d.Count); Assert.AreEqual(80, d.Select(c => c.Id).Distinct().Count());
-            Assert.AreEqual(new[] { 50, 10, 10, 6, 4 }, new[] { N(CardKind.Normal), N(CardKind.Ledger), N(CardKind.Bell), N(CardKind.Extra), N(CardKind.Draw) });
+            Assert.AreEqual(CardCatalog.DeckSize, d.Count); Assert.AreEqual(90, d.Select(c => c.Id).Distinct().Count());
+            Assert.AreEqual(new[] { 50, 10, 10, 6, 4, 10 }, new[] { N(CardKind.Normal), N(CardKind.Ledger), N(CardKind.Bell), N(CardKind.Extra), N(CardKind.Draw), N(CardKind.Stick) });
         }
         [Test] public void Seats_FaceTableCentre([Values(4, 5, 6)] int n)
         {

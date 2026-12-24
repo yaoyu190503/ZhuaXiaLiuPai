@@ -31,6 +31,7 @@ namespace Paws.App
         public Transform TableRoot => table.Root;
         public SheriffDirector Sheriff { get; private set; }
         public Camera Cam { get; private set; }
+        public ICharacterRig RigOf(int seat) => hands[seat].Setup.Rig;
         /// <summary>陪练要不要自己打。截图时关掉。</summary>
         public bool AutoPlay = true;
         public int Me { get; private set; }
@@ -88,10 +89,10 @@ namespace Paws.App
         /// <summary>本人按了空格。没到时候就提醒一句。</summary>
         public bool Slap() { if (Game.Slap(Me) > 0) return true; if (Game.Bell.TimeOf(Me) < 0) View.Bell.Scold(); return false; }
 
-        // ---- 加单、抽牌 ----
+        // ---- 加单、抽牌、贴牌 ----
         void Tricked(TrickPhase p)
         {
-            View.Trick.Changed(p); var t = Game.Trick; if (p == TrickPhase.Extra || p == TrickPhase.Choose) MusicPlayer.Duck(.55f, 1.2f); if (p == TrickPhase.Pick) Sound(false, 0, .6f); if (p != TrickPhase.Show || t.Card == 0) return;
+            View.Trick.Changed(p); var t = Game.Trick; if (p == TrickPhase.Extra || p == TrickPhase.Choose || p == TrickPhase.Stick) MusicPlayer.Duck(.55f, 1.2f); if (p == TrickPhase.Pick) Sound(false, 0, .6f); if (p != TrickPhase.Show || t.Card == 0) return;
             hands[t.Target].Fan.Expect(t.Card, hands[t.From].Fan.WhereIs(t.Card)); Sound(false, .05f); Sound(false, HandsTuning.TakeWait + HandsTuning.DrawSeconds * .8f, .7f);   // 牌从他手里飞到另一位手里
         }
         /// <summary>选人时伸手指着谁：本人指着鼠标下的那位，选定以后一直指到牌被抽走。没有是 -1。</summary>
@@ -140,7 +141,7 @@ namespace Paws.App
         }
         public void Refresh(float dt)
         {
-            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(Me, c) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt);
+            var fan = hands[Me].Fan; bool mine = MyTurn || Game.Sticking && Game.CanPlay(Me); if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(Me, c) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt);
         }
         void Cues(AudioClip clip, float after, float volume, float pitch = 1) => cues.Add(new Cue { At = clock + after, Clip = clip, Volume = volume, Pitch = pitch });
         void Sound(bool isDown, float after, float volume = 1) => cues.Add(new Cue { At = clock + after, Down = isDown, Volume = volume, Pitch = .94f + .12f * (float)random.NextDouble() });

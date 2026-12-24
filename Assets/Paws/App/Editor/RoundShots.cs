@@ -14,7 +14,7 @@ namespace Paws.App.Editor
         static RoundGame G(TableScene t) => t.Round.Game;
         static HandsController H(TableScene t, int seat) => (HandsController)t.Hands[seat];
         static TableScene Make(int seats, int seed = 20261224) { var t = new GameObject("Table").AddComponent<TableScene>(); var s = TableSession.Default(seats); s.FullRound = true; s.Seed = seed; t.Build(s); t.Cam.Camera.aspect = 16f / 9; foreach (HandsController h in t.Hands) h.AutoPerform = false; t.Round.AutoPlay = false; Run(t, .9f); return t; }
-        static void Run(TableScene t, float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { t.Sheriff.Advance(Dt); t.Round.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Round.Refresh(Dt); } t.PileView.Refresh(); t.Sheriff.View.Refresh(Dt); }
+        static void Run(TableScene t, float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { t.Sheriff.Advance(Dt); t.Round.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Sheriff.MoveBadge(Dt); t.Round.Refresh(Dt); } t.PileView.Refresh(); t.Sheriff.View.Refresh(Dt); }
         /// <summary>抽好身份，让 sheriff 号座位当警长。</summary>
         static TableScene Open(int seats, int sheriff, float after = 0)
         {
@@ -39,6 +39,11 @@ namespace Paws.App.Editor
         static TableScene Trick(int seats, int from, CardKind kind) { for (; ; ) { var t = Open(seats, from); var m = H(t, from).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == kind); if (c == null) { Object.DestroyImmediate(t.gameObject); shift++; continue; } shift = 0; m.PlayNow(c, m.Now); Run(t, .75f); return t; } }
         [PawsShot("round_i_extra")] static Camera ExtraOther() { var t = Trick(4, 2, CardKind.Extra); Run(t, .75f); return Cam(t); }
         [PawsShot("round_i_extra6")] static Camera ExtraMine() { var t = Trick(6, 0, CardKind.Extra); Run(t, 1.1f); return Cam(t); }
+        /// <summary>me 手里有没有同数字的，都摆出来看。</summary>
+        static TableScene Stick(int seats, int from, bool mine) { for (int k = 0; ; k += 3) { shift = k; var t = Trick(seats, from, CardKind.Stick); bool have = H(t, 0).Model.Hand.Any(c => c.Face.Number == G(t).Number && c.Face.Kind == CardKind.Normal); if (have == mine) return t; Object.DestroyImmediate(t.gameObject); } }
+        [PawsShot("round_k_stick_can")] static Camera StickCan() { var t = Stick(4, 1, true); Run(t, .5f); return Cam(t); }
+        [PawsShot("round_k_stick_wait6")] static Camera StickWait() { var t = Stick(6, 2, false); Run(t, .5f); return Cam(t); }
+        [PawsShot("round_k_stuck")] static Camera Stuck() { var t = Stick(4, 1, true); Run(t, .3f); var m = H(t, 0).Model; m.PlayNow(m.Hand.First(c => c.Face.Number == G(t).Number && c.Face.Kind == CardKind.Normal), m.Now); Run(t, .8f); return Cam(t); }
         [PawsShot("round_i_choose")] static Camera Choose() { var t = Trick(4, 0, CardKind.Draw); t.Round.View.Trick.Hover = 2; Run(t, .5f); return Cam(t); }
         [PawsShot("round_i_choose6")] static Camera Choose6() { var t = Trick(6, 0, CardKind.Draw); t.Round.View.Trick.Hover = 4; Run(t, .5f); return Cam(t); }
         [PawsShot("round_i_chosen")] static Camera Chosen() { var t = Trick(5, 0, CardKind.Draw); G(t).Choose(0, 3); Run(t, .6f); return Cam(t); }
@@ -79,6 +84,12 @@ namespace Paws.App.Editor
             var t = Open(5, 1); for (int i = 0; i < 9; i++) Play(t, 0, .5f); Cam(t).enabled = false; H(t, 0).Setup.Rig.SetFirstPerson(false); H(t, 0).ShowPublic(true);
             var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = new Vector3(.25f, 1.50f, -.55f); c.transform.LookAt(new Vector3(0, .72f, .02f)); c.fieldOfView = 58; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.08f, .09f, .13f); return c;
         }
+        /// <summary>让这几个座位都只剩一张牌。</summary>
+        static Camera LastOne(int seats, int sheriff, params int[] who) { var t = Open(seats, sheriff); foreach (int s in who) { var m = H(t, s).Model; int to = Enumerable.Range(0, seats).First(x => !who.Contains(x)); while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, to).Model.Receive(c); } } Run(t, 1.6f); return Cam(t); }
+        [PawsShot("round_l_last_turn")] static Camera LastTurn() => LastOne(4, 2, 2);
+        [PawsShot("round_l_last_two")] static Camera LastTwo() => LastOne(4, 1, 2, 3);
+        [PawsShot("round_l_last_me")] static Camera LastMe() => LastOne(4, 0, 0);
+        [PawsShot("round_l_last_six")] static Camera LastSix() => LastOne(6, 4, 1, 4, 5);
         static Camera End(int sheriff) { var t = Open(4, sheriff); int s = sheriff; var m = H(t, s).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (s + 1) % 4).Model.Receive(c); } Run(t, .3f); if (G(t).Phase == RoundPhase.Play) m.PlayNow(m.Hand[0], m.Now); Run(t, .8f); return Cam(t); }
         [PawsShot("round_g_won")] static Camera Won() => End(0);
         [PawsShot("round_g_lost")] static Camera Lost() => End(2);

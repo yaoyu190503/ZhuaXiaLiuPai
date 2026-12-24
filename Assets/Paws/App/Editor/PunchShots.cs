@@ -11,7 +11,7 @@ namespace Paws.App.Editor
     {
         const float Dt = 1f / 60;
         static TableScene Make(int seats, params string[] animals) { var t = new GameObject("Table").AddComponent<TableScene>(); var s = TableSession.Default(seats); for (int i = 0; i < animals.Length; i++) s.Players[i + 1].AnimalId = animals[i]; t.Build(s); t.Cam.Camera.aspect = 16f / 9; foreach (HandsController h in t.Hands) h.AutoPerform = false; Run(t, .4f); return t; }
-        static void Run(TableScene t, float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { t.Sheriff.Advance(Dt); t.Punches.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Punches.Refresh(Dt); } t.Sheriff.View.Refresh(Dt); t.PileView.Refresh(); }
+        static void Run(TableScene t, float s) { for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { t.Sheriff.Advance(Dt); t.Punches.Advance(Dt); foreach (HandsController h in t.Hands) h.Advance(Dt); t.Sheriff.MoveBadge(Dt); t.Punches.Refresh(Dt); } t.Sheriff.View.Refresh(Dt); t.PileView.Refresh(); }
         static TableScene Hit(TableScene t, int from, int to, float time) { var m = ((HandsController)t.Hands[from]).Model; m.Punch(to, m.Now); Run(t, time); return t; }
         static Camera Look(TableScene t, float x, float y = 0) { ((Paws.World.SeatCameraView)t.Cam).LookNow(x, y); Run(t, .02f); return t.Cam.Camera; }
 

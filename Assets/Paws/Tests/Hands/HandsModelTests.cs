@@ -120,9 +120,9 @@ namespace Paws.Tests.Hands
                     case 6: m.BeginDrag(t); break;
                     case 7: m.EndTouch(r.Next(2) == 0, t, r.Next(5) == 0); break;
                     case 8: if (r.Next(4) == 0) { m.Freeze(t); m.Thaw(); } else m.Step(t); break;
-                    default: if (r.Next(60) == 0) { m.Reset(t); Assert.AreEqual(7, m.Hand.Count); Assert.AreEqual(73, pile.Count, "摸来的都还回去"); } else if (r.Next(25) == 0) { int n = m.Hand.Count; Assert.AreSame(m.Draw(pile), m.Hand[n]); } else if (r.Next(12) == 0) m.CancelAll(t); break;
+                    default: if (r.Next(60) == 0) { m.Reset(t); Assert.AreEqual(7, m.Hand.Count); Assert.AreEqual(83, pile.Count, "摸来的都还回去"); } else if (r.Next(25) == 0) { int n = m.Hand.Count; Assert.AreSame(m.Draw(pile), m.Hand[n]); } else if (r.Next(12) == 0) m.CancelAll(t); break;
                 }
-                Check(m); if (m.Falling != null) fell++; Assert.AreEqual(80, m.Total + pile.Count); Assert.That(m.Progress, Is.InRange(0f, 1f)); Assert.That(m.Meter, Is.InRange(0f, 1f)); _ = m.PhaseText + m.TipText + m.TopText();
+                Check(m); if (m.Falling != null) fell++; Assert.AreEqual(90, m.Total + pile.Count); Assert.That(m.Progress, Is.InRange(0f, 1f)); Assert.That(m.Meter, Is.InRange(0f, 1f)); _ = m.PhaseText + m.TipText + m.TopText();
                 if (m.Hand.Count == 0 && m.Hidden.Count > 0 && m.Played.Count == 0) Assert.Fail("把最后一张也藏了");
             }
             Assert.Greater(fell, 20);

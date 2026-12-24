@@ -7,6 +7,7 @@ using UnityEngine.InputSystem.LowLevel;
 using Paws.App;
 using Paws.Core;
 using Paws.Hands;
+using Paws.Shared;
 using Object = UnityEngine.Object;
 
 namespace Paws.Tests.App
@@ -37,8 +38,8 @@ namespace Paws.Tests.App
             Wait(.8f); Assert.AreEqual(SheriffPhase.Pointing, d.Game.Phase); Assert.IsTrue(Seen("Point")); Assert.IsFalse(Seen("Splash")); Assert.IsFalse(Seen("Ring"));
             d.View.OnScreen(who, out var mid, out var size); var cam = t.Cam.Camera; Point(cam.ViewportToScreenPoint(mid), false); Assert.AreEqual(who, d.Game.Aim); Assert.IsTrue(Seen("Ring")); Point(cam.ViewportToScreenPoint(mid - new Vector2(0, size.y * .5f)), false); Assert.AreEqual(who, d.Game.Aim);
             Wait(.5f); Pointed(who); Point(at, true); Point(at, false); Assert.AreEqual(SheriffVerdict.Right, d.Game.Verdict); Assert.IsTrue(Seen("Verdict")); Assert.AreEqual(1, d.CaughtRight);
-            Wait(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Assert.IsTrue(Panel); Assert.IsFalse(Seen("Ring")); var p = H(0).Setup.Rig.Arm(HandSide.Right).Fingers[0]; Assert.AreEqual(Vector3.one, p.localScale, "食指缩回来");
-            Assert.AreEqual(who, d.Game.Sheriff, "警徽交给被抓的人"); Assert.AreSame(t.Table.SeatRoot(who), t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge").parent); Tap(Key.F); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase, "交出去就不能再吹哨");
+            Wait(SheriffTiming.VerdictSeconds + .1f); Assert.AreEqual(SheriffPhase.Passing, d.Game.Phase); Assert.IsFalse(Seen("Ring")); Assert.IsFalse(Panel); Assert.AreEqual(0, d.Game.Sheriff, "别上去以前还是老警长"); Wait(SheriffTiming.PassSeconds); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase); Assert.IsTrue(Panel); var p = H(0).Setup.Rig.Arm(HandSide.Right).Fingers[0]; Assert.AreEqual(Vector3.one, p.localScale, "食指缩回来");
+            Assert.AreEqual(who, d.Game.Sheriff, "警徽交给被抓的人"); Wears(who); Tap(Key.F); Assert.AreEqual(SheriffPhase.Watching, d.Game.Phase, "交出去就不能再吹哨");
         }
 
         /// <summary>警长的食指真的朝着那个人，手臂不穿过自己的头。</summary>
@@ -64,14 +65,14 @@ namespace Paws.Tests.App
 
         [Test] public void Wrong_FliesACardFromThePile([Values(4, 5, 6)] int seats, [Values(false, true)] bool mine)
         {
-            Sit(seats, mine ? -1 : 2); int s = d.Game.Sheriff, left = 80 - seats * 7; string All() => string.Join("|", d.GetComponentsInChildren<UnityEngine.UI.Text>().Select(x => x.text)); Assert.AreEqual(left, t.Pile.Count); float high = t.PileView.Top.position.y;
+            Sit(seats, mine ? -1 : 2); int s = d.Game.Sheriff, left = 90 - seats * 7; string All() => string.Join("|", d.GetComponentsInChildren<UnityEngine.UI.Text>().Select(x => x.text)); Assert.AreEqual(left, t.Pile.Count); float high = t.PileView.Top.position.y;
             d.Game.Blow(s); Wait(SheriffTiming.ShoutSeconds + .05f); d.Game.Accuse(mine ? d.Others[0] : 0); t.PileView.Refresh(); Frame(); Assert.AreEqual(8, H(s).Model.Hand.Count); Assert.AreEqual(left - 1, t.Pile.Count); Assert.Less(t.PileView.Top.position.y, high); StringAssert.Contains(mine ? "罚你摸 1 张牌" : "警长罚摸 1 张牌", All());
             var card = H(s).Model.Hand[7]; Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, t.PileView.Top.position), .002f, "先停在牌堆上"); Wait(1.75f); Assert.AreEqual(SheriffPhase.Verdict, d.Game.Phase, "判完之前就到手"); Assert.Less(Vector3.Distance(H(s).Fan.PoseOf(card).position, H(s).Fan.PoseOf(H(s).Model.Hand[6]).position), .04f);
             Assert.AreEqual(mine, H(s).Fan.Root.GetComponentsInChildren<Transform>().Any(x => x.name == "Card_" + card.Face.ArtName), "别人的牌连名字都不带牌面"); H(s).ResetHands(); Wait(.1f); Assert.AreEqual(7, H(s).Model.Hand.Count); Assert.AreEqual(left, t.Pile.Count); Assert.AreEqual(7, H(s).Fan.Root.Cast<Transform>().Count(x => x.gameObject.activeSelf), "还回去的牌不留在手上");
         }
         [Test] public void DrawPile_StandsClear([Values(4, 5, 6)] int seats)
         {
-            Sit(seats); var mine = t.PileView.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }); Assert.That(mine.min.y, Is.InRange(.7215f, .7245f), "落在圆垫上"); Assert.Less(mine.size.y, .035f);
+            Sit(seats); var mine = t.PileView.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }); Assert.That(mine.min.y, Is.InRange(.7215f, .7245f), "落在圆垫上"); Assert.Less(mine.size.y, .040f);
             for (int i = 0; i < seats; i++) foreach (var r in t.Table.SeatRoot(i).GetComponentsInChildren<Renderer>().Where(r => r.transform.IsChildOf(t.Table.SeatRoot(i).Find("NamePlate")) || r.name.StartsWith("Star") || r.name == "Rim")) Assert.IsFalse(r.bounds.Intersects(mine), "挡住了铭牌：" + r.name);
         }
 
@@ -91,11 +92,55 @@ namespace Paws.Tests.App
             Sit(4, 2); d.Game.Blow(2); d.Game.Step(2); string Tip() => d.GetComponentsInChildren<UnityEngine.UI.Text>().First(x => x.text.Contains("橘猫")).text;
             d.View.Refresh(Dt); StringAssert.Contains("正在指人", Tip()); d.Game.AimAt(0); d.View.Refresh(Dt); StringAssert.Contains("正指着你", Tip()); d.Game.AimAt(1); d.View.Refresh(Dt); StringAssert.Contains("正在指人", Tip());
         }
-        [Test] public void Badge_StandsInFrontOfTheSheriff() { Sit(5); var b = t.GetComponentsInChildren<Transform>().First(x => x.name == "SheriffBadge"); Assert.AreSame(t.Table.SeatRoot(0), b.parent); Tap(Key.F2); Assert.AreEqual(1, d.Game.Sheriff); Assert.AreSame(t.Table.SeatRoot(1), b.parent); Tap(Key.F2); Assert.AreEqual(0, d.Game.Sheriff, "再按一下要回来"); }
+        /// <summary>警徽在他胸口，光环在他头顶。</summary>
+        void Wears(int seat)
+        {
+            var rig = H(seat).Setup.Rig; Assert.AreSame(rig.Anchor(RigAnchor.Badge), d.Badge.Star.parent); Assert.AreSame(rig.Anchor(RigAnchor.Halo), d.Badge.Halo.parent); Assert.Less(d.Badge.Star.localPosition.magnitude, 1e-4f); Assert.AreEqual(1, t.GetComponentsInChildren<Transform>().Count(x => x.name == "SheriffBadge")); Assert.AreEqual(1, t.GetComponentsInChildren<Transform>().Count(x => x.name == "SheriffHalo"));
+            var at = rig.Root.InverseTransformPoint(d.Badge.Star.position); Assert.That(at.y, Is.InRange(.88f, 1.0f), "在胸口"); Assert.Greater(at.z, .06f, "在身体前面"); var up = rig.Head.InverseTransformPoint(d.Badge.Halo.position); Assert.Greater(up.y, .12f, "在头顶上面"); Assert.Less(new Vector2(up.x, up.z).magnitude, .05f);
+        }
+        [Test] public void Badge_OnTheSheriffsChest_AndHalo() { Sit(5); Wears(0); Wait(1); Tap(Key.F2); Assert.AreEqual(1, d.Game.Sheriff); Wears(1); Wait(1); Wears(1); Assert.Less(Vector3.Distance(d.Badge.Halo.localScale, Vector3.one), .02f, "弹完就停在原来大小"); Tap(Key.F2); Assert.AreEqual(0, d.Game.Sheriff, "再按一下要回来"); Wears(0); }
+        /// <summary>戴着警徽的动物先被拆掉（换桌、退出时会有几帧这样），不能报错；再换一位警长，警徽重新出现。</summary>
+        [Test] public void Badge_SurvivesTheAnimalGoingAway()
+        {
+            Sit(4); Wears(0); Wait(.5f); Object.DestroyImmediate(H(0).Setup.Rig.Root.gameObject); for (int i = 0; i < 5; i++) d.MoveBadge(Dt); d.Badge.Show(false); d.Badge.Show(true); d.Badge.PlaceAt(0); d.MoveBadge(Dt); Assert.IsTrue(d.Badge.Star == null); d.Badge.PlaceAt(2); d.MoveBadge(Dt); Assert.AreSame(H(2).Setup.Rig.Anchor(RigAnchor.Badge), d.Badge.Star.parent); Assert.AreSame(H(2).Setup.Rig.Anchor(RigAnchor.Halo), d.Badge.Halo.parent);
+        }
+        /// <summary>交接：手摸到自己胸口，警徽跟着手走，指尖碰到对方胸口，别好了手再收回来。一路上警徽不跳。</summary>
+        [Test] public void Badge_IsHandedOver([Values(0, 1, 2)] int from, [Values(0, 2, 3)] int to)
+        {
+            if (from == to) return; Sit(4, from); Hide(to); Wait(1.2f); d.Game.Blow(from); Wait(SheriffTiming.ShoutSeconds + .1f); d.Game.Accuse(to); Assert.AreEqual(SheriffVerdict.Right, d.Game.Verdict); Wait(SheriffTiming.VerdictSeconds - .1f); Wears(from); while (d.Game.Phase != SheriffPhase.Passing) Frame();
+            var hand = H(from); Vector3 Tip() => hand.Fingertips; float worst = 0, near = 9, reach = 9; var was = d.Badge.Star.position; int frames = 0; bool worn = false;
+            while (d.Game.Phase == SheriffPhase.Passing)
+            {
+                Frame(); float c = d.Game.Clock; if (d.Game.Phase != SheriffPhase.Passing) break; frames++; var now = d.Badge.Star.position; worst = Mathf.Max(worst, Vector3.Distance(now, was)); was = now; foreach (HandsController h in t.Hands) Assert.IsTrue(h.Model.Frozen);
+                if (c < HandsTuning.BadgeLift) near = Mathf.Min(near, Vector3.Distance(Tip(), d.Badge.Chest(from).position)); if (c > HandsTuning.BadgeLift && c < HandsTuning.BadgeReach) Assert.Less(Vector3.Distance(now, Tip()), to == 0 ? .075f : .012f, "拿在手里");
+                if (to != 0) reach = Mathf.Min(reach, Vector3.Distance(Tip(), d.Badge.Chest(to).position)); else reach = Mathf.Min(reach, Vector3.Distance(Tip(), t.Cam.Camera.transform.TransformPoint(HandsTuning.BadgeShown))); if (c > HandsTuning.BadgePin + .05f) { worn = true; Wears(to); }
+            }
+            Assert.IsTrue(worn); Assert.Greater(frames, 120); Assert.Less(near, .05f, "手摸到自己的警徽"); Assert.Less(reach, .05f, "指尖碰到对方胸口"); Assert.Less(worst, .14f, "一帧里没有跳过去"); Assert.AreEqual(to, d.Game.Sheriff); Wears(to); Assert.IsNull(hand.Handing); Wait(.3f); Assert.AreEqual(Vector3.one, hand.Setup.Rig.Arm(HandSide.Right).Elbow.localScale, "手缩回原来的长度"); foreach (HandsController h in t.Hands) Assert.IsFalse(h.Model.Frozen);
+        }
+        /// <summary>别人看哪边，他的头和眼睛就真的朝着哪边：鼠标指着谁，就对着谁的脸。菜单打开时停在原处。</summary>
+        [Test] public void Heads_FaceWhatPeopleLookAt([Values(4, 5, 6)] int seats)
+        {
+            Sit(seats); var view = (Paws.World.SeatCameraView)t.Cam; var other = H(1); other.Setup.Remote = true; var head = other.Setup.Rig.Head; var life = other.Setup.Rig.Root.GetComponentInChildren<Paws.Characters.EyeLife>(); var seat = t.Table.SeatRoot(1); float widest = 0;
+            for (int to = 0; to < seats; to++)
+            {
+                if (to == 1) continue; var goal = t.Table.SeatRoot(to).TransformPoint(SeatMetrics.HeadCenter); var me = t.Table.SeatRoot(0); var same = me.TransformPoint(seat.InverseTransformPoint(goal));   // 让 1 号位的人去看 to：先换算成坐在 0 号位的人该看哪里
+                float x = 0, y = 0; for (int k = 0; k < 300; k++) { var v = t.Cam.Camera.WorldToViewportPoint(same); if (v.z < 0) v = new Vector3(same.x > 0 ? 1 : 0, .5f, 1); x += (Mathf.Clamp(v.x * 2 - 1, -1, 1) - x) * .15f; y += (Mathf.Clamp(v.y * 2 - 1, -1, 1) - y) * .15f; view.LookNow(x, y); }   // 鼠标一直追着那张脸，直到停住
+                var want = Quaternion.LookRotation(same - t.Cam.Camera.transform.position).eulerAngles; float yaw = Mathf.DeltaAngle(0, (Quaternion.Inverse(me.rotation) * Quaternion.Euler(want)).eulerAngles.y); Assert.AreEqual(yaw, view.Gaze.x, 3f, "鼠标指着他的脸，就是在看他");
+                other.Seen = new SeatPose { Person = true, Eyes = true, Yaw = view.Gaze.x, Pitch = view.Gaze.y }; for (int i = 0; i < 90; i++) { life.Advance(Dt); other.Advance(Dt); }
+                float turned = Mathf.DeltaAngle(0, (Quaternion.Inverse(seat.rotation) * head.rotation).eulerAngles.y); Assert.AreEqual(yaw * .74f, turned, 6f, $"头朝着 {to} 号位"); widest = Mathf.Max(widest, Mathf.Abs(turned)); Assert.AreEqual(yaw, turned + life.Gaze.x, 9f, "加上眼珠，正好对着他");
+            }
+            Assert.Greater(widest, 28f, "看旁边的人时，头转得一眼看得出来"); view.InputBlocked = true; var was = view.Gaze; view.Step(mouse, .1f); Assert.AreEqual(was, view.Gaze);
+        }
+        /// <summary>陪练警长盯着谁，头就转向谁；看出有人藏牌以后一直盯着他，直到吹哨。</summary>
+        [Test] public void BotSheriff_StaresAtSomeone()
+        {
+            Sit(4, 2); var life = H(2).Setup.Rig.Root.GetComponentInChildren<Paws.Characters.EyeLife>(); var stared = new System.Collections.Generic.HashSet<Transform>(); for (int i = 0; i < 1200; i++) { Frame(); if (life.Focus != null) stared.Add(life.Focus); }
+            Assert.AreEqual(3, stared.Count, "三个人轮着看"); Assert.IsFalse(stared.Contains(H(2).Setup.Rig.Head)); for (int s = 0; s < 4; s++) if (s != 2) { var e = H(s).Setup.Rig.Root.GetComponentInChildren<Paws.Characters.EyeLife>(true); if (e != null) Assert.IsNull(e.Focus, "只有警长在盯人"); }
+        }
         [Test] public void Caught_MakesMeTheSheriff()
         {
             Sit(4, 2); Hide(0); Wait(1.2f); d.Game.Blow(2); d.Game.Step(2); d.Game.Accuse(0); d.View.Refresh(Dt); Assert.IsTrue(d.GetComponentsInChildren<UnityEngine.UI.Text>().Any(x => x.text.Contains("收回你手里，警徽归你"))); Wait(SheriffTiming.VerdictSeconds + .1f);
-            Assert.AreEqual(0, d.Game.Sheriff); Assert.AreEqual(7, H(0).Model.Hand.Count); Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase, "接过警徽马上能吹哨");
+            Assert.AreEqual(SheriffPhase.Passing, d.Game.Phase); Assert.IsTrue(d.GetComponentsInChildren<UnityEngine.UI.Text>().Any(x => x.text == "你当警长了")); Wait(SheriffTiming.PassSeconds); Assert.AreEqual(0, d.Game.Sheriff); Assert.AreEqual(7, H(0).Model.Hand.Count); Tap(Key.F); Assert.AreEqual(SheriffPhase.Shout, d.Game.Phase, "接过警徽马上能吹哨");
         }
 
         /// <summary>背景音乐：长度、响度、左右声道、首尾接得上。</summary>

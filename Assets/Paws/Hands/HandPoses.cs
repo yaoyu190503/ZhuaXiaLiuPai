@@ -109,6 +109,16 @@ namespace Paws.Hands
             var from = SeatMetrics.Shoulder; var d = (target - from).normalized; var cock = from + PunchAim(target) * HandsTuning.PunchCock + HandsTuning.PunchOut; var pos = Vector3.Lerp(cock, target - d * HandsTuning.PunchStop, out01); Toward(target, out float cross); pos.y += HandsTuning.PunchOver * cross * 4 * out01 * (1 - out01); return new HandPose(pos, d, V(.20f, 1, 0), V(.80f, -.60f, -.05f), HandsTuning.FistCurl);
         }
 
+        /// <summary>手按在自己胸口的警徽上：手心朝里，指尖斜着往上。chest 是警徽的位置。</summary>
+        public static HandPose OnChest(Vector3 chest) => new HandPose(chest + V(.020f, -.052f, .044f), V(-.30f, .92f, -.10f), V(.10f, .12f, .98f), V(.92f, -.36f, .10f), HandsTuning.BadgeCurl);
+        /// <summary>递东西时大臂朝哪边。比揍人低，从胸前过去，不挡住自己的脸。</summary>
+        public static Vector3 GiveAim(Vector3 target) { Toward(target, out float cross); return Vector3.Slerp((target - SeatMetrics.Shoulder).normalized + V(0, .06f, 0), V(-.20f, .10f, .97f), cross).normalized; }
+        /// <summary>把警徽递出去：out01 是伸出去的程度，1 是指尖碰到 target。路线和揍人一样，从自己的牌上面过去。</summary>
+        public static HandPose Give(Vector3 target, float out01)
+        {
+            var from = SeatMetrics.Shoulder; var d = (target - from).normalized; var cock = from + GiveAim(target) * HandsTuning.PunchCock + HandsTuning.PunchOut; var pos = Vector3.Lerp(cock, target - d * HandsTuning.BadgeStop, out01); pos.y += HandsTuning.PunchOver * .5f * 4 * out01 * (1 - out01); return new HandPose(pos, d, V(.20f, 1, 0), V(.80f, -.60f, -.05f), HandsTuning.BadgeCurl);
+        }
+
         /// <summary>自己镜头里，指人的手往画面中间挪多少。</summary>
         public static Vector3 PointOwnShift(Vector3 target) { var d = Toward(target, out _); return (Turned(d, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg * HandsTuning.PointOwnTurn) - d) * HandsTuning.PointReach; }
 

@@ -4,7 +4,8 @@ using Paws.Core;
 
 namespace Paws.Shared
 {
-    public enum RigAnchor { Eye, Mouth, Chin, NapeLeft, NapeRight, ChestPocket, Fan }
+    /// <summary>身上的几个点。Badge 是胸口别警徽的地方，+Z 朝外；Halo 在头顶上面，跟着头转。</summary>
+    public enum RigAnchor { Eye, Mouth, Chin, NapeLeft, NapeRight, ChestPocket, Fan, Badge, Halo }
 
     /// <summary>
     /// 一条手臂。动作组只转动 Shoulder、Elbow、Wrist 和手指，不改长度。
@@ -38,6 +39,12 @@ namespace Paws.Shared
     public interface IGaze
     {
         Transform Watch { get; set; }
+        /// <summary>坐在桌上时盯着谁，头也跟着转过去。陪练警长用。null 是随便看。</summary>
+        Transform Focus { get; set; }
+        /// <summary>别的电脑告诉我他正看着哪个方向（座位坐标系，度，x 往他右手边，y 往下），头和眼睛都照着来。null 是自己找地方看。</summary>
+        Vector2? Told { get; set; }
+        /// <summary>现在看着哪个方向，和 Told 一样的量法。</summary>
+        Vector2 Toward { get; }
         /// <summary>看人时头想跟着转多少度，x 往自己右边，y 往上。管头的人自己加上去。</summary>
         Vector2 Turn { get; }
     }
@@ -71,6 +78,8 @@ namespace Paws.Shared
         ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex, AnimalLook look = null);
         /// <summary>先在后台把费时间的部分算好，画面不会卡。完成以后再 Create 就很快；没等它完成就 Create 也行，会等一下。</summary>
         Task Warm(string animalId, AnimalLook look = null);
+        /// <summary>接下来可能会用到这些，按先后趁空备好，不急。再叫一次就换成新名单，给 null 是不用备了。</summary>
+        void Ahead(System.Collections.Generic.IEnumerable<(string Id, AnimalLook Look)> who);
     }
 
     /// <summary>环境组实现。换人数时重新排座位，座位物体沿用 SeatMetrics.Seat 的位置。</summary>

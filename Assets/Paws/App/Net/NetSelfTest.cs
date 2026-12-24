@@ -133,12 +133,14 @@ namespace Paws.App
             {
                 yield return Calm(); yield return Until("手空着", () => !thief.Frozen && thief.Touch == null && !T.Round.Paused, 20); var c = thief.Hand[1]; thief.BeginTouch(c.Id, thief.Now); thief.EndTouch(false, thief.Now); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.D));
                 yield return Until("被哨声打断", () => law.Phase == SheriffPhase.Shout, 4); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Shot("被抓现场");
+                var pal = T.Hands.Cast<HandsController>().First(h => h.Setup.Seat == 1); float Off() { var d = T.Table.SeatRoot(1).InverseTransformPoint(T.Table.SeatRoot(0).TransformPoint(SeatMetrics.HeadCenter)) - SeatMetrics.HeadCenter; return Mathf.Abs(Mathf.DeltaAngle(pal.Seen.Yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg)); }
+                yield return Until("朋友看着我，我这边他的头也朝着我", () => pal.Seen.Eyes && Off() < 16 && Mathf.Abs(Mathf.DeltaAngle(0, pal.Setup.Rig.Head.localEulerAngles.y)) > 18, 8); yield return Shot("朋友转头看我");
             }
             else
             {
                 yield return Until("看到房主在藏牌", () => thief.Hiding != null, 30); yield return Wait(.5f); Expect("能吹哨", law.CanBlow(Me)); yield return Tap(Key.F); yield return Until("哨响了", () => law.Phase == SheriffPhase.Shout, 3); yield return Until("可以指人", () => law.Phase == SheriffPhase.Pointing, 4); yield return Aim(() => T.Table.SeatRoot(0).TransformPoint(new Vector3(0, 1.2f, 0))); yield return Shot("我在指人"); yield return Tap(Key.Digit1 + T.Sheriff.Others.IndexOf(0));
             }
-            yield return Until("判了：指对了", () => law.Phase == SheriffPhase.Verdict && law.Verdict == SheriffVerdict.Right && law.Target == 0, 9); Expect("被抓的牌回到房主手里", law.Returned > 0 && thief.Hand.Any(c => c.Id == law.Returned)); yield return Wait(.4f); yield return Shot("判完"); yield return Until("警徽到了房主面前", () => law.Sheriff == 0 && law.Phase == SheriffPhase.Watching, 8);
+            yield return Until("判了：指对了", () => law.Phase == SheriffPhase.Verdict && law.Verdict == SheriffVerdict.Right && law.Target == 0, 9); Expect("被抓的牌回到房主手里", law.Returned > 0 && thief.Hand.Any(c => c.Id == law.Returned)); yield return Wait(.4f); yield return Shot("判完"); yield return Until("开始交警徽", () => law.Phase == SheriffPhase.Passing && law.Sheriff == 1, 4); yield return Wait(1.2f); yield return Shot("别警徽"); yield return Until("警徽别到了房主胸口", () => law.Sheriff == 0 && law.Phase == SheriffPhase.Watching, 8);
             Say("延迟 " + app.Rooms.GetType().Name + " " + ((NetRoomService)app.Rooms).Ping + " 毫秒");
 
             // 两边都加快打完

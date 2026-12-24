@@ -9,7 +9,29 @@ namespace Paws.Characters
     public sealed class AnimalFactory : ICharacterFactory
     {
         public ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex, AnimalLook look = null) => new AnimalRig(AnimalCatalog.Find(animalId), AnimalLook.Clean(look), seatRoot);
-        public Task Warm(string animalId, AnimalLook look = null) => AnimalRig.Warm(AnimalCatalog.Find(animalId), AnimalLook.Clean(look));
+        public Task Warm(string animalId, AnimalLook look = null) { Backstage.Open(); return AnimalRig.Warm(AnimalCatalog.Find(animalId), AnimalLook.Clean(look)); }
+        public void Ahead(IEnumerable<(string Id, AnimalLook Look)> who) => Backstage.Line(who);
+    }
+
+    /// <summary>
+    /// 后台：没人催的时候把动物一只一只备好，点到哪只都马上能换。一次只备两只，电脑不会吵；算好的每帧装几毫秒，画面不卡。
+    /// </summary>
+    sealed class Backstage : MonoBehaviour
+    {
+        const int AtOnce = 2; const float SettleMs = 3;
+        static Backstage one; static int quality = -1; readonly Queue<(AnimalRecord Who, AnimalLook Look)> line = new Queue<(AnimalRecord, AnimalLook)>(); readonly List<(Task<HeadModel> Head, Task All, AnimalRecord Who, AnimalLook Look)> busy = new List<(Task<HeadModel>, Task, AnimalRecord, AnimalLook)>();
+        internal static void Open() { if (one != null || !Application.isPlaying) return; var g = new GameObject("Backstage") { hideFlags = HideFlags.HideAndDontSave }; DontDestroyOnLoad(g); one = g.AddComponent<Backstage>(); }
+        /// <summary>换一张名单，按先后备。已经在备的接着备完，已经有的不会再做。</summary>
+        internal static void Line(IEnumerable<(string Id, AnimalLook Look)> who)
+        {
+            Open(); if (one == null) return; int q = GameSettings.Current.Quality; if (quality >= 0 && quality != q) MeshBank.Drop("_q" + quality); quality = q; one.line.Clear(); if (who != null) foreach (var w in who) one.line.Enqueue((AnimalCatalog.Find(w.Id), AnimalLook.Clean(w.Look)));
+        }
+        void Update()
+        {
+            MeshBank.Settle(SettleMs);
+            for (int i = busy.Count - 1; i >= 0; i--) { var b = busy[i]; if (b.All != null ? b.All.IsCompleted : b.Head.IsFaulted) busy.RemoveAt(i); else if (b.All == null && b.Head.IsCompleted) busy[i] = (b.Head, AnimalRig.Warm(b.Who, b.Look), b.Who, b.Look); }
+            while (busy.Count < AtOnce && line.Count > 0) { var (who, look) = line.Dequeue(); busy.Add((Task.Run(() => HeadModel.For(who, look)), null, who, look)); }
+        }
     }
 
     /// <summary>把资料里的几种主色变成各部位的材质。</summary>
@@ -57,12 +79,12 @@ namespace Paws.Characters
         /// <summary>在后台把这一位要用的头和毛先算好，之后 Create 就快了。返回的任务完成时说明都算好了。</summary>
         public static Task Warm(AnimalRecord a, AnimalLook look)
         {
-            int q = GameSettings.Current.Quality; var shell = MeshBank.Warm(HeadKey(a, look), () => HeadModel.For(a, look).Build()); var fur = MeshBank.Warm(FurKey(a, look, q), () => HeadModel.For(a, look).BuildCoat(q), shell);
-            var coat = AnimalCoats.For(a.Id).At(q); var body = AnimalBodies.For(a.Id); string wear = look.OutfitFor(a); var sleeve = Tailor.SleeveOf(wear); Task W(string key, System.Func<object> make) => MeshBank.Warm(key, make);
-            var plan = HeadModel.For(a, look); var ears = plan.Plan.Ear == null ? Task.CompletedTask : Task.WhenAll(W(EarKey(a, look, -1), () => plan.BuildEar(-1)), W(EarKey(a, look, 1), () => plan.BuildEar(1)), W("fur_" + EarKey(a, look, -1) + "_q" + q, () => plan.BuildEarCoat(-1, q)), W("fur_" + EarKey(a, look, 1) + "_q" + q, () => plan.BuildEarCoat(1, q)));
-            var snout = MeshBank.Warm(SnoutKey(a, look), () => plan.BuildSnout(), shell); var snoutFur = MeshBank.Warm("fur_" + SnoutKey(a, look) + "_q" + q, () => plan.BuildSnoutCoat(q), fur);
-            return Task.WhenAll(shell, fur, snout, snoutFur, ears, W(MouthKey(a, look), () => plan.BuildMouth()), W("body_torso_" + a.Id + "_" + wear, () => BodyShapes.BuildTorso(body, wear)), W("fur_torso_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildTorsoCoat(coat, body, wear)), W("fur_upper_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildUpperCoat(coat, body, sleeve)), W("fur_fore_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildForeCoat(coat, body, sleeve)),
-                look.Neck == "" ? Task.CompletedTask : W("fur_neck_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildNeckCoat(coat, body, wear)));
+            int q = GameSettings.Current.Quality; var plan = HeadModel.For(a, look); bool own = look.PlainShape; string wear = look.OutfitFor(a); bool usual = wear == a.Outfit; Task W(string key, System.Func<object> make, bool keep = true, Task after = null) => MeshBank.Warm(key, make, keep, after);   // keep 要和下面真正拿来用时说的一样
+            var shell = W(HeadKey(a, look), () => plan.Build(), own); var fur = W(FurKey(a, look, q), () => plan.BuildCoat(q), own, shell); var coat = AnimalCoats.For(a.Id).At(q); var body = AnimalBodies.For(a.Id); var sleeve = Tailor.SleeveOf(wear);
+            var ears = plan.Plan.Ear == null ? Task.CompletedTask : Task.WhenAll(W(EarKey(a, look, -1), () => plan.BuildEar(-1), own), W(EarKey(a, look, 1), () => plan.BuildEar(1), own), W("fur_" + EarKey(a, look, -1) + "_q" + q, () => plan.BuildEarCoat(-1, q), own), W("fur_" + EarKey(a, look, 1) + "_q" + q, () => plan.BuildEarCoat(1, q), own));
+            var snout = W(SnoutKey(a, look), () => plan.BuildSnout(), own, shell); var snoutFur = W("fur_" + SnoutKey(a, look) + "_q" + q, () => plan.BuildSnoutCoat(q), own, fur);
+            return Task.WhenAll(shell, fur, snout, snoutFur, ears, W(MouthKey(a, look), () => plan.BuildMouth(), own), W("body_torso_" + a.Id + "_" + wear, () => BodyShapes.BuildTorso(body, wear), usual), W("fur_torso_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildTorsoCoat(coat, body, wear), usual), W("fur_upper_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildUpperCoat(coat, body, sleeve)), W("fur_fore_" + a.Id + sleeve + "_q" + q, () => BodyShapes.BuildForeCoat(coat, body, sleeve)),
+                look.Neck == "" ? Task.CompletedTask : W("fur_neck_" + a.Id + "_" + wear + "_q" + q, () => BodyShapes.BuildNeckCoat(coat, body, wear), false));
         }
 
         public AnimalRig(AnimalRecord a, AnimalLook looks, Transform seat)
@@ -80,9 +102,18 @@ namespace Paws.Characters
             void Put(RigAnchor k, Transform parent, Vector3 local) => anchors[k] = Prim.Node(k.ToString(), parent, local);
             Put(RigAnchor.Eye, Head, SeatMetrics.Eye - SeatMetrics.HeadCenter); // 所有动物眼高相同，不影响公平
             Put(RigAnchor.Mouth, Head, head.Mouth); Put(RigAnchor.Chin, Head, head.Chin); Put(RigAnchor.NapeRight, Head, head.NapeRight); Put(RigAnchor.NapeLeft, Head, head.NapeLeft);
-            Put(RigAnchor.ChestPocket, Root, SeatMetrics.ChestPocket); Put(RigAnchor.Fan, Root, SeatMetrics.Fan);
+            Put(RigAnchor.ChestPocket, Root, SeatMetrics.ChestPocket); Put(RigAnchor.Fan, Root, SeatMetrics.Fan); Signs(shell);
             arms[0] = BuildArm(HandSide.Left); arms[1] = BuildArm(HandSide.Right); EyeLife.Meet(this);
         }
+
+        /// <summary>警徽别在哪里、光环浮在哪里。围巾垂在自己左边，警徽就别在右胸，贴着衣服，稍微朝正前方；光环在脑袋或帽子上面一点，往前倾，坐在对面也看得出是个圈。</summary>
+        void Signs(GameObject shell)
+        {
+            var at = BodyShapes.Torso.Hit(new Vector3(BadgeX, BadgeY, .5f), Vector3.back); var n = Vector3.Slerp(BodyShapes.Torso.Normal(at), Vector3.forward, .45f); var b = Prim.Node("Badge", Root, at + n * (wear == "bare" ? .026f : .016f), Quaternion.LookRotation(n)); anchors[RigAnchor.Badge] = b;
+            float top = shell.GetComponent<MeshFilter>().sharedMesh.bounds.max.y; var hat = Head.Find("Hat"); if (hat != null) { var box = hat.GetComponent<MeshFilter>().sharedMesh.bounds; for (int i = 0; i < 8; i++) top = Mathf.Max(top, (hat.localPosition + hat.localRotation * Vector3.Scale(hat.localScale, box.center + Vector3.Scale(box.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2) * 2 - 1)))).y); }
+            anchors[RigAnchor.Halo] = Prim.Node("Halo", Head, new Vector3(0, top + HaloGap, .01f), Quaternion.Euler(HaloLean, 0, 0));
+        }
+        const float BadgeX = .120f, BadgeY = .988f, HaloGap = .046f, HaloLean = 16;
 
         /// <summary>眼珠和上下眼皮单独做，挂在头壳下面，由 EyeLife 转动和眨眼。</summary>
         void Eyes(HeadModel head, Transform shell)

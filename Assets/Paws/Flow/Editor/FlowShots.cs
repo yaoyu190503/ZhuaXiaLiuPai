@@ -46,7 +46,7 @@ namespace Paws.Flow.Editor
         static void Click(string n) => app.Reachable().OfType<PawsButton>().First(b => b.name == n).onClick.Invoke();
 
         static void Animals(FlowApp a) => a.Show(new AnimalPage(AnimalCatalog.All, "fox", "就选它", _ => { }, () => { }));
-        static void Animals2(FlowApp a) { a.Show(new AnimalPage(AnimalCatalog.All, "otter", "就选它", _ => { }, () => { })); Click("Btn_下一页"); }
+        static void Animals2(FlowApp a) { a.Show(new AnimalPage(AnimalCatalog.All, "otter", "就选它", _ => { }, () => { })); Click("Animal_sheep"); }
         /// <summary>假装二十只都做好了，看上色后的卡片和第二页。看完改回去。</summary>
         static void AllReady(FlowApp a)
         {
@@ -55,6 +55,13 @@ namespace Paws.Flow.Editor
         }
         static void Countdown(FlowApp a) { Lobby(a, 24f); a.Rooms.SetReady(true); a.Rooms.StartCountdown(); Run(a, .6f); }
         static void Result(FlowApp a) { Lobby(a, 1f); a.Show(new ResultPage(new TableResult { Played = 3, Hidden = 2, Remaining = 2, Smokes = 4, EmptyActs = 11, Seconds = 143 })); }
+        /// <summary>翻牌翻到几成。</summary>
+        static void Turning(FlowApp a, string arrow, float at) { a.Show(new MenuPage()); CardTurn.Always = true; Click(arrow); CardTurn.Always = false; ((MenuPage)a.Page).Cards.Pose(at); }
+        [PawsShot("turn_right_1")] static Camera T1() => Make(a => Turning(a, "AnimalNext", .22f));
+        [PawsShot("turn_right_2")] static Camera T2() => Make(a => Turning(a, "AnimalNext", .42f));
+        [PawsShot("turn_right_3")] static Camera T3() => Make(a => Turning(a, "AnimalNext", .60f));
+        [PawsShot("turn_right_4")] static Camera T4() => Make(a => Turning(a, "AnimalNext", .80f));
+        [PawsShot("turn_left_2")] static Camera T5() => Make(a => Turning(a, "AnimalPrev", .36f));
         static void Practice(FlowApp a) { a.Show(new MenuPage()); Click("Btn_练习"); }
         static void SameName(FlowApp a) { Lobby(a, 12f, 4); a.Me.Name = a.Rooms.Room.Players.First(p => !p.IsLocal).Name; a.Rooms.ChangeProfile(a.Me.Name, a.Me.AnimalId); a.Rooms.SetReady(true); }
         static void BigLobby(FlowApp a) { GameSettings.Current.TextSize = 2; a.Rooms.Create("十二个字的名字也要放得下", "otter", 5, RoomAccess.InviteOnly, _ => { }); Run(a, .5f); a.Show(new LobbyPage()); Run(a, 6); }
@@ -103,7 +110,7 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_12_settings_bigtext")] static Camera S13B() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new SettingsPage(() => { })); });
         [PawsShot("flow_13_profile")] static Camera S14() => Make(a => a.Show(new ProfilePage()));
         static readonly AnimalLook smart = new AnimalLook { Hat = "fedora", Glasses = "round", Earring = "hoop", Neck = "bowtie", Outfit = "vest", Trim = "#2F4C7A" };
-        static void Makeover(FlowApp a, int tab, AnimalLook l = null, string animal = "fox") => a.Show(new MakeoverPage(animal, l ?? smart, "完成", _ => { }, () => { }, tab));
+        static void Makeover(FlowApp a, int tab, AnimalLook l = null, string animal = "fox") => a.Show(new MakeoverPage(animal, l ?? smart, a.Me.Name, "完成", (_, n) => { }, () => { }, tab));
         [PawsShot("flow_16_makeover_wear")] static Camera S20() => Make(a => Makeover(a, 0));
         [PawsShot("flow_16_makeover_face")] static Camera S21() => Make(a => Makeover(a, 1, new AnimalLook { Eyes = 1.25f, Nose = 1.4f, Ears = 1.3f, Hat = "crown" }, "cat"));
         [PawsShot("flow_16_makeover_cloth")] static Camera S22() => Make(a => Makeover(a, 2, new AnimalLook { Outfit = "sweater", Neck = "bare", Hat = "beanie", Cloth = "#A23B4E", Trim = "#E5BE46" }, "sheep"));

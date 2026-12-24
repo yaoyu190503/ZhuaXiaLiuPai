@@ -33,3 +33,7 @@ save('ButtonPop', (norm(pop) + .22 * norm(lips)) * np.clip(t / .0015, 0, 1), .60
 n = int(.34 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); hit = .030; s = np.clip(t - hit, 0, None); after = (t >= hit)
 wind = band(nz, 500, 2200) * np.sin(np.pi * np.clip(t / hit, 0, 1)); low = np.sin(2 * np.pi * (165 * s - 210 * s * s)) * np.exp(-s / .060) * after; fat = band(rng.standard_normal(n), 180, 900) * np.exp(-s / .026) * after; snap = band(rng.standard_normal(n), 1200, 3800) * np.exp(-s / .006) * after
 save('PawPunch', .10 * norm(wind) + .85 * norm(low) + .55 * norm(fat) + .22 * norm(snap), .85)
+# 别上警徽：别针“咔”地扣上，跟着一小声清亮的“叮”
+n = int(.55 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); snap = band(nz, 2600, 9000) * np.exp(-t / .0045); body = band(nz, 500, 1500) * np.exp(-t / .012); s = np.clip(t - .035, 0, None); on = (t >= .035)
+ting = sum(a * np.sin(2 * np.pi * f * s) * np.exp(-s / d) for f, a, d in [(2637, 1, .13), (3951, .45, .09), (5274, .22, .06)]) * on
+save('BadgeOn', (.60 * norm(snap) + .35 * norm(body) + .55 * norm(ting)) * np.clip(t / .0006, 0, 1), .62)

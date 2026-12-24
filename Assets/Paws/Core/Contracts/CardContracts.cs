@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace Paws.Core
 {
-    /// <summary>常规、私账、响铃、加单、抽牌。</summary>
-    public enum CardKind { Normal = 0, Ledger = 1, Bell = 2, Extra = 3, Draw = 4 }
+    /// <summary>常规、私账、响铃、加单、抽牌、贴牌。</summary>
+    public enum CardKind { Normal = 0, Ledger = 1, Bell = 2, Extra = 3, Draw = 4, Stick = 5 }
 
     /// <summary>
     /// 一种牌面。规则只看种类和数字。制作人 2026-12-24 定的：没有花色（原来的圆、方去掉了）。
@@ -36,14 +36,14 @@ namespace Paws.Core
     {
         public const string BackArtName = "Back", SheriffArtName = "Role_Sheriff", CitizenArtName = "Role_Citizen";
         public static readonly char[] Arts = { 'A', 'B' };
-        public const int DeckSize = 80;
+        public const int DeckSize = 90;
 
         public static string KindName(CardKind k)
         {
             switch (k)
             {
                 case CardKind.Normal: return "常规"; case CardKind.Ledger: return "私账"; case CardKind.Bell: return "响铃";
-                case CardKind.Extra: return "加单"; default: return "抽牌";
+                case CardKind.Extra: return "加单"; case CardKind.Stick: return "贴牌"; default: return "抽牌";
             }
         }
 
@@ -53,7 +53,7 @@ namespace Paws.Core
             switch (k)
             {
                 case CardKind.Ledger: return "只有警长能打，别人只能藏掉"; case CardKind.Bell: return "大家抢按空格，最慢的多摸 1 张";
-                case CardKind.Extra: return "其他人每人摸 1 张"; case CardKind.Draw: return "选一个人，让他从你手里抽走 1 张"; default: return "";
+                case CardKind.Extra: return "其他人每人摸 1 张"; case CardKind.Draw: return "选一个人，让他从你手里抽走 1 张"; case CardKind.Stick: return "谁有同数字的，马上可以再贴 1 张"; default: return "";
             }
         }
 
@@ -64,17 +64,17 @@ namespace Paws.Core
             return new[] { 1, 2, 3, 4, 5 };
         }
 
-        /// <summary>40 幅牌面（20 种牌，每种两幅画），每幅一次。</summary>
+        /// <summary>50 幅牌面（25 种牌，每种两幅画），每幅一次。</summary>
         public static List<CardFace> AllFaces()
         {
             var list = new List<CardFace>();
-            foreach (CardKind k in new[] { CardKind.Normal, CardKind.Ledger, CardKind.Bell, CardKind.Extra, CardKind.Draw })
+            foreach (CardKind k in new[] { CardKind.Normal, CardKind.Ledger, CardKind.Bell, CardKind.Extra, CardKind.Draw, CardKind.Stick })
                 foreach (char a in Arts)
                     foreach (int n in Numbers(k)) list.Add(new CardFace(k, n, a));
             return list;
         }
 
-        /// <summary>整副 80 张：常规牌每幅画 5 张，其余每幅 1 张。</summary>
+        /// <summary>整副 90 张：常规牌每幅画 5 张，其余每幅 1 张。</summary>
         public static List<CardItem> BuildDeck()
         {
             var deck = new List<CardItem>(); int id = 1;

@@ -13,6 +13,8 @@ namespace Paws.Core
         public const float PointSeconds = 5f;
         /// <summary>对错亮多久，然后大家恢复行动。</summary>
         public const float VerdictSeconds = 2.4f;
+        /// <summary>抓对以后把警徽别到新警长胸口上，整个动作多久。这时大家还定着。</summary>
+        public const float PassSeconds = 2.3f;
         /// <summary>指错以后多久把指人的手放下，好两手托牌，接罚摸的那张。</summary>
         public const float WrongHandDown = 0.45f;
         /// <summary>没抓对，恢复行动后多久才能再吹哨。</summary>
@@ -24,7 +26,8 @@ namespace Paws.Core
         Watching,   // 平时：警长盯着看
         Shout,      // 吹哨，“抓住了”，所有人的手收回原位
         Pointing,   // 大家定住，警长指人
-        Verdict     // 亮出对错
+        Verdict,    // 亮出对错
+        Passing     // 抓对了：老警长拿起自己的警徽，别到新警长胸口上
     }
     public enum SheriffVerdict { None, Right, Wrong, NoOne }
 
@@ -78,7 +81,7 @@ namespace Paws.Core
             seats = new SortedDictionary<int, HandsModel>(hands); if (!seats.ContainsKey(sheriff)) throw new ArgumentException("没有这个座位：" + sheriff); Sheriff = sheriff; foreach (var s in seats) { int seat = s.Key; s.Value.MayHide = () => seat != Sheriff; }
         }
 
-        static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : float.MaxValue;
+        static float Length(SheriffPhase p) => p == SheriffPhase.Shout ? SheriffTiming.ShoutSeconds : p == SheriffPhase.Pointing ? SheriffTiming.PointSeconds : p == SheriffPhase.Verdict ? SheriffTiming.VerdictSeconds : p == SheriffPhase.Passing ? SheriffTiming.PassSeconds : float.MaxValue;
         public HandsModel Hands(int seat) => seats[seat];
         public bool CanBlow(int seat) => !Closed && seat == Sheriff && Phase == SheriffPhase.Watching && Cooldown <= 0 && !seats[seat].Frozen;   // 抢铃时大家都定着，不能吹
         public bool CanAccuse(int seat) => seat != Sheriff && seats.ContainsKey(seat);
@@ -115,8 +118,9 @@ namespace Paws.Core
             {
                 case SheriffPhase.Shout: Go(SheriffPhase.Pointing); break;
                 case SheriffPhase.Pointing: Aim = Target = -1; Verdict = SheriffVerdict.NoOne; Go(SheriffPhase.Verdict); break;
-                case SheriffPhase.Verdict:
-                    bool right = Verdict == SheriffVerdict.Right; if (right && PassBadge) Sheriff = Target;
+                case SheriffPhase.Verdict when Verdict == SheriffVerdict.Right && PassBadge: Aim = -1; Go(SheriffPhase.Passing); break;
+                case SheriffPhase.Verdict: case SheriffPhase.Passing:
+                    bool right = Verdict == SheriffVerdict.Right; if (Phase == SheriffPhase.Passing) Sheriff = Target;
                     Cooldown = right ? 0 : SheriffTiming.CooldownSeconds; Aim = Target = -1; Verdict = SheriffVerdict.None; Returned = 0; hiding.Clear();
                     foreach (var h in seats.Values) h.Thaw(); Go(SheriffPhase.Watching); break;
             }
@@ -129,7 +133,7 @@ namespace Paws.Core
         /// <summary>me：这台电脑坐的是谁。自己正在指人时，指着谁以自己的为准，免得手来回抖。</summary>
         public void Read(WireReader r, int me)
         {
-            int sheriff = r.Seat(); var phase = (SheriffPhase)r.Pick((int)SheriffPhase.Verdict); int aim = r.Seat(), target = r.Seat(); if (!seats.ContainsKey(sheriff) || (aim >= 0 && !seats.ContainsKey(aim)) || (target >= 0 && !seats.ContainsKey(target))) throw new WireException("没有这个座位");
+            int sheriff = r.Seat(); var phase = (SheriffPhase)r.Pick((int)SheriffPhase.Passing); int aim = r.Seat(), target = r.Seat(); if (!seats.ContainsKey(sheriff) || (aim >= 0 && !seats.ContainsKey(aim)) || (target >= 0 && !seats.ContainsKey(target))) throw new WireException("没有这个座位");
             bool mine = Sheriff == me && Phase == SheriffPhase.Pointing && phase == SheriffPhase.Pointing; if (!mine) Aim = aim; Sheriff = sheriff; Target = target; Verdict = (SheriffVerdict)r.Pick((int)SheriffVerdict.NoOne); Fined = r.Byte(); Returned = r.Byte(); Cooldown = r.Float(); clock = r.Float();
             if (phase != Phase) { Phase = phase; Changed?.Invoke(phase); }
         }
@@ -141,17 +145,21 @@ namespace Paws.Core
     public sealed class SheriffBot
     {
         // ---- 可调：眼力和节奏 ----
-        /// <summary>真在藏牌时看出来的机会；空手演戏时被骗的机会；指人时没记错的机会。</summary>
-        const double Notice = 0.55, Fooled = 0.08, Sure = 0.88;
+        /// <summary>真在藏牌时看出来的机会：正盯着他、眼睛在别处；空手演戏时被骗的机会；指人时没记错的机会。</summary>
+        const double Notice = 0.78, Glimpse = 0.42, Fooled = 0.08, Sure = 0.88;
+        /// <summary>盯着一个人看多久再换，秒。</summary>
+        const double StareMin = 1.3, StareMax = 3.4;
         /// <summary>看出来以后多久才按哨；两次吹哨至少隔多久；想多久才指。秒。</summary>
         /// <summary>手离开牌扇多久才看得出来。规则上一按下就算，但陪练也得先看见。</summary>
         const float SeeAfter = 0.35f;
         const double ReactMin = 0.20, ReactMax = 0.90, RestMin = 5, RestMax = 12, ThinkMin = 0.9, ThinkMax = 1.9, HoldArm = 0.8;
 
         readonly SheriffGame game; readonly Random random; readonly Dictionary<int, double> seen = new Dictionary<int, double>();
-        double now, blowAt = -1, restUntil, pointAt = -1; int suspect = -1, pick = -1;
+        double now, blowAt = -1, restUntil, pointAt = -1, stareUntil; int suspect = -1, pick = -1; readonly Random eyes;
+        /// <summary>这会儿正盯着几号座位，-1 是没在盯谁。他的头和眼睛真的朝着那个人，大家都看得到。</summary>
+        public int Eye { get; private set; } = -1;
 
-        public SheriffBot(SheriffGame g, int seed) { game = g; random = new Random(seed); restUntil = Range(RestMin * .5, RestMax * .5); }
+        public SheriffBot(SheriffGame g, int seed) { game = g; random = new Random(seed); eyes = new Random(seed * 31 + 7); restUntil = Range(RestMin * .5, RestMax * .5); }
         double Range(double a, double b) => a + (b - a) * random.NextDouble();
 
         /// <summary>只在警长是陪练时调用。</summary>
@@ -165,17 +173,25 @@ namespace Paws.Core
                 var others = game.Seats.Where(game.CanAccuse).ToList(); pick = game.CanAccuse(suspect) && random.NextDouble() < Sure ? suspect : others[random.Next(others.Count)];
                 pointAt = now + Range(ThinkMin, ThinkMax); suspect = -1;
             }
-            if (now >= pointAt) game.AimAt(pick);
+            Eye = pick; if (now >= pointAt) game.AimAt(pick);
             if (now >= pointAt + HoldArm) game.Accuse(pick);   // 手先指过去停一下，大家看清楚了再算数
+        }
+
+        /// <summary>眼睛换个人盯。看出有人藏牌以后就一直盯着他。</summary>
+        void Stare()
+        {
+            if (blowAt >= 0 && suspect >= 0) { Eye = suspect; return; } if (Eye != game.Sheriff && Eye >= 0 && now < stareUntil) return;
+            var others = game.Seats.Where(s => s != game.Sheriff && s != Eye).ToList(); if (others.Count == 0) return; Eye = others[eyes.Next(others.Count)]; stareUntil = now + StareMin + (StareMax - StareMin) * eyes.NextDouble();
         }
 
         void Watch()
         {
+            Stare();
             foreach (int s in game.Seats)
             {
                 if (s == game.Sheriff) continue; var m = game.Hands(s);
                 if (m.Phase != HandPhase.Exposed || m.HeldSeconds < SeeAfter || seen.TryGetValue(s, out var at) && at == m.Paw.Start) continue; seen[s] = m.Paw.Start;   // 每个动作只判断一次
-                if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable ? Notice : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
+                if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable ? s == Eye ? Notice : Glimpse : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
             }
             if (blowAt >= 0 && now >= blowAt) { blowAt = -1; game.Blow(game.Sheriff); }
         }

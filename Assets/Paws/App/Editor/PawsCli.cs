@@ -103,8 +103,10 @@ namespace Paws.App.Editor
             public int Pass, Fail, Skip; public bool Done;
             public void RunStarted(ITestAdaptor t) { } public void TestStarted(ITestAdaptor t) { if (!t.HasChildren) System.IO.File.AppendAllText("Logs/test_now.txt", System.DateTime.Now.ToString("HH:mm:ss ") + t.FullName + "\n"); }   // 万一有一项转不出来，看最后一行就知道是谁
             public void RunFinished(ITestResultAdaptor r) { Pass = r.PassCount; Fail = r.FailCount; Skip = r.SkipCount + r.InconclusiveCount; Done = true; }
-            public void TestFinished(ITestResultAdaptor r) { if (!r.HasChildren && r.TestStatus == TestStatus.Failed) Debug.LogError("PAWS test FAILED " + r.FullName + "\n" + r.Message); }
+            public void TestFinished(ITestResultAdaptor r) { if (!r.HasChildren && r.TestStatus == TestStatus.Failed) Debug.LogError("PAWS test FAILED " + r.FullName + Line(r.StackTrace) + "\n" + r.Message); }
         }
+        /// <summary>没过的是测试里第几行。</summary>
+        static string Line(string trace) { var m = System.Text.RegularExpressions.Regex.Match(trace ?? "", @"(\w+\.cs):(?:line )?(\d+)"); return m.Success ? "  @" + m.Groups[1].Value + ":" + m.Groups[2].Value : ""; }
         static bool Test()
         {
             System.IO.File.Delete("Logs/test_now.txt"); var api = ScriptableObject.CreateInstance<TestRunnerApi>(); var cb = new Tests(); api.RegisterCallbacks(cb);

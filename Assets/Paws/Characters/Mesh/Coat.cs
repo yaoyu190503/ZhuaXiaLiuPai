@@ -167,17 +167,19 @@ namespace Paws.Characters
             void Take<T>(List<T> to, List<T> from) { to.Clear(); to.AddRange(from); to.TrimExcess(); } Take(v, rest.v); Take(n, rest.n); Take(tan, rest.tan); Take(root, rest.root); Take(info, rest.info); for (int c = 0; c < Inks; c++) tris[c] = rest.tris[c]; return part.Tie(b);
         }
 
+        MeshPack pack; Packed[] data;
+        /// <summary>做网格里费时间的那一半，后台线程就能做。</summary>
+        public Coat Pack()
+        {
+            pack = new MeshPack(); for (int i = 0; i < Inks; i++) if (tris[i].Count > 0) pack.Add((Ink)i, tris[i].ToArray()); pack.Close(v); if (tied != null) return this;
+            data = new Packed[v.Count]; for (int i = 0; i < data.Length; i++) data[i] = new Packed { P = v[i], N = Small(n[i], 0), T = Small(tan[i], 1), Root = Half(root[i]), Info = Half(info[i]) }; return this;
+        }
         public Mesh ToMesh(string name, out Ink[] inks)
         {
-            var used = new List<Ink>(); for (int i = 0; i < Inks; i++) if (tris[i].Count > 0) used.Add((Ink)i);
-            var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            if (tied != null) // 要跟着骨头动的网格，显卡只认整精度
-            {
-                m.SetVertices(v); m.SetNormals(n); m.SetTangents(tan); m.SetUVs(0, root); m.SetUVs(1, info); m.boneWeights = tied; m.bindposes = bones.Binds; m.subMeshCount = used.Count; for (int i = 0; i < used.Count; i++) m.SetTriangles(tris[(int)used[i]], i, false); m.RecalculateBounds(); inks = used.ToArray(); return m;
-            }
-            var data = new Packed[v.Count]; for (int i = 0; i < data.Length; i++) data[i] = new Packed { P = v[i], N = Small(n[i], 0), T = Small(tan[i], 1), Root = Half(root[i]), Info = Half(info[i]) };
-            m.SetVertexBufferParams(data.Length, layout); m.SetVertexBufferData(data, 0, 0, data.Length); m.subMeshCount = used.Count; for (int i = 0; i < used.Count; i++) m.SetTriangles(tris[(int)used[i]], i, false);
-            m.RecalculateBounds(); m.UploadMeshData(Application.isPlaying); inks = used.ToArray(); return m;
+            if (pack == null) Pack(); var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; inks = pack.Used.ToArray();
+            if (tied != null) { m.SetVertices(v); m.SetNormals(n); m.SetTangents(tan); m.SetUVs(0, root); m.SetUVs(1, info); pack.Into(m); m.boneWeights = tied; m.bindposes = bones.Binds; }   // 要跟着骨头动的网格，显卡只认整精度
+            else { m.SetVertexBufferParams(data.Length, layout); m.SetVertexBufferData(data, 0, 0, data.Length, 0, MeshPack.Trust); pack.Into(m); m.UploadMeshData(Application.isPlaying); }
+            pack = null; data = null; return m;
         }
     }
 }

@@ -47,6 +47,7 @@ namespace Paws.Core
             model.Step(now);
             if (model.Frozen) { holding = HandAction.None; next = now + Range(ThawMin, ThawMax); return; }
             if (ToPlay != null) { PlayOut(now); return; }
+            if (model.Dragging) model.EndTouch(false, now);   // 刚抽出来，却被别人抢先贴了：放回去
             if (grudge >= 0 && now >= grudgeAt && model.Hiding == null)
             {
                 if (holding != HandAction.None) LetGo(now); if (model.IsBusy) return; model.Punch(grudge, now); grudge = -1; next = now + Range(1.2, 1.2 + IdleMax); return;

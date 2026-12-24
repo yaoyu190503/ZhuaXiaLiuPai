@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Paws.Core;
@@ -19,16 +20,48 @@ namespace Paws.App
         readonly Shape[] dots = new Shape[RoundGame.Highest]; readonly Text[] nums = new Text[RoundGame.Highest]; string nudge; float nudgeLeft, callLeft, beat;
         /// <summary>抢铃的画面。</summary>
         public BellView Bell { get; private set; }
-        /// <summary>加单、抽牌的画面。</summary>
+        /// <summary>加单、抽牌、贴牌的画面。</summary>
         public TrickView Trick { get; private set; }
         public RectTransform Canvas => canvas;
         RoundGame G => dir.Game;
+
+        // ---- 只剩 1 张：头顶标红 ----
+        sealed class Last { public RectTransform Box; public Text Say; public float Age; }
+        readonly Dictionary<int, Last> lasts = new Dictionary<int, Last>();
+        /// <summary>刚变成 1 张时弹一下，多少秒；头在画面外时，牌子贴着画面边多远（画面宽的几成）。</summary>
+        static readonly Vector2 LastOwn = new Vector2(-250, 262); const float LastPop = .34f, LastEdge = .088f, LastLow = .53f, LastHigh = .765f;
+        /// <summary>右上角语音小牌的左边，离画面右边多远。头顶的牌子不伸进去。</summary>
+        const float VoiceLeft = 296;
+        /// <summary>这个座位只剩一张牌了，大家都看得到。藏牌的动作没做完之前，那张牌还算在手里。</summary>
+        public bool LastOf(int seat) => G.Phase == RoundPhase.Play && dir.Sheriff.Game.Hands(seat).Hand.Count == 1;
+
+        void Lasts(float dt)
+        {
+            foreach (int s in G.Seats)
+            {
+                var l = lasts[s]; bool on = LastOf(s); Show(l.Box, on); if (!on) { l.Age = 0; continue; } l.Age += dt; bool still = GameSettings.Current.ReduceShake; l.Box.localScale = Vector3.one * (still ? 1 : 1 + .45f * Mathf.Pow(1 - Mathf.Clamp01(l.Age / LastPop), 2) + .035f * Mathf.Sin(beat * 4.2f)); if (s == dir.Me) continue;
+                var at = Above(s, out bool seen); l.Box.anchorMin = l.Box.anchorMax = at; l.Box.anchoredPosition = new Vector2(0, 10); float w = seen ? 150 : 236; if (l.Box.sizeDelta.x != w) l.Box.sizeDelta = new Vector2(w, 40); Put(l.Say, (seen ? "" : dir.Sheriff.ShortOf(s) + " ") + "只剩 1 张");
+            }
+        }
+        /// <summary>他头顶（光环、帽子的上面）在画面哪里。头不在画面里时，给靠他那一边的画面边上，seen 是 false。</summary>
+        Vector2 Above(int seat, out bool seen)
+        {
+            var cam = dir.Cam; var rig = dir.RigOf(seat); var head = rig.Anchor(RigAnchor.Halo).position + Vector3.up * .035f; var c = cam.WorldToViewportPoint(head); seen = c.z > .25f && c.x > .03f && c.x < .97f && c.y > .3f && c.y < 1.15f; if (seen) return new Vector2(Mathf.Clamp(c.x, LastEdge * .6f, 1 - LastEdge * .6f), Mathf.Min(c.y, .845f));
+            return new Vector2(cam.transform.InverseTransformPoint(head).x < 0 ? LastEdge : 1 - LastEdge, c.z > .25f && c.x > -.12f && c.x < 1.12f ? Mathf.Clamp(c.y, LastLow, LastHigh) : LastLow);   // 露出半张脸的，牌子还在他头顶上；整个头都看不到的，放在他的手上方
+        }
 
         public RoundView(RoundDirector d)
         {
             dir = d; var cam = d.Cam; var g = new GameObject("RoundHud", typeof(RectTransform)); g.transform.SetParent(d.transform, false); var v = g.AddComponent<Canvas>(); v.renderMode = RenderMode.ScreenSpaceCamera; v.worldCamera = cam; v.planeDistance = Mathf.Max(cam.nearClipPlane * 1.55f, .0575f); v.sortingOrder = 15;   // 在按键面板上面，抓人的大字下面
             var s = g.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(FlowStyle.W, FlowStyle.H); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; canvas = (RectTransform)g.transform;
             ring = Ui.Oval(canvas, 0, 0, 100, 100, FlowStyle.None, 8, "PileRing"); ring.Rough = 2f;
+
+            // 只剩 1 张的红牌子，浮在他头顶；自己的在手牌上方
+            foreach (int seat in d.Game.Seats)
+            {
+                bool own = seat == d.Me; var l = new Last(); var b = Ui.Rect(canvas, 0, 0, own ? 190 : 150, 40, FlowStyle.Brick, 4, 8, "Last" + seat); b.Line = FlowStyle.Cream; l.Box = b.rectTransform; l.Box.pivot = new Vector2(.5f, 0); l.Say = Ui.Label(l.Box, own ? "你只剩 1 张" : "只剩 1 张", 6, 1, own ? 178 : 138, 37, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); var say = l.Say.rectTransform; say.anchorMin = Vector2.zero; say.anchorMax = Vector2.one; say.offsetMin = new Vector2(4, 2); say.offsetMax = new Vector2(-4, -1);
+                if (own) { l.Box.anchorMin = l.Box.anchorMax = new Vector2(.5f, 0); l.Box.anchoredPosition = LastOwn; } lasts[seat] = l; Show(l.Box, false);
+            }
 
             // 轮到谁的小牌，浮在他头顶
             var m = Ui.Rect(canvas, 0, 0, 156, 38, FlowStyle.Lamp, 4, 8, "Mark"); mark = m.rectTransform; mark.pivot = new Vector2(.5f, 0); markText = Ui.Label(mark, "", 6, 1, 144, 36, 22, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Poly(mark, 63, 34, 30, 15, FlowStyle.Lamp, 4, 0, 1, 1, 1, .5f, 0);
@@ -70,6 +103,7 @@ namespace Paws.App
         {
             nudgeLeft = 0; bool mine = seat == dir.Me; callLeft = mine ? CallSeconds : 0; if (mine) Put(callNote, G.CanPlay(seat) ? G.Wanted : G.NeedsStamp(seat) ? "只剩私账，摸一张给它盖章" : "没有能接的，去牌堆摸一张"); Put(who, mine ? "轮到你" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(markText, mine ? "" : "轮到 " + dir.Sheriff.ShortOf(seat)); Put(want, G.Wanted);
             who.color = mine ? FlowStyle.LampLight : FlowStyle.Cream; stripBack.Paint(dark, mine ? FlowStyle.Lamp : FlowStyle.Ink);
+            if (G.Sticker >= 0) Nudge((G.Sticker == dir.Me ? "你" : dir.Sheriff.ShortOf(G.Sticker)) + "贴上了 " + G.Number + "，从" + (G.Sticker == dir.Me ? "你" : "他") + "的下家接着出");
             for (int i = 0; i < dots.Length; i++) { bool last = G.Number == i + 1, can = G.Fits(i + 1); dots[i].Paint(last ? FlowStyle.Brick : can ? FlowStyle.Lamp : FlowStyle.Dusk, last ? FlowStyle.Cream : FlowStyle.Ink); nums[i].color = last ? FlowStyle.Cream : can ? FlowStyle.Ink : FlowStyle.Grey; }
         }
 
@@ -82,8 +116,12 @@ namespace Paws.App
             bool must = play && dir.MyTurn && !G.CanPlay(dir.Me); Show(ask, play && (must || nudgeLeft > 0)); if (ask.gameObject.activeSelf) { bool say = nudgeLeft > 0; Put(askText, say ? nudge : G.NeedsStamp(dir.Me) ? "只剩私账　按 E 摸一张，顺便给它盖章，以后就能打" : "没有能接的牌　点牌堆，或按 E 摸一张"); askBack.color = say ? dark : FlowStyle.Brick; }
             Show(call, play && callLeft > 0); if (call.gameObject.activeSelf) { float t = CallSeconds - callLeft; bool still = GameSettings.Current.ReduceShake; call.localScale = Vector3.one * (still ? 1 : 1 + .35f * Mathf.Pow(1 - Mathf.Clamp01(t / .16f), 2)); callFade.alpha = Mathf.Min(Mathf.Clamp01(t / .08f), Mathf.Clamp01(callLeft / CallFade)); }
 
-            Vector2 mid = Vector2.zero, size = Vector2.zero; bool on = play && !dir.MyTurn && dir.Sheriff.View.OnScreen(G.Turn, out mid, out size) && mid.x > .03f && mid.x < .97f && mid.y + size.y < .985f; Show(mark, on);
-            if (on) { mark.anchorMin = mark.anchorMax = new Vector2(mid.x, Mathf.Min(mid.y + size.y, .838f)); mark.anchoredPosition = new Vector2(0, 17 + 3 * Mathf.Sin(beat * 5)); }
+            Lasts(dt); Vector2 mid = Vector2.zero, size = Vector2.zero; bool on = play && !dir.MyTurn && dir.Sheriff.View.OnScreen(G.Turn, out mid, out size) && mid.x > .03f && mid.x < .97f && mid.y + size.y < .985f; Show(mark, on);
+            if (on)
+            {
+                var top = Above(G.Turn, out bool head); if (!head) top = new Vector2(mid.x, mid.y + size.y); bool red = LastOf(G.Turn); top.y = Mathf.Min(top.y, .838f); float wide = Mathf.Max(FlowStyle.W, canvas.rect.width), back = top.y < .8f ? 0 : Mathf.Max(0, top.x * wide + (red ? 162 : 80) - (wide - VoiceLeft)); if (red) { var b = lasts[G.Turn].Box; b.anchorMin = b.anchorMax = top; b.anchoredPosition = new Vector2(-81 - back, 16); }
+                mark.anchorMin = mark.anchorMax = top; mark.anchoredPosition = new Vector2((red ? 81 : 0) - back, 17 + 3 * Mathf.Sin(beat * 5));   // 他也只剩 1 张时，两块牌子并排，不往下压到光环
+            }
             bool circle = must && Pile(out mid, out size); Show(ring.rectTransform, circle); if (circle) { size *= 1 + .07f * Mathf.Sin(beat * 7); var r = ring.rectTransform; r.anchorMin = mid - size; r.anchorMax = mid + size; r.anchoredPosition = r.sizeDelta = Vector2.zero; ring.Paint(FlowStyle.None, FlowStyle.LampLight); }
         }
         /// <summary>牌堆在画面上的位置和大小。</summary>

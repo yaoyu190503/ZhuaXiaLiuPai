@@ -59,7 +59,7 @@ namespace Paws.Core
         public static int FaceByte(CardFace f) => (int)f.Kind << 4 | f.Number << 1 | (f.Art == 'B' ? 1 : 0);
         public static CardFace FaceFrom(int b)
         {
-            int kind = b >> 4, n = b >> 1 & 7; if (kind > 4 || n < 1 || n > 5) throw new WireException("没有这张牌"); return new CardFace((CardKind)kind, n, (b & 1) != 0 ? 'B' : 'A');
+            int kind = b >> 4, n = b >> 1 & 7; if (kind > (int)CardKind.Stick || n < 1 || n > 5) throw new WireException("没有这张牌"); return new CardFace((CardKind)kind, n, (b & 1) != 0 ? 'B' : 'A');
         }
 
         public static WireWriter Look(this WireWriter w, AnimalLook l)

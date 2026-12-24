@@ -9,6 +9,7 @@ namespace Paws.Shared
     {
         public ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex, AnimalLook look = null) => new StubRig(animalId, seatRoot);
         public System.Threading.Tasks.Task Warm(string animalId, AnimalLook look = null) => System.Threading.Tasks.Task.CompletedTask;
+        public void Ahead(System.Collections.Generic.IEnumerable<(string Id, AnimalLook Look)> who) { }
     }
 
     public sealed class StubRig : ICharacterRig
@@ -35,7 +36,7 @@ namespace Paws.Shared
             void Put(RigAnchor k, Transform p, Vector3 seatPos) { var t = Prim.Node(k.ToString(), p); t.position = Root.TransformPoint(seatPos); t.rotation = Root.rotation; anchors[k] = t; }
             Put(RigAnchor.Eye, Head, SeatMetrics.Eye); Put(RigAnchor.Mouth, Head, SeatMetrics.Mouth); Put(RigAnchor.Chin, Head, SeatMetrics.Chin);
             Put(RigAnchor.NapeRight, Head, SeatMetrics.Nape); Put(RigAnchor.NapeLeft, Head, SeatMetrics.For(SeatMetrics.Nape, HandSide.Left));
-            Put(RigAnchor.ChestPocket, Root, SeatMetrics.ChestPocket); Put(RigAnchor.Fan, Root, SeatMetrics.Fan);
+            Put(RigAnchor.ChestPocket, Root, SeatMetrics.ChestPocket); Put(RigAnchor.Fan, Root, SeatMetrics.Fan); Put(RigAnchor.Badge, Root, new Vector3(.10f, .94f, .15f)); Put(RigAnchor.Halo, Head, new Vector3(0, 1.42f, .01f));
             arms[0] = BuildArm(HandSide.Left, cloth, fur, paw); arms[1] = BuildArm(HandSide.Right, cloth, fur, paw);
         }
 

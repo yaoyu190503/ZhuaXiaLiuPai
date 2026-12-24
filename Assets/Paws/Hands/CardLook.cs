@@ -123,7 +123,7 @@ namespace Paws.Hands
 
         static void Fill(Mesh m, CardFace? face)
         {
-            var font = PawsFont.Bold; font.RequestCharactersInTexture("常规私账响铃加单抽牌12345准", Px);
+            var font = PawsFont.Bold; font.RequestCharactersInTexture("常规私账响铃加单抽牌贴12345准", Px);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); const float W = SeatMetrics.CardWidth, H = SeatMetrics.CardHeight, z = -SeatMetrics.CardThickness / 2 - Lift;
             void Put(string s, float cx, float cy, float size)   // 以 (cx,cy) 为中心写一行，size 是字高
             {

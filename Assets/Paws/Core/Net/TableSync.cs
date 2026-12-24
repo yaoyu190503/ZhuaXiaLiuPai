@@ -10,14 +10,16 @@ namespace Paws.Core
     /// </summary>
     public struct SeatPose
     {
-        /// <summary>这个座位是真人，头由他自己转。电脑的头各台机器自己演。</summary>
-        public bool Person; public float Yaw, Pitch;
+        /// <summary>这个座位是真人。</summary>
+        public bool Person;
+        /// <summary>他正看着哪个方向，度：Yaw 往他的右手边是正，Pitch 往下是正。Eyes 是 false 时还不知道。真人是鼠标指着的地方，电脑是它眼睛盯着的地方。</summary>
+        public bool Eyes; public float Yaw, Pitch;
         public bool Drag; public float X, Y, Z, Qx, Qy, Qz, Qw;
         static int Clip(float v, float scale) => (int)Math.Round(Math.Max(-32000, Math.Min(32000, v * scale)));
-        public void Write(WireWriter w) { w.Byte((Person ? 1 : 0) | (Drag ? 2 : 0)).Short(Clip(Yaw, 100)).Short(Clip(Pitch, 100)); if (Drag) w.Short(Clip(X, 5000)).Short(Clip(Y, 5000)).Short(Clip(Z, 5000)).Short(Clip(Qx, 30000)).Short(Clip(Qy, 30000)).Short(Clip(Qz, 30000)).Short(Clip(Qw, 30000)); }
+        public void Write(WireWriter w) { w.Byte((Person ? 1 : 0) | (Drag ? 2 : 0) | (Eyes ? 4 : 0)).Short(Clip(Yaw, 100)).Short(Clip(Pitch, 100)); if (Drag) w.Short(Clip(X, 5000)).Short(Clip(Y, 5000)).Short(Clip(Z, 5000)).Short(Clip(Qx, 30000)).Short(Clip(Qy, 30000)).Short(Clip(Qz, 30000)).Short(Clip(Qw, 30000)); }
         public static SeatPose Read(WireReader r)
         {
-            float S(float scale) => (short)r.Short() / scale; int b = r.Byte(); var p = new SeatPose { Person = (b & 1) != 0, Drag = (b & 2) != 0, Yaw = S(100), Pitch = S(100) }; if (p.Drag) { p.X = S(5000); p.Y = S(5000); p.Z = S(5000); p.Qx = S(30000); p.Qy = S(30000); p.Qz = S(30000); p.Qw = S(30000); } return p;
+            float S(float scale) => (short)r.Short() / scale; int b = r.Byte(); var p = new SeatPose { Person = (b & 1) != 0, Drag = (b & 2) != 0, Eyes = (b & 4) != 0, Yaw = S(100), Pitch = S(100) }; if (p.Drag) { p.X = S(5000); p.Y = S(5000); p.Z = S(5000); p.Qx = S(30000); p.Qy = S(30000); p.Qz = S(30000); p.Qw = S(30000); } return p;
         }
     }
 

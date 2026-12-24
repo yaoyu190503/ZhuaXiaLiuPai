@@ -18,7 +18,7 @@ namespace Paws.Hands
         sealed class Arm
         {
             public HandSide Side; public ArmRig Rig; public Quaternion[] Fingers; public int Index = 0, Middle = 1, Thumb = -1; public HandPoses.CigGrip Grip;
-            public HandPose Now, Own, Rest, PlayFrom, ResetFrom; public Vector3 OwnShift; public HandPose? OwnPoint; public float Heat; public bool Long; public float Out, Reset, Lungs, CigHold, Point, Rubber; public Vector3 PointTo, Aim, OwnAim; public bool Playing;
+            public HandPose Now, Own, Rest, PlayFrom, ResetFrom; public Vector3 OwnShift; public HandPose? OwnPoint; public float Heat; public bool Long; public float Out, Reset, Lungs, CigHold, Point, Rubber, Big = 1; public Vector3 PointTo, Aim, OwnAim; public bool Playing;
         }
 
         public HandsSetup Setup { get; private set; }
@@ -31,6 +31,10 @@ namespace Paws.Hands
         public Pose DragTarget;
         /// <summary>警长指人时，对方脸的位置（世界坐标）。null 是放下手。</summary>
         public Vector3? PointAt;
+        /// <summary>正在把警徽交给别人：这一步过了多久；自己胸口和对方胸口在哪里（世界坐标）。null 是没在交。由 SheriffDirector 每帧给。</summary>
+        public (float Clock, Vector3 From, Vector3 To)? Handing;
+        /// <summary>指尖捏着东西的地方（世界坐标），这一帧画面里手在哪里就是哪里。</summary>
+        public Vector3 Fingertips => right.Rig.Palm.TransformPoint(HandsTuning.BadgeGrip);
         float slap = 99;
         /// <summary>抢铃：右手往桌上拍一下。</summary>
         public void Slap() => slap = 0;
@@ -39,7 +43,11 @@ namespace Paws.Hands
         /// <summary>联机时，这双手的钟由谁说了算。null 就是跟着画面走。</summary>
         public System.Func<float, double> Clock;
         /// <summary>联机时别处的人发来的样子：头朝哪边、牌拖到哪里。</summary>
-        public SeatPose Seen; Vector2 seenTurn;
+        public SeatPose Seen;
+        /// <summary>陪练盯着谁看，头会转过去。null 是随便看。</summary>
+        public void StareAt(Transform who) { if (gaze != null && !Setup.IsLocal) gaze.Focus = who; }
+        /// <summary>他现在看着哪个方向，联机时发给别人。</summary>
+        public Vector2? LooksAt => gaze != null ? gaze.Toward : (Vector2?)null;
 
         /// <summary>这一拳往哪打：给座位号，返回他脸上那一点（世界坐标）。由 PunchDirector 接上。</summary>
         public System.Func<int, Vector3> FaceOf;
@@ -84,9 +92,9 @@ namespace Paws.Hands
         /// <summary>联机的真人走了，电脑接着打。</summary>
         public HandsPerformer TakeOver() { if (performer != null || Setup.IsLocal) return performer; Setup.Remote = false; Clock = null; Seen = default; return performer = new HandsPerformer(Model, Setup.Seat * 7919 + 17); }
         /// <summary>自己这一刻的样子，发给别人看的。位置按身体算，不受自己转头影响。</summary>
-        public SeatPose Show(float yaw, float pitch)
+        public SeatPose Show(Vector2? look)
         {
-            var p = new SeatPose { Yaw = yaw, Pitch = pitch, Drag = Model.Dragging }; if (!p.Drag) return p; var root = Setup.Rig.Root; var at = root.InverseTransformPoint(DragTarget.position); var q = Quaternion.Inverse(root.rotation) * DragTarget.rotation; p.X = at.x; p.Y = at.y; p.Z = at.z; p.Qx = q.x; p.Qy = q.y; p.Qz = q.z; p.Qw = q.w; return p;
+            var p = new SeatPose { Eyes = look.HasValue, Yaw = look.GetValueOrDefault().x, Pitch = look.GetValueOrDefault().y, Drag = Model.Dragging }; if (!p.Drag) return p; var root = Setup.Rig.Root; var at = root.InverseTransformPoint(DragTarget.position); var q = Quaternion.Inverse(root.rotation) * DragTarget.rotation; p.X = at.x; p.Y = at.y; p.Z = at.z; p.Qx = q.x; p.Qy = q.y; p.Qz = q.z; p.Qw = q.w; return p;
         }
 
         /// <summary>读一次键鼠。测试也用它。</summary>
@@ -149,13 +157,13 @@ namespace Paws.Hands
             var held = Model.Paw.Card; if (held == null) return; var c = Fan.PoseOf(held); turn = palm.rotation * Quaternion.Inverse(turn); Fan.Attach(held, new Pose(palm.position + turn * (c.position - from), turn * c.rotation), 1);   // 手里的牌跟着手走
         }
 
-        /// <summary>其他座位的头轻轻转动，看谁就朝谁转一点。手正在脸旁边时少转。本人的头由镜头管。</summary>
+        /// <summary>其他座位的头轻轻转动，看谁就朝谁转。手正在脸旁边时少转。本人的头由镜头管。</summary>
         void SwayHead(float dt)
         {
             knocked += dt; float hit = knocked > 1.2f ? 0 : Mathf.Clamp01(knocked / .05f) * Mathf.Exp(-knocked * 5) * Mathf.Cos(knocked * 12); var tilt = HandsTuning.KnockHead * hit;
             float t = (float)Model.Now, k = HandsTuning.HeadSway, s = Setup.Seat * 13.7f;
             var look = gaze != null ? gaze.Turn : Vector2.zero; bool busy = Model.Paw.Action != HandAction.None; free = Mathf.MoveTowards(free, busy ? .3f : 1, dt * 1.6f);
-            if (Setup.Remote && Seen.Person) { seenTurn = Vector2.Lerp(seenTurn, new Vector2(Seen.Yaw * HandsTuning.SeenYaw, -Seen.Pitch * HandsTuning.SeenPitch), 1 - Mathf.Exp(-dt * 12)); look = seenTurn; k *= .35f; }   // 真人的头跟着他自己的镜头转
+            if (gaze != null) gaze.Told = Setup.Remote && Seen.Eyes ? new Vector2(Seen.Yaw, Seen.Pitch) : (Vector2?)null; if (Setup.Remote && Seen.Person) k *= .35f;   // 他看着哪边由他自己的电脑说了算
             Setup.Rig.Head.localRotation = headBase * Quaternion.Euler(-look.y * free, look.x * free, 0) * Quaternion.Euler((Mathf.PerlinNoise(t * .21f, s) - .5f) * k, (Mathf.PerlinNoise(t * .16f, s + 40) - .5f) * 2 * k, (Mathf.PerlinNoise(t * .13f, s + 80) - .5f) * k * .6f) * Quaternion.Euler(-tilt.y, -knockSide * tilt.x, knockSide * tilt.z);
         }
 
@@ -173,7 +181,8 @@ namespace Paws.Hands
                 float w = Ease((float)(Model.Now - Model.DragStart) / .10f); if (Model.Flight != null) w *= 1 - Ease(((float)(Model.Now - Model.FlightStart) - .235f) / .15f); a.Out = w;
                 var q = Quaternion.Inverse(Setup.Rig.Root.rotation); return HandPose.Lerp(rest, HandPoses.Holding(Setup.Rig.Root.InverseTransformPoint(card.position), q * card.rotation), w);
             }
-            bool sent = h.Playing || h.Punching; if (sent && !a.Playing) a.PlayFrom = a.Now; a.Playing = sent; a.Rubber = 0; if (h.Punching) return Punching(a, rest, (float)(Model.Now - h.Start));
+            bool sent = h.Playing || h.Punching; if (sent && !a.Playing) a.PlayFrom = a.Now; a.Playing = sent; a.Rubber = 0; a.Big = HandsTuning.PunchBig; if (h.Punching) return Punching(a, rest, (float)(Model.Now - h.Start));
+            if (Handing.HasValue && !h.Playing) return GivingBadge(a, rest, Handing.Value.Clock, Handing.Value.From, Handing.Value.To);
             if (h.Playing)
             {
                 float t = (float)(Model.Now - h.Start), back = Ease((t - .40f) / .58f); a.Out = 1 - back;
@@ -189,6 +198,15 @@ namespace Paws.Hands
             float out1 = go * go * (1 - back); a.Out = wind * (1 - home); a.Rubber = Mathf.Clamp01(go * 4) * (1 - Ease((back - .8f) / .2f)); var from = a.PlayFrom;
             HandPose Way(Vector3 p) { var q = HandPose.Lerp(HandPose.Lerp(from, HandPoses.Punch(p, out1), wind), a.Rest, home); q.Pos += HandsTuning.PunchArc * (4 * (wind * (1 - wind) + home * (1 - home))); return q; }
             a.Rest = rest; var seat = Setup.Rig.Seat().InverseTransformPoint(to); a.Aim = HandPoses.PunchAim(seat); if (Setup.IsLocal) { var own = Setup.Rig.Root.InverseTransformPoint(to); a.OwnAim = HandPoses.PunchAim(own); a.OwnPoint = Way(own); } return Way(seat);
+        }
+
+        /// <summary>交接警徽：手先摸到自己胸口，把警徽拿起来，伸到对方胸前，按一下别好，再收回来。</summary>
+        HandPose GivingBadge(Arm a, in HandPose rest, float t, Vector3 mine, Vector3 his)
+        {
+            float take = Ease(t / HandsTuning.BadgeTake), go = Mathf.Clamp01((t - HandsTuning.BadgeLift) / (HandsTuning.BadgeReach - HandsTuning.BadgeLift)), up = Ease(go / .45f), out1 = Ease((go - .20f) / .80f), press = Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - HandsTuning.BadgeReach) / (HandsTuning.BadgePin - HandsTuning.BadgeReach))), back = Ease((t - HandsTuning.BadgePin) / (HandsTuning.BadgeHome - HandsTuning.BadgePin) / .75f), home = Ease((t - HandsTuning.BadgeHome + .22f) / .22f);
+            out1 *= 1 - back; a.Out = take * (1 - home); a.Big = HandsTuning.BadgeBig; a.Rubber = Mathf.Clamp01(out1 * 5); a.Rest = rest;
+            HandPose Way(Vector3 from, Vector3 to) { var chest = HandPoses.OnChest(from); chest.Pos += new Vector3(.01f, .015f, .05f) * Ease((t - HandsTuning.BadgeTake) / (HandsTuning.BadgeLift - HandsTuning.BadgeTake)) * (1 - up); var give = HandPoses.Give(to, out1); give.Pos += give.Fwd * (HandsTuning.BadgePress * press); var p = HandPose.Lerp(HandPose.Lerp(HandPose.Lerp(a.Rest, chest, take), give, up), a.Rest, home); p.Pos += HandsTuning.PunchArc * (4 * (.8f * take * (1 - take) + home * (1 - home))); return p; }
+            var seat = Setup.Rig.Seat(); var root = Setup.Rig.Root; Vector3 near = root.InverseTransformPoint(mine), far = seat.InverseTransformPoint(his); a.Aim = HandPoses.PunchAim(far); if (Setup.IsLocal) { var own = root.InverseTransformPoint(his); a.OwnAim = HandPoses.PunchAim(own); a.OwnPoint = Way(near, own); } return Way(near, far);
         }
 
         /// <summary>只在自己的镜头里，把手往外下方挪这么多，不挡手牌。</summary>
@@ -222,7 +240,7 @@ namespace Paws.Hands
 
         void Apply(Arm a)
         {
-            var p = publicView ? a.Now : a.Own; var w = World(p.Pos, p.Rot); var body = Setup.Rig.Root.rotation; bool hitting = a.Rubber > 0; if (hitting) ArmIk.Rubber(a.Rig, w.position, w.rotation, body * p.Pole, body * (publicView || !Setup.IsLocal ? a.Aim : a.OwnAim), a.Rubber, Mathf.Lerp(1, HandsTuning.PunchBig, a.Rubber)); else { if (a.Long) ArmIk.Relax(a.Rig); ArmIk.Solve(a.Rig, w.position, w.rotation, body * p.Pole); } a.Long = hitting; float fist = a == right && Model.Paw.Punching ? Ease(a.Out * 2 - .8f) : 0;
+            var p = publicView ? a.Now : a.Own; var w = World(p.Pos, p.Rot); var body = Setup.Rig.Root.rotation; bool hitting = a.Rubber > 0; if (hitting) ArmIk.Rubber(a.Rig, w.position, w.rotation, body * p.Pole, body * (publicView || !Setup.IsLocal ? a.Aim : a.OwnAim), a.Rubber, Mathf.Lerp(1, a.Big, a.Rubber)); else { if (a.Long) ArmIk.Relax(a.Rig); ArmIk.Solve(a.Rig, w.position, w.rotation, body * p.Pole); } a.Long = hitting; float fist = a == right && Model.Paw.Punching ? Ease(a.Out * 2 - .8f) : 0;
             bool smoking = a == right && Model.IsSmoking; float way = Way; a.CigHold = smoking ? Ease((way - HandsTuning.CigFrom) / (HandsTuning.CigTo - HandsTuning.CigFrom)) : 0;
             for (int i = 0; i < a.Fingers.Length; i++)
             {

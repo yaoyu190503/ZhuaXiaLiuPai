@@ -84,15 +84,21 @@ namespace Paws.App
             yield return Until(() => G.Bell.Phase == BellPhase.Result, 4); yield return Wait(.3f); yield return Shot("谁最慢"); int slow = G.Bell.Loser; Expect("最慢的是座位 " + (slow + 1) + "，多摸 1 张", slow >= 0 && G.Bell.Fined && G.Bell.Ranking().Last() == slow); yield return Until(() => !G.Bell.On, 5); Expect("抢完轮到下一位", G.Phase == RoundPhase.Play && !H(0).Model.Frozen);
 
             // 加快打完：自己有能出的就出，没有就按 E
-            foreach (var h in HandsController.All) h.AutoPerform = true; Time.timeScale = 5; int mine = 0, drew = 0, turns = G.Turns; float worst = 0, asked = 0; bool drawShot = false;
+            foreach (var h in HandsController.All) h.AutoPerform = true; Time.timeScale = 5; int mine = 0, drew = 0, turns = G.Turns; float worst = 0, asked = 0; bool drawShot = false, stuck = false, red = false;
             for (float t = 0; G.Phase != RoundPhase.Over && t < 200; t += Time.unscaledDeltaTime)
             {
                 worst = Mathf.Max(worst, Time.unscaledDeltaTime); if (D.Sheriff.Game.Phase == SheriffPhase.Pointing && D.Sheriff.IsMe(D.Sheriff.Game.Sheriff)) D.Sheriff.Game.Accuse(D.Sheriff.Others[0]);
-                AutoSlap();
+                AutoSlap(); int few = G.Phase == RoundPhase.Play && !D.InputBlocked && !red ? G.Seats.Where(s => D.View.LastOf(s)).DefaultIfEmpty(-1).First() : -1;
+                if (few >= 0) { red = true; Time.timeScale = 1; yield return null; yield return null; Expect("座位 " + (few + 1) + " 只剩 1 张，头顶标红", !D.View.LastOf(few) || D.GetComponentsInChildren<RectTransform>().Any(x => x.name == "Last" + few)); yield return Wait(.35f); yield return Shot("只剩1张"); Time.timeScale = 5; }
+                if (!stuck && G.Sticking && G.CanPlay(0) && !D.Paused && G.Trick.Clock > .4f && m.Hiding == null)
+                {
+                    stuck = true; Time.timeScale = 1; int n = G.Number, pile = G.Table.Count; yield return Wait(.15f); yield return Shot("可以贴牌"); var same = m.Hand.FirstOrDefault(c => G.Fits(0, c));
+                    if (G.Sticking && same != null && m.PlayNow(same, m.Now)) { bool done = G.Sticker == 0 && G.Number == n && G.Table.Count > pile && (G.Turn == 0 || G.Turn == G.After(0) || G.Phase == RoundPhase.Over); Expect("贴上了 1 张 " + n + "，算我刚出完，从下家接着", done); mine++; yield return Wait(.5f); yield return Shot("贴上了"); } else Say("被别人抢先贴了"); Time.timeScale = 5;
+                }
                 if (D.MyTurn && !D.Paused && G.Clock > .5f && Time.unscaledTime > asked) { asked = Time.unscaledTime + .25f; var c = m.Hand.FirstOrDefault(x => G.Fits(0, x)); if (c != null) { if (m.PlayNow(c, m.Now)) mine++; } else { if (!drawShot) { drawShot = true; Time.timeScale = 1; yield return Wait(.3f); yield return Shot("该摸牌了"); int n = m.Hand.Count; yield return Tap(Key.E); Expect("没有能接的，按 E 摸到一张", m.Hand.Count == n + 1); yield return Wait(1.1f); yield return Shot("摸到一张"); Time.timeScale = 5; } else yield return Tap(Key.E); drew++; } }
                 yield return null;
             }
-            Time.timeScale = 1; Expect("打到有人赢：座位 " + (G.Winner + 1) + "，一共 " + (G.Turns - turns) + " 个回合，自己出了 " + mine + " 张、摸了 " + drew + " 次", G.Phase == RoundPhase.Over && G.Winner >= 0 && H(G.Winner).Model.Hand.Count == 0); int all = T.Pile.Count + HandsController.All.Sum(h => h.Model.Total); Expect("80 张牌一张不少：" + all, all == 80); Say("最长一帧 " + (worst * 1000).ToString("0") + " 毫秒");
+            Time.timeScale = 1; Expect("打到有人赢：座位 " + (G.Winner + 1) + "，一共 " + (G.Turns - turns) + " 个回合，自己出了 " + mine + " 张、摸了 " + drew + " 次", G.Phase == RoundPhase.Over && G.Winner >= 0 && H(G.Winner).Model.Hand.Count == 0); int all = T.Pile.Count + HandsController.All.Sum(h => h.Model.Total); Expect("90 张牌一张不少：" + all, all == 90); Say("最长一帧 " + (worst * 1000).ToString("0") + " 毫秒");
             yield return Wait(1.4f); yield return Shot("赢了"); int win = G.Winner; string name = D.Sheriff.NameOf(win); yield return Point(Nobody, true); yield return Point(Nobody, false); yield return Until(() => On("ResultPage"), 20); Expect("点一下就到结算页", On("ResultPage")); yield return Wait(1); yield return Shot("结算，赢家是" + name);
 
             // 背景音乐：平时在放，抢铃和吹哨时压低，设置里能关

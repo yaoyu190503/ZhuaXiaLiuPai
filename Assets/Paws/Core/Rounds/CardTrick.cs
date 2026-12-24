@@ -2,7 +2,7 @@ using System;
 
 namespace Paws.Core
 {
-    /// <summary>加单、抽牌的时间，秒。想调快慢只改这里。</summary>
+    /// <summary>加单、抽牌、贴牌的时间，秒。想调快慢只改这里。</summary>
     public static class TrickTiming
     {
         /// <summary>加单：牌落桌以后隔多久开始发，一个接一个隔多久，最后一张发完再等多久。</summary>
@@ -13,6 +13,8 @@ namespace Paws.Core
         public const float Settle = .45f;
         /// <summary>抽走以后停多久，再轮到下一位。</summary>
         public const float ShowSeconds = 2.4f;
+        /// <summary>贴牌：打出以后等多久。没人有同数字的也等满，免得让人猜到谁手里有什么。</summary>
+        public const float StickSeconds = 4.5f;
     }
 
     public enum TrickPhase
@@ -21,11 +23,12 @@ namespace Paws.Core
         Extra,    // 加单：其他人一个接一个各摸 1 张
         Choose,   // 抽牌：出牌的人选一个人
         Pick,     // 被选的人从他手里挑 1 张，只看得到牌背
-        Show      // 抽走了，给大家看一眼
+        Show,     // 抽走了，给大家看一眼
+        Stick     // 贴牌：等着谁贴一张同数字的，打的人自己也行，先到先得
     }
 
     /// <summary>
-    /// 加单和抽牌打出以后走到哪一步。制作人定的：加单是其他人一人摸一张；抽牌是选定一个人，让他从自己的手牌里抽一张。
+    /// 加单、抽牌和贴牌打出以后走到哪一步。制作人定的：加单是其他人一人摸一张；抽牌是选定一个人，让他从自己的手牌里抽一张；贴牌是谁都可以再贴一张同数字的，从贴的人下家接着出。
     /// 只记着“谁、哪张、多久了”，真正发牌、换手和轮到谁都由 RoundGame 做。不含画面。
     /// </summary>
     public sealed class CardTrick
@@ -44,8 +47,8 @@ namespace Paws.Core
         public int Given { get; internal set; }
         /// <summary>进入这一步多久了。</summary>
         public float Clock { get; private set; }
-        /// <summary>选人、挑牌还剩多少时间，1 到 0。</summary>
-        public float Left => Phase == TrickPhase.Choose ? Math.Max(0, 1 - Clock / TrickTiming.ChooseSeconds) : Phase == TrickPhase.Pick ? Math.Max(0, 1 - Clock / TrickTiming.PickSeconds) : 1;
+        /// <summary>选人、挑牌、贴牌还剩多少时间，1 到 0。</summary>
+        public float Left => Phase == TrickPhase.Choose ? Math.Max(0, 1 - Clock / TrickTiming.ChooseSeconds) : Phase == TrickPhase.Pick ? Math.Max(0, 1 - Clock / TrickTiming.PickSeconds) : Phase == TrickPhase.Stick ? Math.Max(0, 1 - Clock / TrickTiming.StickSeconds) : 1;
 
         public event Action<TrickPhase> Changed;
         void Go(TrickPhase p) { Phase = p; Clock = 0; Changed?.Invoke(p); }
@@ -62,7 +65,7 @@ namespace Paws.Core
         /// <summary>照房主说的走到同一步。钟从收到那一刻起自己走。抽走的是哪张只说编号，牌面只有那两个人知道。</summary>
         internal void Read(WireReader r)
         {
-            var phase = (TrickPhase)r.Pick((int)TrickPhase.Show); int count = r.Byte(); if (phase == TrickPhase.None) { Count = count; if (On) Go(TrickPhase.None); return; }
+            var phase = (TrickPhase)r.Pick((int)TrickPhase.Stick); int count = r.Byte(); if (phase == TrickPhase.None) { Count = count; if (On) Go(TrickPhase.None); return; }
             int from = r.Seat(), target = r.Seat(), card = r.Byte(), given = r.Byte(); bool fresh = (Count & 255) != count || phase != Phase; Count = count; From = from; Target = target; Card = card; Given = given; if (fresh) Go(phase);
         }
     }

@@ -71,20 +71,20 @@ namespace Paws.Tests
             for (int seed = 0; seed < 400 && seen < 5; seed++)
             {
                 var d = new Desk(4, seed); d.Open(); int first = d.G.Turn, next = d.G.After(first);
-                foreach (var c in d.Hands[first].Hand.ToList()) { if (c.Face.Kind != CardKind.Normal || d.Hands[next].Hand.Any(x => RoundGame.Beside(c.Face.Number, x.Face.Number))) continue; seen++; Assert.IsTrue(d.Drag(first, c)); int pile = d.Pile.Count; Assert.IsTrue(d.G.Draw(next)); Assert.AreEqual(8, d.Hands[next].Hand.Count); Assert.AreEqual(pile - 1, d.Pile.Count); Assert.AreEqual(d.G.After(next), d.G.Turn); Assert.AreEqual(c.Face.Number, d.G.Number, "数字还是桌上那张"); Assert.AreEqual(80, d.Cards); break; }
+                foreach (var c in d.Hands[first].Hand.ToList()) { if (c.Face.Kind != CardKind.Normal || d.Hands[next].Hand.Any(x => RoundGame.Beside(c.Face.Number, x.Face.Number))) continue; seen++; Assert.IsTrue(d.Drag(first, c)); int pile = d.Pile.Count; Assert.IsTrue(d.G.Draw(next)); Assert.AreEqual(8, d.Hands[next].Hand.Count); Assert.AreEqual(pile - 1, d.Pile.Count); Assert.AreEqual(d.G.After(next), d.G.Turn); Assert.AreEqual(c.Face.Number, d.G.Number, "数字还是桌上那张"); Assert.AreEqual(90, d.Cards); break; }
             }
             Assert.AreEqual(5, seen);
         }
         [Test] public void Timeout_PlaysOrDrawsForThem()
         {
             var d = new Desk(4, 8); d.Open(); int first = d.G.Turn; d.Hands[first].Press(HandAction.Smoke, false, d.Now); d.Run(RoundTiming.TurnSeconds + .6f); Assert.AreEqual(1, d.Hands[first].Played.Count, "手占着也能代出"); Assert.AreEqual(d.G.After(first), d.G.Turn);
-            for (int i = 0; i < 8; i++) d.Run(RoundTiming.TurnSeconds + .6f); Assert.GreaterOrEqual(d.G.Turns, 9); Assert.AreEqual(80, d.Cards);
+            for (int i = 0; i < 8; i++) d.Run(RoundTiming.TurnSeconds + .6f); Assert.GreaterOrEqual(d.G.Turns, 9); Assert.AreEqual(90, d.Cards);
         }
         /// <summary>警长只能老实出牌：夹着牌抽烟、摸下巴都不行；警徽交出去以后，新警长不行，老警长可以。</summary>
         [Test] public void Sheriff_CannotDropCards()
         {
             var d = new Desk(4, 8); d.Open(); int law = d.Sheriff.Sheriff; bool Try(int s, HandAction a) { var h = d.Hands[s]; h.BeginTouch(h.Hand[0].Id, h.Now); h.EndTouch(false, h.Now); bool ok = h.Press(a, true, h.Now); h.Release(a, true, h.Now); d.Run(.4f); return ok; }
-            foreach (var a in new[] { HandAction.Smoke, HandAction.TouchChin }) for (int s = 0; s < 4; s++) Assert.AreEqual(s != law, Try(s, a), s + " " + a); int next = (law + 1) % 4; d.Sheriff.Appoint(next); Assert.IsFalse(Try(next, HandAction.Smoke)); Assert.IsTrue(Try(law, HandAction.Smoke)); Assert.AreEqual(80, d.Cards);
+            foreach (var a in new[] { HandAction.Smoke, HandAction.TouchChin }) for (int s = 0; s < 4; s++) Assert.AreEqual(s != law, Try(s, a), s + " " + a); int next = (law + 1) % 4; d.Sheriff.Appoint(next); Assert.IsFalse(Try(next, HandAction.Smoke)); Assert.IsTrue(Try(law, HandAction.Smoke)); Assert.AreEqual(90, d.Cards);
         }
         [Test] public void Whistle_StopsTheTurn()
         {
@@ -95,19 +95,19 @@ namespace Paws.Tests
         /// <summary>全是陪练，从抽身份打到有人赢，连打很多局。</summary>
         [Test] public void WholeGames_AlwaysEnd_FollowTheRules([Values(4, 5, 6)] int seats)
         {
-            var lengths = new List<double>(); var winners = new HashSet<int>(); int drew = 0, fined = 0, rings = 0, hid = 0, caught = 0, shuffles = 0, free = 0, blows = 0, extra = 0, taken = 0, stamped = 0;
+            var lengths = new List<double>(); var winners = new HashSet<int>(); int drew = 0, fined = 0, rings = 0, hid = 0, caught = 0, shuffles = 0, free = 0, blows = 0, extra = 0, taken = 0, stamped = 0, stuck = 0;
             for (int seed = 1; seed <= 40; seed++)
             {
                 var d = new Desk(seats, seed, true); int last = 0, turn = -1, before = -1; string broken = null; d.G.TurnBegan += s => { if (turn >= 0 && s != d.G.After(turn)) broken = "顺序乱了"; turn = s; before = d.G.Number; if (d.G.Turns > 1 && d.G.Number == 0) free++; };
-                d.G.Played += (s, c) => { if (s != turn) broken = "没轮到的人出了牌"; if (before > 0 && !RoundGame.Beside(before, c.Face.Number)) broken = before + " 后面接了 " + c.Face.Number; last = c.Face.Number; if (c.Face.Kind == CardKind.Ledger) { if (c.Stamped) stamped++; else if (s != d.Sheriff.Sheriff) broken = "平民打出了私账"; } }; d.G.Drew += (s, c) => { if (d.G.Bell.On) { fined++; if (s != d.G.Bell.Ranking().Last() && d.G.Bell.Ranking().Count(x => d.G.Bell.TimeOf(x) < 0) < 2) broken = "罚错了人"; return; } if (d.G.Trick.On) { extra++; if (s == d.G.Trick.From) broken = "加单发给了自己"; return; } drew++; if (d.Hands[s].Hand.Any(x => x != c && before > 0 && RoundGame.Beside(before, x.Face.Number) && d.G.MayPlay(s, x))) broken = "有能出的却摸了牌"; }; d.G.Reshuffled += () => shuffles++;
+                d.G.Played += (s, c) => { if (d.G.Sticker >= 0) { stuck++; if (s != d.G.Sticker || c.Face.Number != last) broken = "贴错了"; turn = s; } else if (s != turn) broken = "没轮到的人出了牌"; if (d.G.Sticker < 0 && before > 0 && !RoundGame.Beside(before, c.Face.Number)) broken = before + " 后面接了 " + c.Face.Number; last = c.Face.Number; if (c.Face.Kind == CardKind.Ledger) { if (c.Stamped) stamped++; else if (s != d.Sheriff.Sheriff) broken = "平民打出了私账"; } }; d.G.Drew += (s, c) => { if (d.G.Bell.On) { fined++; if (s != d.G.Bell.Ranking().Last() && d.G.Bell.Ranking().Count(x => d.G.Bell.TimeOf(x) < 0) < 2) broken = "罚错了人"; return; } if (d.G.Trick.On) { extra++; if (s == d.G.Trick.From) broken = "加单发给了自己"; return; } drew++; if (d.Hands[s].Hand.Any(x => x != c && before > 0 && RoundGame.Beside(before, x.Face.Number) && d.G.MayPlay(s, x))) broken = "有能出的却摸了牌"; }; d.G.Reshuffled += () => shuffles++;
                 d.G.Bell.Changed += p => { if (p == BellPhase.Slap) rings++; }; d.G.Trick.Changed += p => { if (p == TrickPhase.Show) taken++; };
                 d.Sheriff.Changed += p => { if (p == SheriffPhase.Shout) blows++; if (p == SheriffPhase.Verdict && d.Sheriff.Verdict == SheriffVerdict.Right) caught++; };
-                for (int i = 0; i < 60 * 30 && d.G.Phase != RoundPhase.Over; i++) { d.Run(1); Assert.AreEqual(80, d.Cards, "牌数变了，种子 " + seed); }
+                for (int i = 0; i < 60 * 30 && d.G.Phase != RoundPhase.Over; i++) { d.Run(1); Assert.AreEqual(90, d.Cards, "牌数变了，种子 " + seed); }
                 Assert.AreEqual(RoundPhase.Over, d.G.Phase, "30 分钟还没打完，种子 " + seed); Assert.IsNull(broken, "种子 " + seed); Assert.AreEqual(0, d.Hands[d.G.Winner].Hand.Count); Assert.IsTrue(d.Hands.Where(h => h.Key != d.G.Winner).All(h => h.Value.Hand.Count > 0), "只有一个人先出完");
                 Assert.IsFalse(d.Sheriff.Blow(d.Sheriff.Sheriff), "打完了不能再吹哨"); lengths.Add(d.Now); winners.Add(d.G.Winner); hid += d.Hands.Values.Sum(h => h.Hidden.Count);
             }
-            lengths.Sort(); TestContext.WriteLine($"{seats} 人：中间一局 {lengths[20]:F0} 秒，最短 {lengths[0]:F0}，最长 {lengths[39]:F0}；每局摸 {drew / 40f:F1}、藏 {hid / 40f:F1}、吹哨 {blows / 40f:F1}、抓对 {caught / 40f:F1}；重洗 {shuffles}，自由出 {free}"); UnityEngine.Debug.Log(TestContext.CurrentContext.Test.Name + $" 中间一局 {lengths[20]:F0} 秒，最短 {lengths[0]:F0}，最长 {lengths[39]:F0}；每局摸 {drew / 40f:F1}、藏 {hid / 40f:F1}、吹哨 {blows / 40f:F1}、抓对 {caught / 40f:F1}、响铃 {rings / 40f:F1}、最慢罚摸 {fined / 40f:F1}、加单摸 {extra / 40f:F1}、抽走 {taken / 40f:F1}、盖章打出 {stamped / 40f:F1}；重洗共 {shuffles}，自由出共 {free}");
-            Assert.AreEqual(seats, winners.Count, "每个座位都赢过"); Assert.Greater(rings, 40); Assert.Greater(fined, rings * .9f); Assert.Greater(extra, 40); Assert.Greater(taken, 20);
+            lengths.Sort(); TestContext.WriteLine($"{seats} 人：中间一局 {lengths[20]:F0} 秒，最短 {lengths[0]:F0}，最长 {lengths[39]:F0}；每局摸 {drew / 40f:F1}、藏 {hid / 40f:F1}、吹哨 {blows / 40f:F1}、抓对 {caught / 40f:F1}；重洗 {shuffles}，自由出 {free}"); UnityEngine.Debug.Log(TestContext.CurrentContext.Test.Name + $" 中间一局 {lengths[20]:F0} 秒，最短 {lengths[0]:F0}，最长 {lengths[39]:F0}；每局摸 {drew / 40f:F1}、藏 {hid / 40f:F1}、吹哨 {blows / 40f:F1}、抓对 {caught / 40f:F1}、响铃 {rings / 40f:F1}、最慢罚摸 {fined / 40f:F1}、加单摸 {extra / 40f:F1}、抽走 {taken / 40f:F1}、盖章打出 {stamped / 40f:F1}、贴上 {stuck / 40f:F1}；重洗共 {shuffles}，自由出共 {free}");
+            Assert.AreEqual(seats, winners.Count, "每个座位都赢过"); Assert.Greater(rings, 40); Assert.Greater(fined, rings * .9f); Assert.Greater(extra, 40); Assert.Greater(taken, 20); Assert.Greater(stuck, 40);
         }
 
         // ================= 响铃 =================
@@ -123,7 +123,7 @@ namespace Paws.Tests
             var d = Rung(out int first, out var card); Assert.AreEqual(first, d.G.Turn, "抢完才轮到下一位"); Assert.AreEqual(first, d.G.Bell.From); int next = d.G.After(first); foreach (var h in d.Hands.Values) Assert.IsTrue(h.Frozen, "手先收回来"); Assert.IsFalse(d.Sheriff.Blow(d.Sheriff.Sheriff), "抢铃时不能吹哨");
             Assert.AreEqual("先抢铃", d.G.WhyNotDraw(next)); Assert.AreEqual("先抢铃", d.G.WhyNot(next, d.Hands[next].Hand[0])); Ring(d); var had = d.Hands.ToDictionary(h => h.Key, h => h.Value.Hand.Count); int pile = d.Pile.Count;
             foreach (int s in d.G.Seats) if (s != slow) Assert.AreEqual(1, System.Math.Sign(d.G.Slap(s))); d.Run(.3f); Assert.AreEqual(BellPhase.Slap, d.G.Bell.Phase, "还差一个人"); Assert.Greater(d.G.Slap(slow), 250); Assert.AreEqual(-1, d.G.Slap(slow), "只算第一下"); d.Run(Dt * 2);
-            Assert.AreEqual(BellPhase.Result, d.G.Bell.Phase, "都拍了就马上判"); Assert.AreEqual(slow, d.G.Bell.Loser); Assert.IsTrue(d.G.Bell.Fined); Assert.AreEqual(slow, d.G.Bell.Ranking().Last()); foreach (int s in d.G.Seats) Assert.AreEqual(had[s] + (s == slow ? 1 : 0), d.Hands[s].Hand.Count); Assert.AreEqual(pile - 1, d.Pile.Count); Assert.AreEqual(80, d.Cards);
+            Assert.AreEqual(BellPhase.Result, d.G.Bell.Phase, "都拍了就马上判"); Assert.AreEqual(slow, d.G.Bell.Loser); Assert.IsTrue(d.G.Bell.Fined); Assert.AreEqual(slow, d.G.Bell.Ranking().Last()); foreach (int s in d.G.Seats) Assert.AreEqual(had[s] + (s == slow ? 1 : 0), d.Hands[s].Hand.Count); Assert.AreEqual(pile - 1, d.Pile.Count); Assert.AreEqual(90, d.Cards);
             d.Run(BellTiming.ResultSeconds + .1f); Assert.IsFalse(d.G.Bell.On); Assert.AreEqual(next, d.G.Turn, "接着轮到出牌那位的左手边"); Assert.AreEqual(card.Face.Number, d.G.Number); foreach (var h in d.Hands.Values) Assert.IsFalse(h.Frozen);
         }
         [Test] public void Bell_TooEarly_DoesNotCount_AndCostsTime()
@@ -153,18 +153,18 @@ namespace Paws.Tests
             var d = Dealt(CardKind.Extra, out int first, out var card, seats); Assert.AreEqual(TrickPhase.Extra, d.G.Trick.Phase); var got = new List<int>(); d.G.Drew += (s, c) => got.Add(s); var had = d.Hands.ToDictionary(h => h.Key, h => h.Value.Hand.Count); int next = d.G.After(first);
             d.Run(.3f); Assert.AreEqual(0, got.Count, "牌先落桌再发"); Assert.AreEqual("先等大家摸完", d.G.WhyNot(next, d.Hands[next].Hand[0])); Assert.AreEqual("先等大家摸完", d.G.WhyNotDraw(next)); Assert.IsFalse(d.Hands[next].Frozen, "发牌时手还能动，能藏牌");
             while (d.G.Trick.On) d.Run(Dt); CollectionAssert.AreEqual(Enumerable.Range(1, seats - 1).Select(i => (first + i) % seats), got, "从左手边那位开始，一人一张"); foreach (int s in d.G.Seats) Assert.AreEqual(had[s] + (s == first ? 0 : 1), d.Hands[s].Hand.Count);
-            Assert.AreEqual(next, d.G.Turn); Assert.AreEqual(card.Face.Number, d.G.Number); Assert.AreEqual(80, d.Cards);
+            Assert.AreEqual(next, d.G.Turn); Assert.AreEqual(card.Face.Number, d.G.Number); Assert.AreEqual(90, d.Cards);
         }
         [Test] public void Extra_WhistleInTheMiddle_ThenGoesOn()
         {
-            var d = Dealt(CardKind.Extra, out int first, out _); while (d.G.Trick.Given < 1) d.Run(Dt); Assert.IsTrue(d.Sheriff.Blow(d.Sheriff.Sheriff), "发牌时照样能抓人"); d.Run(2); Assert.AreEqual(1, d.G.Trick.Given, "先停住"); d.Run(SheriffTiming.PointSeconds + SheriffTiming.VerdictSeconds + 4); Assert.IsFalse(d.G.Trick.On); Assert.AreEqual(3, d.G.Trick.Given); Assert.AreEqual(d.G.After(first), d.G.Turn); Assert.AreEqual(80, d.Cards);
+            var d = Dealt(CardKind.Extra, out int first, out _); while (d.G.Trick.Given < 1) d.Run(Dt); Assert.IsTrue(d.Sheriff.Blow(d.Sheriff.Sheriff), "发牌时照样能抓人"); d.Run(2); Assert.AreEqual(1, d.G.Trick.Given, "先停住"); d.Run(SheriffTiming.PointSeconds + SheriffTiming.VerdictSeconds + 4); Assert.IsFalse(d.G.Trick.On); Assert.AreEqual(3, d.G.Trick.Given); Assert.AreEqual(d.G.After(first), d.G.Turn); Assert.AreEqual(90, d.Cards);
         }
         [Test] public void Draw_ChosenOneTakesACard([Values(1, 2, 3)] int step)
         {
             var d = Dealt(CardKind.Draw, out int first, out var card); int target = (first + step) % 4, else_ = (first + (step == 1 ? 2 : 1)) % 4; Assert.AreEqual(TrickPhase.Choose, d.G.Trick.Phase); foreach (var h in d.Hands.Values) Assert.IsTrue(h.Frozen); Assert.IsFalse(d.Sheriff.Blow(d.Sheriff.Sheriff)); Assert.AreEqual("先等抽牌抽完", d.G.WhyNotDraw(d.G.After(first)));
             Assert.IsFalse(d.G.Choose(first, target), "手还没收好"); d.Run(TrickTiming.Settle + .1f); Assert.IsFalse(d.G.Choose(first, first), "不能选自己"); Assert.IsFalse(d.G.Choose(target, else_), "只有出牌的人能选"); Assert.IsFalse(d.G.Choose(first, 9)); Assert.IsTrue(d.G.Choose(first, target)); Assert.AreEqual(target, d.G.Trick.Target);
             var c = d.Hands[first].Hand[2]; int mine = d.Hands[first].Hand.Count, his = d.Hands[target].Hand.Count; Assert.IsFalse(d.G.Pick(first, c.Id)); Assert.IsFalse(d.G.Pick(else_, c.Id)); Assert.IsFalse(d.G.Pick(target, d.Hands[target].Hand[0].Id), "只能抽出牌那位的"); Assert.IsTrue(d.G.Pick(target, c.Id)); Assert.IsFalse(d.G.Pick(target, d.Hands[first].Hand[0].Id), "只抽一张");
-            Assert.AreEqual(mine - 1, d.Hands[first].Hand.Count); Assert.AreEqual(his + 1, d.Hands[target].Hand.Count); Assert.AreSame(c, d.Hands[target].Hand.Last()); Assert.AreEqual(TrickPhase.Show, d.G.Trick.Phase); Assert.AreEqual(80, d.Cards); Assert.AreEqual(1, d.Hands[first].Stats().Played, "被抽走的不算打出");
+            Assert.AreEqual(mine - 1, d.Hands[first].Hand.Count); Assert.AreEqual(his + 1, d.Hands[target].Hand.Count); Assert.AreSame(c, d.Hands[target].Hand.Last()); Assert.AreEqual(TrickPhase.Show, d.G.Trick.Phase); Assert.AreEqual(90, d.Cards); Assert.AreEqual(1, d.Hands[first].Stats().Played, "被抽走的不算打出");
             d.Run(TrickTiming.ShowSeconds + .1f); Assert.IsFalse(d.G.Trick.On); Assert.AreEqual(d.G.After(first), d.G.Turn); foreach (var h in d.Hands.Values) Assert.IsFalse(h.Frozen); Assert.AreEqual(card.Face.Number, d.G.Number);
         }
         /// <summary>联机时客人这边刚抽走最后一张、房主还没回话：手里空了也不能再伸手去抽，以前会报错。</summary>
@@ -179,10 +179,10 @@ namespace Paws.Tests
             for (int seed = 0; ; seed++)
             {
                 var d = new Desk(4, seed); d.Open(); int s = d.G.Turn; var c = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Draw); if (c == null) continue; var other = d.Hands[s].Hand.First(x => x != c); d.Keep(s, c, other); Assert.IsTrue(d.Hands[s].PlayNow(c, d.Now)); d.Run(.6f);
-                Assert.IsTrue(d.G.Choose(s, d.G.After(s))); Assert.IsTrue(d.G.Pick(d.G.After(s), other.Id)); Assert.AreEqual(RoundPhase.Play, d.G.Phase, "先让大家看清楚"); d.Run(TrickTiming.ShowSeconds + .1f); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.AreEqual(s, d.G.Winner); Assert.AreEqual(80, d.Cards); return;
+                Assert.IsTrue(d.G.Choose(s, d.G.After(s))); Assert.IsTrue(d.G.Pick(d.G.After(s), other.Id)); Assert.AreEqual(RoundPhase.Play, d.G.Phase, "先让大家看清楚"); d.Run(TrickTiming.ShowSeconds + .1f); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.AreEqual(s, d.G.Winner); Assert.AreEqual(90, d.Cards); return;
             }
         }
-        [Test] public void SpecialCard_AsTheLastOne_JustWins([Values(CardKind.Extra, CardKind.Draw, CardKind.Ledger)] CardKind kind)
+        [Test] public void SpecialCard_AsTheLastOne_JustWins([Values(CardKind.Extra, CardKind.Draw, CardKind.Ledger, CardKind.Stick)] CardKind kind)
         {
             for (int seed = 0; ; seed++) { var d = new Desk(4, seed); d.Open(); int s = d.G.Turn; var c = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == kind); if (c == null) continue; d.Keep(s, c); Assert.IsTrue(d.Hands[s].PlayNow(c, d.Now)); d.Run(.2f); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.AreEqual(s, d.G.Winner); Assert.IsFalse(d.G.Trick.On); return; }
         }
@@ -201,13 +201,54 @@ namespace Paws.Tests
             {
                 var d = new Desk(4, seed); d.Open(); int boss = d.G.Turn, s = d.G.After(boss); var c = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger); var spare = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger && x != c); var open = d.Hands[boss].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Normal); if (c == null || spare == null || open == null) continue;
                 d.Keep(s, c, spare); Assert.IsTrue(d.Drag(boss, open)); Assert.IsFalse(d.G.NeedsStamp(s), "还有两张，得先藏掉一张"); d.Hands[s].Give(spare); d.Hands[boss].Receive(spare); Assert.IsTrue(d.G.NeedsStamp(s)); Assert.IsFalse(d.G.CanPlay(s)); Assert.IsNull(d.G.WhyNotDraw(s));
-                Assert.IsTrue(d.G.Draw(s)); Assert.AreEqual(2, d.Hands[s].Hand.Count, "先摸 1 张"); Assert.IsTrue(c.Stamped); Assert.IsTrue(d.G.MayPlay(s, c), "盖章以后平民也能打"); Assert.IsFalse(d.G.NeedsStamp(s)); Assert.AreEqual(d.G.After(s), d.G.Turn); d.Hands[s].Give(c); Assert.IsFalse(c.Stamped, "离开这双手，章就不算了"); d.Hands[boss].Receive(c); Assert.AreEqual(80, d.Cards); return;
+                Assert.IsTrue(d.G.Draw(s)); Assert.AreEqual(2, d.Hands[s].Hand.Count, "先摸 1 张"); Assert.IsTrue(c.Stamped); Assert.IsTrue(d.G.MayPlay(s, c), "盖章以后平民也能打"); Assert.IsFalse(d.G.NeedsStamp(s)); Assert.AreEqual(d.G.After(s), d.G.Turn); d.Hands[s].Give(c); Assert.IsFalse(c.Stamped, "离开这双手，章就不算了"); d.Hands[boss].Receive(c); Assert.AreEqual(90, d.Cards); return;
             }
         }
         [Test] public void Ledger_TimeUp_StampsByItself()
         {
             for (int seed = 0; ; seed++) { var d = new Desk(4, seed); d.Open(); int boss = d.G.Turn, s = d.G.After(boss); var c = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger); var open = d.Hands[boss].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Normal); if (c == null || open == null) continue; d.Keep(s, c); Assert.IsTrue(d.Drag(boss, open)); d.Run(RoundTiming.TurnSeconds + .5f); Assert.IsTrue(c.Stamped); Assert.AreEqual(2, d.Hands[s].Hand.Count); return; }
         }
+        // ================= 贴牌 =================
+        /// <summary>第一位打出贴牌，往后数 step 位的手里有一张同数字、是 kind 这种的，返回那张。</summary>
+        static Desk Sticky(CardKind kind, int step, out int first, out int seat, out CardItem same, int from = 0)
+        {
+            for (int seed = from; ; seed++)
+            {
+                var d = new Desk(4, seed); d.Open(); first = d.G.Turn; seat = (first + step) % 4; int who = seat; same = null; foreach (var c in d.Hands[first].Hand.Where(x => x.Face.Kind == CardKind.Stick).ToList()) { same = d.Hands[who].Hand.FirstOrDefault(x => x != c && x.Face.Kind == kind && x.Face.Number == c.Face.Number); if (same == null) continue; Assert.IsTrue(d.Hands[first].PlayNow(c, d.Now)); d.Run(1.1f); Assert.IsTrue(d.G.Sticking); return d; }
+            }
+        }
+        [Test] public void Stick_AnyoneAddsTheSameNumber_ThenOnFromThem([Values(0, 1, 2, 3)] int step)
+        {
+            var d = Sticky(CardKind.Normal, step, out int first, out int seat, out var same); int n = same.Face.Number; Assert.AreEqual("先等贴牌", d.G.WhyNotDraw(first)); Assert.AreEqual("贴 " + n, d.G.Wanted); foreach (var h in d.Hands.Values) Assert.IsFalse(h.Frozen, "手能动，才贴得了");
+            foreach (var h in d.Hands) foreach (var c in h.Value.Hand) Assert.AreEqual(c.Face.Number == n && (c.Face.Kind != CardKind.Ledger || h.Key == d.Sheriff.Sheriff), d.G.WhyNot(h.Key, c) == null, "只有同数字的能贴，私账还是只有警长能打"); var other = d.Hands[seat].Hand.FirstOrDefault(c => c.Face.Number != n); if (other != null) { Assert.IsFalse(d.Hands[seat].PlayNow(other, d.Now)); StringAssert.Contains("只能贴 " + n, d.G.WhyNot(seat, other)); }
+            int turns = d.G.Turns; Assert.IsTrue(d.G.CanPlay(seat)); Assert.IsTrue(d.Hands[seat].PlayNow(same, d.Now)); Assert.IsFalse(d.G.Trick.On); Assert.AreEqual(seat, d.G.Sticker); Assert.AreEqual((seat + 1) % 4, d.G.Turn, "从贴的人下家接着出"); Assert.AreEqual(turns + 1, d.G.Turns); Assert.AreEqual(n, d.G.Number); Assert.AreSame(same, d.G.Table.Last()); Assert.AreEqual(90, d.Cards);
+            foreach (var h in d.Hands) { var late = h.Value.Hand.FirstOrDefault(c => c.Face.Number == n); if (late != null) Assert.IsNotNull(d.G.WhyNot(h.Key, late), "先到先得，只贴一张"); }
+            var go = d.Hands[d.G.Turn].Hand.FirstOrDefault(c => d.G.Fits(d.G.Turn, c) && c.Face.Kind == CardKind.Normal); if (go != null) { d.Run(1.1f); Assert.IsTrue(d.Drag(d.G.Turn, go)); Assert.AreEqual(-1, d.G.Sticker, "这张不是贴的"); Assert.AreEqual((seat + 2) % 4, d.G.Turn); }
+        }
+        [Test] public void Stick_NobodyDoes_WaitsTheSameTime()
+        {
+            var d = Dealt(CardKind.Stick, out int first, out var card); d.Run(TrickTiming.StickSeconds - .3f); Assert.IsTrue(d.G.Sticking, "没人有也等满，免得让人猜到"); Assert.That(d.G.Trick.Left, Is.InRange(.01f, .15f)); d.Run(.4f); Assert.IsFalse(d.G.Trick.On); Assert.AreEqual(d.G.After(first), d.G.Turn); Assert.AreEqual(-1, d.G.Sticker); Assert.AreEqual(card.Face.Number, d.G.Number);
+        }
+        [Test] public void Stick_SpecialCardsStillDoTheirThing([Values(CardKind.Bell, CardKind.Stick)] CardKind kind)
+        {
+            var d = Sticky(kind, 2, out _, out int seat, out var same); int count = d.G.Trick.Count; Assert.IsTrue(d.Hands[seat].PlayNow(same, d.Now)); Assert.AreEqual(seat, d.G.Sticker);
+            if (kind == CardKind.Bell) { Assert.IsTrue(d.G.Bell.On); Assert.IsFalse(d.G.Trick.On); } else { Assert.IsTrue(d.G.Sticking, "贴上的又是贴牌，再等一轮"); Assert.AreEqual(count + 1, d.G.Trick.Count); Assert.AreEqual(seat, d.G.Trick.From); Assert.Less(d.G.Trick.Clock, .1f); }
+            while (d.G.Busy != null) d.Run(.1f); Assert.AreEqual((seat + 1) % 4, d.G.Turn); Assert.AreEqual(90, d.Cards);
+        }
+        [Test] public void Stick_WithTheLastCard_Wins()
+        {
+            var d = Sticky(CardKind.Normal, 1, out _, out int seat, out var same); d.Keep(seat, same); Assert.IsTrue(d.Hands[seat].PlayNow(same, d.Now)); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.AreEqual(seat, d.G.Winner); Assert.IsFalse(d.G.Trick.On);
+        }
+        [Test] public void Stick_WhistleStopsTheClock()
+        {
+            var d = Sticky(CardKind.Normal, 2, out _, out int seat, out var same); float left = d.G.Trick.Left; Assert.IsTrue(d.Sheriff.Blow(d.Sheriff.Sheriff)); d.Run(2); Assert.AreEqual(left, d.G.Trick.Left); Assert.IsFalse(d.Hands[seat].PlayNow(same, d.Now), "抓人时谁都不能动"); while (d.Sheriff.Phase != SheriffPhase.Watching) d.Run(.1f); d.Run(.3f); Assert.IsTrue(d.G.Sticking); Assert.IsTrue(d.Hands[seat].PlayNow(same, d.Now), "抓完接着贴");
+        }
+        [Test] public void Bots_StickOften_NotAlwaysTheSameOne()
+        {
+            int asked = 0, stuck = 0, self = 0; for (int seed = 1; seed <= 30; seed++) { var d = new Desk(5, seed, true); d.G.Trick.Changed += p => { if (p == TrickPhase.Stick) asked++; }; d.G.Played += (s, c) => { if (d.G.Sticker < 0) return; stuck++; if (d.G.Trick.From == s) self++; }; for (int i = 0; i < 900 && d.G.Phase != RoundPhase.Over; i++) d.Run(1); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.AreEqual(90, d.Cards); }
+            UnityEngine.Debug.Log($"30 局打出 {asked} 张贴牌，贴上 {stuck} 张，其中自己贴自己 {self}"); Assert.Greater(asked, 20); Assert.Greater(stuck, asked * .35f); Assert.Less(stuck, asked); Assert.Less(self, stuck * .7f);
+        }
+
         [Test] public void Bots_HideTheirLedgersFirst()
         {
             int ledgers = 0, all = 0; for (int seed = 1; seed <= 30; seed++) { var d = new Desk(5, seed, true); for (int i = 0; i < 900 && d.G.Phase != RoundPhase.Over; i++) d.Run(1); foreach (var h in d.Hands.Values) { all += h.Hidden.Count; ledgers += h.Hidden.Count(c => c.Face.Kind == CardKind.Ledger); } } UnityEngine.Debug.Log($"30 局藏了 {all} 张，其中私账 {ledgers}"); Assert.Greater(ledgers, all * .4f);
@@ -215,11 +256,11 @@ namespace Paws.Tests
 
         [Test] public void Reshuffle_KeepsTopCard_AndHiddenCardsStayOut()
         {
-            var d = new Desk(4, 2); d.Open(); while (d.Pile.Count > 0) d.Pile.Take(); int gone = 80 - d.Cards; var played = new List<CardItem>();
+            var d = new Desk(4, 2); d.Open(); while (d.Pile.Count > 0) d.Pile.Take(); int gone = 90 - d.Cards; var played = new List<CardItem>();
             for (int i = 0; i < 40 && played.Count < 6; i++) { int s = d.G.Turn; var c = d.Hands[s].Hand.FirstOrDefault(x => d.G.Fits(s, x) && x.Face.Kind == CardKind.Normal); if (c != null) { Assert.IsTrue(d.Drag(s, c)); played.Add(c); } else break; }
             Assert.Greater(played.Count, 1); int turn = d.G.Turn; int guard = 0; bool did = false; d.G.Reshuffled += () => did = true;
             while (!did && guard++ < 60) { int s = d.G.Turn; var c = d.Hands[s].Hand.FirstOrDefault(x => d.G.Fits(s, x)); if (c != null) { if (d.Hands[s].Hand.Count == 1) break; d.Drag(s, c); } else d.G.Draw(s); }
-            Assert.IsTrue(did); Assert.AreEqual(1, d.G.Table.Count, "最上面那张留在桌上"); Assert.AreEqual(80 - gone, d.Cards, "一张不多一张不少"); Assert.IsFalse(d.Pile.Cards.Any(c => d.Hands.Values.Any(h => h.Hand.Contains(c) || h.Played.Contains(c) || h.Hidden.Contains(c))));
+            Assert.IsTrue(did); Assert.AreEqual(1, d.G.Table.Count, "最上面那张留在桌上"); Assert.AreEqual(90 - gone, d.Cards, "一张不多一张不少"); Assert.IsFalse(d.Pile.Cards.Any(c => d.Hands.Values.Any(h => h.Hand.Contains(c) || h.Played.Contains(c) || h.Hidden.Contains(c))));
         }
     }
 }

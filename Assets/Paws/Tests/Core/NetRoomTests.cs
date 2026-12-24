@@ -34,7 +34,7 @@ namespace Paws.Tests.Core
         {
             var h = Host(5); var g = Friend(h); TableSession a = null, b = null; h.Started += s => a = s; g.Started += s => b = s; Assert.AreEqual(RoomError.NotAllReady, h.StartCountdown().Error); Ready(h, g); Assert.IsTrue(h.StartCountdown().Ok); Assert.IsTrue(Until(() => g.Room.Phase == RoomPhase.Countdown)); Assert.IsTrue(Until(() => a != null && b != null, 6));
             Assert.AreEqual(5, a.Players.Count); Assert.AreEqual(3, a.Players.Count(p => p.Bot)); Assert.AreEqual((0, 1), (a.LocalSeat, b.LocalSeat)); Assert.IsTrue(a.Online && !a.Follows && b.Follows); CollectionAssert.AreEqual(a.Players.Select(p => p.Name + p.AnimalId + p.Bot), b.Players.Select(p => p.Name + p.AnimalId + p.Bot)); Assert.AreEqual(5, a.Players.Select(p => p.AnimalId).Distinct().Count());
-            Assert.AreNotEqual(a.Seed, b.Seed, "洗牌的种子不给别人"); CollectionAssert.AreEqual(a.Deal.Hands[1].Select(c => c.Face.ArtName), b.Deal.Hands[1].Select(c => c.Face.ArtName)); Assert.IsTrue(b.Deal.Hands[0].All(c => !c.Known)); Assert.AreEqual(45, b.Deal.Pile.Count); Assert.IsTrue(b.FullRound);
+            Assert.AreNotEqual(a.Seed, b.Seed, "洗牌的种子不给别人"); CollectionAssert.AreEqual(a.Deal.Hands[1].Select(c => c.Face.ArtName), b.Deal.Hands[1].Select(c => c.Face.ArtName)); Assert.IsTrue(b.Deal.Hands[0].All(c => !c.Known)); Assert.AreEqual(90 - 5 * 7, b.Deal.Pile.Count); Assert.IsTrue(b.FullRound);
         }
         [Test] public void OneIsNotEnough() { var h = Host(); h.SetReady(true); Assert.AreEqual(RoomError.NotEnoughPlayers, h.StartCountdown().Error); }
         [Test] public void Full_Started_AndWrongCodes()

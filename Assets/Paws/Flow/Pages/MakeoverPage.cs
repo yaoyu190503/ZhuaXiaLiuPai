@@ -9,27 +9,28 @@ using Rng = UnityEngine.Random;
 namespace Paws.Flow
 {
     /// <summary>
-    /// 自定义角色：左边是大的 3D 预览，右边分四页：装饰、五官、衣服、毛色。选什么左边马上变。
+    /// 自定义角色：左边是大的 3D 预览，下面能改名字；右边分四页：装饰、五官、衣服、毛色。选什么左边马上变。
     /// 能选的东西全在 Core 的 LookCatalog 里，那边加一行，这里自动多一格。
     /// </summary>
     public sealed class MakeoverPage : Page
     {
         static readonly string[] Tabs = { "装饰", "五官", "衣服", "毛色" };
-        readonly AnimalRecord animal; readonly AnimalLook was; readonly string confirm; readonly Action<AnimalLook> done; readonly Action back;
-        AnimalLook look; int tab; RectTransform body; readonly List<PawsButton> tabs = new List<PawsButton>();
+        readonly AnimalRecord animal; readonly AnimalLook was; readonly string confirm, called; readonly Action<AnimalLook, string> done; readonly Action back; NameField name;
+        string typed; AnimalLook look; int tab; RectTransform body; readonly List<PawsButton> tabs = new List<PawsButton>();
         /// <summary>现在的打扮。</summary>
         public AnimalLook Current => look;
 
-        public MakeoverPage(string animalId, AnimalLook current, string confirmText, Action<AnimalLook> onDone, Action onBack, int openTab = 0) { animal = AnimalCatalog.Find(animalId); was = AnimalLook.Clean(current); look = was.Clone(); confirm = confirmText; done = onDone; back = onBack; tab = openTab; }
+        public MakeoverPage(string animalId, AnimalLook current, string myName, string confirmText, Action<AnimalLook, string> onDone, Action onBack, int openTab = 0) { called = typed = myName ?? ""; animal = AnimalCatalog.Find(animalId); was = AnimalLook.Clean(current); look = was.Clone(); confirm = confirmText; done = onDone; back = onBack; tab = openTab; }
 
         public override void Build()
         {
             Scene(FlowStyle.Plum, 330, 96, -8, 1.1f, 770); Header("自定义角色", "打扮"); tabs.Clear();
-            var card = Ui.Card(Root, 60, 136, 560, 640, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(card, 3, 3, 530, 536, FlowStyle.Green); Ui.Rect(card, 0, 536, 536, 80, FlowStyle.Wood, 5, 6);
-            Ui.Label(card, animal.DisplayName, 28, 544, 260, 62, 38, FlowStyle.Cream); Ui.Label(card, "拖动可以转身", 300, 552, 210, 46, 20, FlowStyle.CreamDim, TextAnchor.MiddleRight, false);
+            var card = Ui.Card(Root, 60, 136, 560, 486, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(card, 3, 3, 530, 394, FlowStyle.Green); Ui.Rect(card, 0, 396, 536, 66, FlowStyle.Wood, 5, 6);
+            Ui.Label(card, animal.DisplayName, 28, 399, 260, 58, 35, FlowStyle.Cream); Ui.Label(card, "拖动可以转身", 300, 406, 210, 46, 20, FlowStyle.CreamDim, TextAnchor.MiddleRight, false);
+            var tag = Ui.Card(Root, 60, 638, 560, 156, FlowStyle.NightDeep, "NameTag"); Ui.Label(tag, "名字", 22, 16, 80, 70, 27, FlowStyle.Cream); name = new NameField(tag, typed, 104, 10, 414, Accept); name.Field.onValueChanged.AddListener(v => typed = v);
             for (int i = 0; i < Tabs.Length; i++) { int k = i; tabs.Add(Ui.Button(Root, Tabs[i], 650 + i * 224, 136, 212, 66, Look.Night, () => Open(k), 29, "Tab" + i)); }
             body = Ui.Card(Root, 650, 216, 890, 560, FlowStyle.NightDeep, "Body");
-            Ui.Button(Root, "还原本来的样子", 650, 798, 280, 70, Look.Night, Reset, 25, "Reset"); Ui.Button(Root, "随机打扮", 946, 798, 200, 70, Look.Cream, Shuffle, 25, "Shuffle"); First = Ui.Button(Root, confirm, 1180, 790, 360, 84, Look.Lamp, () => done(look), 33, "Done");
+            Ui.Button(Root, "还原本来的样子", 650, 798, 280, 70, Look.Night, Reset, 25, "Reset"); Ui.Button(Root, "随机打扮", 946, 798, 200, 70, Look.Cream, Shuffle, 25, "Shuffle"); First = Ui.Button(Root, confirm, 1180, 790, 360, 84, Look.Lamp, Accept, 33, "Done");
             Open(tab); Preview.Show(animal, look); Preview.Talks = true;
         }
 
@@ -85,6 +86,8 @@ namespace Paws.Flow
             same = Ui.Button(body, "原样", 730, y + 2, 100, 54, Look.Cream, () => { set(1); s.SetValueWithoutNotify(1); Tell(); Changed(); }, 22, id + "_same"); Tell();
         }
 
+        /// <summary>打扮和名字一起存。名字不合格就先别走。</summary>
+        void Accept() { string n = name.Accept(); if (n == null) { App.Toast(name.Check.Message); return; } done(look, n); }
         void Changed() => Preview.Show(animal, look);
         void Reset() { look = new AnimalLook(); Open(tab); Changed(); }
         /// <summary>随机一身：不是每样都戴，免得每次都像圣诞树。</summary>
@@ -94,6 +97,6 @@ namespace Paws.Flow
             do look = new AnimalLook { Hat = One(LookCatalog.Hats, .75f), Earring = One(LookCatalog.Earrings, .35f), Glasses = One(LookCatalog.Glasses, .4f), Neck = One(LookCatalog.Necks, .6f), Outfit = LookCatalog.Outfits[Rng.Range(0, LookCatalog.Outfits.Count)].Id, Cloth = One(LookCatalog.ClothColors, .8f), Trim = One(LookCatalog.ClothColors, .8f), Fur = One(LookCatalog.FurColors, .45f), Eyes = Near(LookCatalog.Eyes), Nose = Near(LookCatalog.Nose), Ears = Near(LookCatalog.Ears) }; while (look.Key == before);
             Open(tab); Changed();
         }
-        public override void GoBack() { if (look.Key == was.Key) back(); else App.Ask("不要这身打扮了？", "刚才改的还没保存。", ("不要了", Look.Brick, back), ("接着打扮", Look.Night, null)); }
+        public override void GoBack() { if (look.Key == was.Key && typed == called) back(); else App.Ask(look.Key == was.Key ? "名字不改了？" : "不要这身打扮了？", "刚才改的还没保存。", ("不要了", Look.Brick, back), ("接着打扮", Look.Night, null)); }
     }
 }

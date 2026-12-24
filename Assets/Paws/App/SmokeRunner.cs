@@ -20,7 +20,8 @@ namespace Paws.App
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-pawsSmoke"); if (i < 0 || i + 1 >= a.Length) return;
+            var a = Environment.GetCommandLineArgs(); int q = Array.IndexOf(a, "-pawsQuit"); if (q >= 0 && q + 1 < a.Length) { new GameObject("QuitEarly").AddComponent<QuitEarly>().After = float.Parse(a[q + 1], System.Globalization.CultureInfo.InvariantCulture); return; }
+            int i = Array.IndexOf(a, "-pawsSmoke"); if (i < 0 || i + 1 >= a.Length) return;
             var r = new GameObject("SmokeRunner").AddComponent<SmokeRunner>(); r.dir = a[i + 1]; DontDestroyOnLoad(r.gameObject);
         }
 
@@ -47,6 +48,17 @@ namespace Paws.App
         {
             yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), t.EncodeToPNG()); Destroy(t);
+        }
+    }
+
+    /// <summary>自查：命令行带 -pawsQuit 秒数 时，后台正忙着备二十只动物的时候就退出，看关不关得干净。</summary>
+    sealed class QuitEarly : MonoBehaviour
+    {
+        public float After;
+        IEnumerator Start()
+        {
+            yield return new WaitForSecondsRealtime(2); foreach (var a in AnimalCatalog.All) Paws.Shared.PawsFactories.Characters.Warm(a.Id, null);
+            yield return new WaitForSecondsRealtime(After); Debug.Log("PAWS quit"); Application.Quit(0);
         }
     }
 }
