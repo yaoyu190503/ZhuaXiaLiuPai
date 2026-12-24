@@ -86,8 +86,8 @@ namespace Paws.Hands
         void Throw(Item i)
         {
             var c = i.Card; int under = pile.childCount; i.T.SetParent(pile, true); i.T.gameObject.SetActive(true); i.From = new Pose(i.T.position, i.T.rotation); i.Fly = 0;
-            var fwd = Quaternion.AngleAxis((c.Id * 37 % 31) - 15, Vector3.up) * rig.Root.forward;
-            i.Pile = new Pose(pile.position + Vector3.up * (.0016f * (under + 1)) + rig.Root.right * ((c.Id * 13 % 9 - 4) * .004f), Quaternion.LookRotation(Vector3.down, fwd));
+            var fwd = Quaternion.AngleAxis((c.Id * 37 % 31) - 15, Vector3.up) * rig.Seat().forward;
+            i.Pile = new Pose(pile.position + Vector3.up * (.0016f * (under + 1)) + rig.Seat().right * ((c.Id * 13 % 9 - 4) * .004f), Quaternion.LookRotation(Vector3.down, fwd));
         }
         void Land(Item i, float dt)
         {

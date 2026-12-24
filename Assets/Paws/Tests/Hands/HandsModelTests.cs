@@ -38,11 +38,16 @@ namespace Paws.Tests.Hands
         [Test] public void Phases_FollowTheClock()
         {
             var m = New(); Pick(m, 0, 0); m.Press(L, Low, true, 0);
-            m.Step(.69); Assert.AreEqual(HandPhase.Probing, m.Phase(L)); Assert.IsFalse(m.IsCatchable(L));
-            m.Step(.71); Assert.AreEqual(HandPhase.Exposed, m.Phase(L)); Assert.IsTrue(m.IsCatchable(L));
+            Assert.AreEqual(HandPhase.Exposed, m.Phase(L)); Assert.IsTrue(m.IsCatchable(L), "一按下就算在藏牌"); m.Step(.3); Assert.IsTrue(m.IsCatchable(L)); Assert.IsFalse(m.IsCatchable(R));
             m.Step(1.99); Assert.AreEqual(HandPhase.Exposed, m.Phase(L)); Assert.AreEqual(0, m.Hidden.Count);
             m.Step(2.0); Assert.AreEqual(HandPhase.Settled, m.Phase(L)); Assert.IsFalse(m.IsCatchable(L)); Assert.AreEqual(1, m.Hidden.Count);
             m.Release(L, Low, 2.5); Assert.AreEqual(HandPhase.Returning, m.Phase(L)); m.Step(2.63); Assert.AreEqual(HandPhase.Holding, m.Phase(L)); Check(m);
+        }
+
+        [Test] public void LettingGoEarly_StillCounts_UntilTheCardIsBack()
+        {
+            var m = New(); Pick(m, 0, 0); m.Press(R, Nape, true, 0); m.Release(R, Nape, .8); m.Step(.88); Assert.IsTrue(m.IsCatchable(R), "牌还没回到牌扇"); m.Step(1); Assert.IsFalse(m.IsCatchable(R)); Assert.AreEqual(7, m.Hand.Count);
+            m.Press(R, Chin, true, 2); m.Press(L, Nape, false, 2); m.Step(3); Assert.IsFalse(m.IsCatchable(R) || m.IsCatchable(L), "摸下巴带牌和空手演不算"); Check(m);
         }
 
         [Test] public void HidesOnlyAfterTwoFullSeconds([Values(HandAction.LowerHand, HandAction.TouchNape)] HandAction a)

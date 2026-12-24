@@ -9,7 +9,7 @@ namespace Paws.Core
     public sealed class HandsPerformer
     {
         // ---- 可调：节奏（秒）和概率 ----
-        const double IdleMin = 0.7, IdleMax = 4.2, FullMin = 2.1, FullMax = 3.6, SmokeMin = 4.5, SmokeMax = 9.5, RefillWait = 3.0;
+        const double QuickMin = 0.25, QuickMax = 0.7, IdleMin = 0.7, IdleMax = 4.2, FullMin = 2.1, FullMax = 3.6, SmokeMin = 4.5, SmokeMax = 9.5, RefillWait = 3.0;
         const double CarryChance = 0.42, FullChance = 0.58;
         /// <summary>手里剩这么多张就把牌收回来重新表演。</summary>
         const int RefillAt = 2;
@@ -47,7 +47,7 @@ namespace Paws.Core
         {
             if (a == HandAction.Smoke) return Range(SmokeMin, SmokeMax);
             double r = random.NextDouble();
-            return r < FullChance ? Range(FullMin, FullMax) : r < 0.85 ? Range(HandTiming.ProbeSeconds, 1.9) : Range(0.25, HandTiming.ProbeSeconds);
+            return r < FullChance ? Range(FullMin, FullMax) : r < 0.85 ? Range(QuickMax, 1.9) : Range(QuickMin, QuickMax);
         }
         HandAction Pick()
         {

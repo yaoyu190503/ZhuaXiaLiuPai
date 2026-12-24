@@ -5,45 +5,49 @@ using Paws.Shared;
 
 namespace Paws.World
 {
-    /// <summary>转头的角度计算，和输入分开，方便测试。俯仰正数是低头。</summary>
+    /// <summary>
+    /// 头往哪转，和输入分开，方便测试。鼠标在画面哪一边，头就往哪边转，离中间越远转得越多。俯仰正数是低头。
+    /// </summary>
     public sealed class LookAngles
     {
         public float Yaw { get; private set; }
         public float Pitch { get; private set; }
-        /// <summary>回正后的低头角度，跟着视野角变。</summary>
+        /// <summary>鼠标在正中间时低头多少度，跟着视野角变。</summary>
         public float Rest { get; private set; }
         public LookAngles(float rest) { Rest = Pitch = rest; }
-        bool homing; float vy, vp;
+        Vector2 want; float vy, vp;
+        float WantYaw => want.x * WorldTuning.YawMax;
+        float WantPitch => Rest - (want.y > 0 ? want.y * WorldTuning.LookUp : want.y * WorldTuning.LookDown);
 
-        /// <summary>改视野角时换新的默认角度。人已经转开了就不动他的视角。</summary>
-        public void SetRest(float rest) { bool resting = !homing && Mathf.Abs(Pitch - Rest) < .05f; Rest = rest; if (resting) Pitch = rest; }
-        /// <summary>drag 是拖动的像素，按屏幕高度折算，窗口大小不影响手感。speed 是设置里的倍数。</summary>
-        public void Drag(Vector2 drag, float screenHeight, float speed = 1f)
+        /// <summary>改视野角时换新的低头角度，手牌在画面里的位置马上跟着对。</summary>
+        public void SetRest(float rest) { Pitch += rest - Rest; Rest = rest; }
+        /// <summary>at 是鼠标在画面里的位置：正中间是 0，左右和上下的边是 -1 到 1。speed 是设置里的倍数。calm 是“减少晃动”。</summary>
+        public void Aim(Vector2 at, float speed = 1f, bool calm = false)
         {
-            homing = false; vy = vp = 0; float k = speed * WorldTuning.DegreesPerScreen / Mathf.Max(1f, screenHeight);
-            Yaw = Mathf.Clamp(Yaw + drag.x * k, -WorldTuning.YawMax, WorldTuning.YawMax); Pitch = Mathf.Clamp(Pitch - drag.y * k, WorldTuning.PitchMin, WorldTuning.PitchMax);
+            float still = calm ? WorldTuning.LookStillCalm : WorldTuning.LookStill;
+            float Turn(float v) { float t = Mathf.Clamp01((Mathf.Min(1, Mathf.Abs(v)) - still) / (1 - still) * speed); return Mathf.Sign(v) * (WorldTuning.LookEven * t + (1 - WorldTuning.LookEven) * t * t); }
+            want = new Vector2(Turn(at.x), Turn(at.y));
         }
-        public void Home() => homing = true;
-        public void Snap() { homing = false; vy = vp = 0; Yaw = 0; Pitch = Rest; }
+        public void Snap() { Yaw = WantYaw; Pitch = WantPitch; vy = vp = 0; }
         public void Tick(float dt)
         {
-            if (!homing || dt <= 0) return; float s = WorldTuning.RecenterSeconds * .5f;
-            Yaw = Mathf.SmoothDamp(Yaw, 0, ref vy, s, Mathf.Infinity, dt); Pitch = Mathf.SmoothDamp(Pitch, Rest, ref vp, s, Mathf.Infinity, dt);
-            if (Mathf.Abs(Yaw) < .05f && Mathf.Abs(Pitch - Rest) < .05f) Snap();
+            if (dt <= 0) return; Yaw = Mathf.SmoothDamp(Yaw, WantYaw, ref vy, WorldTuning.LookSeconds, Mathf.Infinity, dt); Pitch = Mathf.SmoothDamp(Pitch, WantPitch, ref vp, WorldTuning.LookSeconds, Mathf.Infinity, dt);
         }
         public Quaternion Rotation => Quaternion.Euler(Pitch, Yaw, 0);
     }
 
     /// <summary>
-    /// 本人的第一人称镜头。鼠标左键留给点牌和拖牌，转头是按住右键拖动，松开后停在原处；C 键回正。
-    /// 位置跟着眼睛走，方向以座位为准，所以头骨在做动作时画面不会跟着晃。
+    /// 本人的第一人称镜头：视角跟着鼠标转，不用按键。
+    /// 本人的整个身体绕着眼睛跟镜头一起转，所以手和牌在画面里的位置一直不变，转头时照样点得到牌。
+    /// 这只发生在自己的画面里；别人看到的身体一直正对桌子（见 HandsController.ShowPublic），不会因为你转头而露牌。
+    /// 眼睛的位置不动，头骨在做动作时画面也不会跟着晃。
     /// </summary>
     public sealed class SeatCameraView : MonoBehaviour, ISeatCamera
     {
         public Camera Camera { get; private set; }
         public bool InputBlocked { get; set; }
         public LookAngles Look { get; } = new LookAngles(WorldTuning.RestPitch(GameSettings.Current.FieldOfView));
-        ICharacterRig rig; Light reading;
+        ICharacterRig rig; Light reading; Vector3 eye;
 
         public static ISeatCamera Create(ICharacterRig rig)
         {
@@ -59,25 +63,29 @@ namespace Paws.World
 
         public void SitAt(ICharacterRig r)
         {
-            rig = r; transform.SetParent(r.Root, false); Look.Snap(); Place();
+            if (rig != null && rig.Root != null) rig.Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            rig = r; eye = r.Root.InverseTransformPoint(r.Anchor(RigAnchor.Eye).position); transform.SetParent(r.Seat(), false); Look.Aim(Vector2.zero); Look.Snap(); Place();
             if (reading == null) reading = PendantLamp.Spot("ReadingLight", r.Root, WorldTuning.ReadingFrom, SeatMetrics.Fan - WorldTuning.ReadingFrom, WorldTuning.ReadingInner, WorldTuning.ReadingOuter, WorldTuning.ReadingRange, WorldTuning.ReadingPower, WorldTuning.ReadingColor);
-            else reading.transform.SetParent(r.Root, false);   // 灯跟着座位，不跟着镜头转
+            else reading.transform.SetParent(r.Root, false);   // 灯跟着身体，一直照着手牌
             foreach (var t in FindObjectsByType<TurnToViewer>(FindObjectsSortMode.None)) t.Face(r.Anchor(RigAnchor.Eye).position);
         }
-        /// <summary>平滑回正；打开“减少晃动”时直接切回去，不做缓动。</summary>
-        public void Recenter() { if (GameSettings.Current.ReduceShake) Look.Snap(); else Look.Home(); }
 
-        void LateUpdate() { if (rig != null) Step(Mouse.current, Keyboard.current, Time.unscaledDeltaTime); }
-        /// <summary>读一帧输入。单独拿出来，测试可以喂假的鼠标和键盘。</summary>
-        public void Step(Mouse m, Keyboard k, float dt)
+        void LateUpdate() { if (rig != null) Step(Mouse.current, Time.unscaledDeltaTime); }
+        /// <summary>读一帧输入。单独拿出来，测试可以喂假的鼠标。菜单打开时停在原处。</summary>
+        public void Step(Mouse m, float dt)
         {
-            if (!InputBlocked)
+            if (!InputBlocked && m != null && Screen.width > 0 && Screen.height > 0)
             {
-                if (m != null && m.rightButton.isPressed) { var d = m.delta.ReadValue(); if (d != Vector2.zero) Look.Drag(d, Screen.height, GameSettings.Current.LookSpeed); }
-                if (k != null && k.cKey.isPressed) Recenter();
+                var p = m.position.ReadValue(); if (p != Vector2.zero) Look.Aim(new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1), GameSettings.Current.LookSpeed, GameSettings.Current.ReduceShake);   // 正好是零表示鼠标还没动过
             }
             Look.Tick(dt); Place();
         }
-        void Place() => transform.SetPositionAndRotation(rig.Anchor(RigAnchor.Eye).position, rig.Root.rotation * Look.Rotation);
+        /// <summary>马上看向鼠标在这个位置时该看的地方，不做缓动。截图和测试用。</summary>
+        public void LookNow(float x, float y) { Look.Aim(new Vector2(x, y)); Look.Snap(); Place(); }
+        void Place()
+        {
+            var turn = Quaternion.Euler(Look.Pitch - Look.Rest, Look.Yaw, 0); rig.Root.SetLocalPositionAndRotation(eye - turn * eye, turn);
+            var seat = rig.Seat(); transform.SetPositionAndRotation(seat.TransformPoint(eye), seat.rotation * Look.Rotation);
+        }
     }
 }

@@ -12,9 +12,10 @@ namespace Paws.Hands
         readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); static readonly int emission = Shader.PropertyToID("_EmissionColor"), baseColor = Shader.PropertyToID("_BaseColor");
         readonly Puffs puffs;
 
-        public CigaretteView(HandsSetup s, Transform parent)
+        public CigaretteView(HandsSetup s)
         {
-            root = Prim.Node("Smoking", parent); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
+            // 挂在座位上：烟灰缸在桌上，本人转头时不跟着身体转
+            root = Prim.Node("Smoking", s.Rig.Seat()); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
             bool plainTable = s.Table is StubTable;
             for (int i = 0; i < 2; i++)
             {
@@ -51,7 +52,7 @@ namespace Paws.Hands
         public Pose Resting(ICharacterRig rig, HandSide side)
         {
             float s = side == HandSide.Right ? 1 : -1; var dir = new Vector3(-.30f * s, -.10f, .95f).normalized; var p = SeatMetrics.For(SeatMetrics.Ashtray, side) + new Vector3(.010f * s, .010f, -.030f);
-            return new Pose(rig.Root.TransformPoint(p), rig.Root.rotation * Quaternion.LookRotation(dir));
+            return new Pose(rig.Seat().TransformPoint(p), rig.Seat().rotation * Quaternion.LookRotation(dir));
         }
 
         /// <summary>w：在手里的程度；heat：烟头亮度 0–1；lit 点着。</summary>
@@ -63,7 +64,7 @@ namespace Paws.Hands
         public void Exhale(Vector3 mouth, Vector3 dir) => puffs.Blow(mouth, dir);
         public void Tick(float dt) => puffs.Tick(dt);
         public int LivePuffs => puffs.Live;
-        public void Dispose() => puffs.Dispose();
+        public void Dispose() { puffs.Dispose(); if (root != null) FanView.Kill(root.gameObject); }
         public void HideSmoke(bool on) => puffs.Hide(on);
     }
 

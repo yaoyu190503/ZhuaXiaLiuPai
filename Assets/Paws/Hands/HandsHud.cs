@@ -56,7 +56,7 @@ namespace Paws.Hands
             {
                 var h = (HandSide)i; var v = sides[i]; var s = m[h]; Put(v.Phase, m.PhaseText(h)); Put(v.Tip, m.TipText(h));
                 for (int j = 0; j < 4; j++) { bool on = s.Action == (HandAction)(j + 1) && !s.Stop.HasValue; v.Cells[j].color = on ? tone[i] : cell; v.Names[j].color = on ? ink : cream; v.Keys[j].color = on ? ink : tone[i]; }
-                float f = m.Meter(h); v.Fill.localScale = new Vector3(f, 1, 1); v.Bar.color = s.Hides && !s.Stop.HasValue && f >= HandTiming.ProbeSeconds / HandTiming.ActionSeconds ? brick : tone[i];
+                float f = m.Meter(h); v.Fill.localScale = new Vector3(f, 1, 1); v.Bar.color = m.IsCatchable(h) ? brick : tone[i];
             }
             dropZone.gameObject.SetActive(m.Dragging); if (m.Dragging) { Put(drop, m.DropReady ? "松开出牌" : "拖到这里出牌"); foreach (var e in dropEdge) e.color = drop.color = m.DropReady ? lamp : PawsMat.Hex("#F6EAD099"); }
         }

@@ -52,26 +52,43 @@ namespace Paws.Tests.World
         }
         [Test] public void LongName_ShrinksToFit() { table.SetNamePlate(0, "一二三四五六七八九十甲乙"); var x = table.SeatRoot(0).GetComponentInChildren<Text>(); Assert.LessOrEqual(x.preferredWidth, ((RectTransform)x.transform.parent).sizeDelta.x * 1.03f); }
 
-        [Test] public void Look_StaysInsideLimits_AndReturnsHome()
+        [Test] public void Look_FollowsTheMouse_AndStaysInsideLimits()
         {
-            const float Rest = 17; var a = new LookAngles(Rest); for (int i = 0; i < 40; i++) a.Drag(new Vector2(900, 700), 900); Assert.AreEqual(WorldTuning.YawMax, a.Yaw, 1e-3f); Assert.AreEqual(WorldTuning.PitchMin, a.Pitch, 1e-3f);
-            for (int i = 0; i < 80; i++) a.Drag(new Vector2(-900, -700), 900); Assert.AreEqual(-WorldTuning.YawMax, a.Yaw, 1e-3f); Assert.AreEqual(WorldTuning.PitchMax, a.Pitch, 1e-3f);
-            a.Home(); a.Tick(1 / 60f); Assert.Less(Mathf.Abs(a.Yaw), WorldTuning.YawMax); Assert.Greater(Mathf.Abs(a.Yaw), WorldTuning.YawMax * .8f, "回正应该是平滑的");
-            for (int i = 0; i < 90; i++) { a.Tick(1 / 60f); Assert.LessOrEqual(Mathf.Abs(a.Yaw), WorldTuning.YawMax); } Assert.AreEqual(0, a.Yaw, .06f); Assert.AreEqual(Rest, a.Pitch, .06f);
+            const float Rest = 17; var a = new LookAngles(Rest); void Go(float x, float y, float speed = 1, bool calm = false) { a.Aim(new Vector2(x, y), speed, calm); for (int i = 0; i < 90; i++) { a.Tick(1 / 60f); Assert.LessOrEqual(Mathf.Abs(a.Yaw), WorldTuning.YawMax + .01f); } }
+            Go(1, 1); Assert.AreEqual(WorldTuning.YawMax, a.Yaw, .05f); Assert.AreEqual(Rest - WorldTuning.LookUp, a.Pitch, .05f); Go(-5, -5); Assert.AreEqual(-WorldTuning.YawMax, a.Yaw, .05f); Assert.AreEqual(Rest + WorldTuning.LookDown, a.Pitch, .05f);
+            a.Aim(Vector2.zero); a.Tick(1 / 60f); Assert.Greater(Mathf.Abs(a.Yaw), WorldTuning.YawMax * .7f, "转头应该是平滑的"); Go(0, 0); Assert.AreEqual(0, a.Yaw, .05f); Assert.AreEqual(Rest, a.Pitch, .05f);
+            float last = 0; for (float x = .1f; x <= 1; x += .1f) { Go(x, 0); Assert.Greater(a.Yaw, last, "越靠边转得越多"); last = a.Yaw; }
+            Go(.5f, 0); float one = a.Yaw; Go(.5f, 0, 2); Assert.Greater(a.Yaw, one * 1.5f, "调快以后转得更多"); Go(.5f, 0, 1, true); Assert.AreEqual(0, a.Yaw, .05f, "减少晃动时，中间一大块不转头"); Go(1, 0, 1, true); Assert.AreEqual(WorldTuning.YawMax, a.Yaw, .05f, "移到边上仍然看得到邻座");
         }
-        [Test] public void RightDragTurns_LeftDoesNot_BlockedDoesNot_CReturns()
+        [Test] public void MouseTurnsTheView_CardsStayPut_MenuHoldsStill()
         {
-            var mouse = InputSystem.AddDevice<Mouse>("PawsTestMouse"); var keys = InputSystem.AddDevice<Keyboard>("PawsTestKeys");
+            var mouse = InputSystem.AddDevice<Mouse>("PawsTestMouse");
             try
             {
-                var cam = (SeatCameraView)SeatCameraView.Create(new StubRig("fox", table.SeatRoot(0)));
-                void Frame(MouseButton? b, Vector2 d, params Key[] k) { var s = new MouseState { delta = d }; if (b != null) s = s.WithButton(b.Value); InputSystem.QueueStateEvent(mouse, s); InputSystem.QueueStateEvent(keys, new KeyboardState(k)); InputSystem.Update(); cam.Step(mouse, keys, 1 / 60f); }
-                Frame(null, new Vector2(80, 0)); Assert.AreEqual(0, cam.Look.Yaw, 1e-4f, "没按键不该转"); Frame(MouseButton.Left, new Vector2(80, 0)); Assert.AreEqual(0, cam.Look.Yaw, 1e-4f, "左键留给点牌");
-                Frame(MouseButton.Right, new Vector2(80, 0)); float y = cam.Look.Yaw; Assert.Greater(y, 0); Frame(null, Vector2.zero); Assert.AreEqual(y, cam.Look.Yaw, 1e-4f, "松开后保持视角");
-                cam.InputBlocked = true; Frame(MouseButton.Right, new Vector2(80, 0), Key.C); Frame(null, Vector2.zero); Assert.AreEqual(y, cam.Look.Yaw, 1e-4f, "菜单打开时不响应");
-                cam.InputBlocked = false; Frame(null, Vector2.zero, Key.C); for (int i = 0; i < 60; i++) Frame(null, Vector2.zero); Assert.AreEqual(0, cam.Look.Yaw, .06f);
+                var rig = new StubRig("fox", table.SeatRoot(1)); var cam = (SeatCameraView)SeatCameraView.Create(rig); var c = cam.Camera; Vector3 eye = c.transform.position; Vector3 Fan() => c.transform.InverseTransformPoint(rig.Anchor(RigAnchor.Fan).position); var fan = Fan();
+                void Go(float x, float y, int n = 90) { for (int i = 0; i < n; i++) { InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width * x, Screen.height * y) }); InputSystem.Update(); cam.Step(mouse, 1 / 60f); } }
+                InputSystem.QueueStateEvent(mouse, new MouseState()); InputSystem.Update(); cam.Step(mouse, 1); Assert.AreEqual(0, cam.Look.Yaw, 1e-3f, "鼠标还没动过，不该看向左下角");
+                foreach (var p in new[] { new Vector2(.95f, .5f), new Vector2(.05f, .9f), new Vector2(.4f, .02f), new Vector2(.5f, .98f) })
+                {
+                    Go(p.x, p.y); if (p.x != .5f) Assert.Greater((p.x - .5f) * cam.Look.Yaw, 0, "鼠标在右边就往右转"); Assert.Less(Vector3.Distance(fan, Fan()), 1e-4f, "手牌在画面里的位置不能变"); Assert.Less(Vector3.Distance(eye, c.transform.position), 1e-4f, "眼睛不挪地方");
+                    Assert.Less(Quaternion.Angle(c.transform.rotation, table.SeatRoot(1).rotation * cam.Look.Rotation), .01f);
+                }
+                Go(.9f, .5f); float y = cam.Look.Yaw; cam.InputBlocked = true; Go(.1f, .5f); Assert.AreEqual(y, cam.Look.Yaw, .05f, "菜单打开时停在原处"); cam.InputBlocked = false; Go(.5f, .5f); Assert.AreEqual(0, cam.Look.Yaw, .05f);
             }
-            finally { InputSystem.RemoveDevice(mouse); InputSystem.RemoveDevice(keys); }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+        /// <summary>鼠标一直往一边移，总能指到两边的邻座：头转过去以后，他落在画面里。</summary>
+        [Test] public void Neighbours_CanBeReachedWithTheMouse([Values(4, 5, 6)] int n, [Values(50f, 64f, 80f)] float fov)
+        {
+            var old = GameSettings.Current; GameSettings.Current = new GameSettings { FieldOfView = fov }; try
+            {
+                table.SetSeatCount(n); var cam = (SeatCameraView)SeatCameraView.Create(new StubRig("fox", table.SeatRoot(0))); cam.Camera.aspect = 16f / 9f;
+                for (int i = 1; i < n; i++)
+                {
+                    float best = 9; for (float x = -.96f; x <= .96f; x += .01f) { cam.LookNow(x, 0); var v = cam.Camera.WorldToViewportPoint(table.SeatRoot(i).TransformPoint(SeatMetrics.HeadCenter)); if (v.z > 0) best = Mathf.Min(best, Mathf.Abs(v.x * 2 - 1 - x)); }
+                    Assert.Less(best, .05f, n + " 人桌，鼠标够不到座位 " + i);
+                }
+            } finally { GameSettings.Current = old; }
         }
         [Test] public void DefaultView_ShowsFan_AndOppositeFaceAndHands([Values(4, 5, 6)] int n, [Values(50f, 64f, 80f)] float fov)
         {
@@ -88,7 +105,6 @@ namespace Paws.Tests.World
             {
                 GameSettings.Current = new GameSettings(); var cam = (SeatCameraView)SeatCameraView.Create(new StubRig("fox", table.SeatRoot(0))); Assert.AreEqual(64, cam.Camera.fieldOfView, .01f);
                 GameSettings.Current = new GameSettings { FieldOfView = 78, ReduceShake = true }; cam.UseSettings(); Assert.AreEqual(78, cam.Camera.fieldOfView, .01f); Assert.AreEqual(WorldTuning.RestPitch(78), cam.Look.Pitch, .01f);
-                cam.Look.Drag(new Vector2(100, 0), 900, 1); float one = cam.Look.Yaw; cam.Recenter(); Assert.AreEqual(0, cam.Look.Yaw, "减少晃动时直接回正"); cam.Look.Drag(new Vector2(100, 0), 900, 2); Assert.AreEqual(one * 2, cam.Look.Yaw, .01f);
             }
             finally { GameSettings.Current = old; }
         }

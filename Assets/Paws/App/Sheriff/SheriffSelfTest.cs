@@ -44,6 +44,11 @@ namespace Paws.App
         IEnumerator Hold(float seconds, params Key[] k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return Wait(seconds); }
         IEnumerator Tap(Key k) { yield return Hold(.05f, k); yield return Hold(.05f); }
         IEnumerator Point(Vector2 p, bool down) { InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); yield return null; yield return null; }
+        /// <summary>画面中间偏下，手牌上面：指不到任何人，头也基本朝前。</summary>
+        static Vector2 Nobody => new Vector2(Screen.width * .5f, Screen.height * .42f);
+        Vector2 at;
+        /// <summary>像人一样把鼠标移到某只动物身上：鼠标一动头也跟着转，所以要边移边对。</summary>
+        IEnumerator AimAt(int seat) { at = Nobody; for (int i = 0; i < 60; i++) { if (D.View.OnScreen(seat, out var mid, out _)) at = Vector2.Lerp(at, new Vector2(mid.x * Screen.width, mid.y * Screen.height), .15f); yield return Point(at, false); } }
         IEnumerator Until(SheriffPhase p, float most) { for (float t = 0; G.Phase != p && t < most; t += Time.unscaledDeltaTime) yield return null; }
         IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
         IEnumerator Table(int seats, bool still) { TableSession.Current = TableSession.Default(seats); T = null; SceneManager.LoadScene(PawsScenes.Table); yield return null; for (float t = 0; D == null && t < 20; t += Time.unscaledDeltaTime) { T = FindFirstObjectByType<TableScene>(); yield return null; } if (still) foreach (var h in HandsController.All) h.AutoPerform = false; yield return Wait(1); }
@@ -53,22 +58,26 @@ namespace Paws.App
 
         IEnumerator Walk()
         {
-            yield return Wait(.5f); yield return Table(4, true); GameSettings.Current.Volume = .12f; Expect("坐下就是警长", D != null && D.IsMe(G.Sheriff) && G.Phase == SheriffPhase.Watching); yield return Point(new Vector2(4, 4), false);
+            yield return Wait(.5f); yield return Table(4, true); GameSettings.Current.Volume = .12f; Expect("坐下就是警长", D != null && D.IsMe(G.Sheriff) && G.Phase == SheriffPhase.Watching); yield return Point(Nobody, false); yield return Wait(.5f);
+            var eye = T.Cam.Camera.transform; float Turned() => Mathf.DeltaAngle(H(0).Setup.Rig.Seat().eulerAngles.y, eye.eulerAngles.y); yield return Point(new Vector2(Screen.width * .97f, Screen.height * .55f), false); yield return Wait(.6f); Expect("鼠标移到右边，头往右转了 " + Turned().ToString("0") + " 度", Turned() > 30); yield return Shot("看右边"); yield return Point(Nobody, false); yield return Wait(.6f); Expect("鼠标回到中间，头也转回来", Mathf.Abs(Turned()) < 1);
 
             // 抓对：对面在藏牌，自己同时在抽烟
             yield return Hold(.4f, Key.W); Hide(2); H(1).Model.Press(HandSide.Left, HandAction.LowerHand, false, H(1).Model.Now); yield return Wait(1.1f); yield return Shot("看到有人藏牌"); loud = 0; yield return Hold(.05f, Key.W, Key.Space);
             Expect("按空格就吹哨", G.Phase == SheriffPhase.Shout); yield return Hold(.35f); yield return Shot("抓住了"); Expect("所有人的手都收回原位", AllHome); yield return Wait(.4f); Expect("哨声真的放出来了，音量 " + loud.ToString("0.000"), loud > .02f);
             yield return Until(SheriffPhase.Pointing, 2); Expect("开始指人", G.Phase == SheriffPhase.Pointing); yield return Hold(.3f, Key.S, Key.RightArrow); Expect("指人时谁的手都动不了", AllHome); yield return Hold(.05f);
-            D.View.OnScreen(2, out var mid, out _); var at = new Vector2(mid.x * Screen.width, mid.y * Screen.height); yield return Point(at, false); yield return Wait(.6f); Expect("鼠标移到谁身上，手就指着谁", G.Aim == 2); yield return Shot("指人"); yield return Point(at, true); yield return Point(at, false); Expect("指对了", G.Verdict == SheriffVerdict.Right && H(2).Model.Hand.Count == 7); yield return Wait(.3f); yield return Shot("指对了");
+            yield return AimAt(2); yield return Wait(.6f); Expect("鼠标移到谁身上，手就指着谁", G.Aim == 2); yield return Shot("指人"); yield return Point(at, true); yield return Point(at, false); Expect("指对了", G.Verdict == SheriffVerdict.Right && H(2).Model.Hand.Count == 7); yield return Wait(.3f); yield return Shot("指对了");
             yield return Until(SheriffPhase.Watching, 4); yield return Hold(.5f, Key.S); Expect("判完恢复行动，警徽交给被抓的人", H(0).Model[HandSide.Left].Action == HandAction.LowerHand && G.Sheriff == 2); yield return Hold(.3f); yield return Tap(Key.Space); Expect("警徽交出去，空格就没用了", G.Phase == SheriffPhase.Watching); yield return Shot("警徽换人"); yield return Tap(Key.F2); Expect("F2 要回警徽", G.CanBlow(0));
 
             // 指错：没人藏牌，按数字键
-            yield return Point(new Vector2(4, 4), false); yield return Tap(Key.Space); yield return Until(SheriffPhase.Pointing, 3); yield return Tap(Key.Digit1); Expect("数字键 1 指最左边那位，指错了", G.Verdict == SheriffVerdict.Wrong && G.Target == D.Others[0]); Expect("罚摸 1 张：手里 8 张，牌堆少 1 张", H(0).Model.Hand.Count == 8 && T.Pile.Count == 51 && G.Fined == 1); yield return Wait(.3f); yield return Shot("指错了"); yield return Wait(.8f); yield return Shot("牌飞过来"); yield return Wait(.7f); yield return Shot("罚摸到手");
+            yield return Point(Nobody, false); yield return Tap(Key.Space); yield return Until(SheriffPhase.Pointing, 3); yield return Tap(Key.Digit1); Expect("数字键 1 指最左边那位，指错了", G.Verdict == SheriffVerdict.Wrong && G.Target == D.Others[0]); Expect("罚摸 1 张：手里 8 张，牌堆少 1 张", H(0).Model.Hand.Count == 8 && T.Pile.Count == 51 && G.Fined == 1); yield return Wait(.3f); yield return Shot("指错了"); yield return Wait(.8f); yield return Shot("牌飞过来"); yield return Wait(.7f); yield return Shot("罚摸到手");
             yield return Until(SheriffPhase.Watching, 4); yield return Tap(Key.Space); Expect("指错后 2 秒内不能再吹", G.Phase == SheriffPhase.Watching); yield return Wait(2); yield return Tap(Key.Space); Expect("过了 2 秒又能吹", G.Phase == SheriffPhase.Shout);
 
             // 菜单停住，不指人会超时
             yield return Until(SheriffPhase.Pointing, 3); yield return Tap(Key.Escape); yield return Wait(.2f); float left = G.Left; yield return Shot("指人时开菜单"); yield return Wait(1.5f); Expect("开着菜单，时间停住", D.InputBlocked && Mathf.Approximately(left, G.Left)); yield return Tap(Key.Escape); yield return Wait(.3f); Expect("关上菜单接着指", !D.InputBlocked && G.Phase == SheriffPhase.Pointing && G.Left < left);
             yield return Until(SheriffPhase.Verdict, SheriffTiming.PointSeconds + 1); Expect("一直不指，时间到了算没抓到，不罚牌", G.Verdict == SheriffVerdict.NoOne && H(0).Model.Hand.Count == 8); Expect("成绩：对 1 错 2", D.CaughtRight == 1 && D.CaughtWrong == 2);
+
+            // 刚按下藏牌动作就吹哨，也算抓到
+            yield return Until(SheriffPhase.Watching, 4); yield return Wait(2.2f); Hide(1); yield return Tap(Key.Space); yield return Until(SheriffPhase.Pointing, 3); yield return Tap(Key.Digit1); Expect("一按下藏牌动作就能抓", G.Verdict == SheriffVerdict.Right && G.Target == 1); yield return Until(SheriffPhase.Watching, 4); yield return Tap(Key.F2);
 
             // 吹哨途中换桌，新桌要干干净净
             yield return Until(SheriffPhase.Watching, 4); yield return Wait(2.2f); yield return Tap(Key.Space); bool mid2 = G.Phase == SheriffPhase.Shout; yield return Table(6, false); Expect("吹哨途中离开再坐下，一切从头", mid2 && G.Phase == SheriffPhase.Watching && HandsController.All.Count == 6 && HandsController.All.All(h => !h.Model.Frozen));

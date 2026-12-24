@@ -19,7 +19,7 @@ namespace Paws.World.Editor
                 if (p.Seat == local) cam = PawsFactories.SeatCamera(rig);
             }
             var pile = CardCatalog.AllFaces(); for (int i = 0; i < 8; i++) Card(table.PlayPile, new Vector3((i * 5 % 7 - 3) * .003f, .0008f + i * .0015f, (i * 3 % 7 - 3) * .003f), Quaternion.Euler(90, i * 47 % 40 - 20, 0), pile[i * 5]);   // 八张，故意歪得厉害一点
-            if (yaw != 0 || pitch != 0) cam.Camera.transform.rotation = cam.Camera.transform.parent.rotation * Quaternion.Euler(WorldTuning.RestPitch(GameSettings.Current.FieldOfView) + pitch, yaw, 0);
+            if (yaw != 0 || pitch != 0) ((SeatCameraView)cam).LookNow(yaw, pitch);
             return cam;
         }
 
@@ -58,13 +58,13 @@ namespace Paws.World.Editor
         [PawsShot("world_fp_4")] static Camera Fp4() => Sit(4).Camera;
         [PawsShot("world_fp_5")] static Camera Fp5() => Sit(5).Camera;
         [PawsShot("world_fp_6")] static Camera Fp6() => Sit(6).Camera;
-        [PawsShot("world_look_left_6")] static Camera Left() => Sit(6, 0, -62, 0).Camera;
-        [PawsShot("world_look_lamp")] static Camera Lamp() => Sit(4, 0, 14, WorldTuning.PitchMin - WorldTuning.RestPitch(64)).Camera;
+        [PawsShot("world_look_left_6")] static Camera Left() => Sit(6, 0, -1, 0).Camera;
+        [PawsShot("world_look_lamp")] static Camera Lamp() => Sit(4, 0, .5f, 1).Camera;
         // 每个座位换一个动作位置，检查藏牌时别人看不看得清爪子和牌角：垂手、按桌、后颈、桌沿
         static readonly Vector3[] Poses = { SeatMetrics.LowHand, SeatMetrics.PalmRest + Vector3.up * .035f, SeatMetrics.Nape, SeatMetrics.TableEdge + Vector3.up * .04f, SeatMetrics.LowHand, SeatMetrics.Nape };
         [PawsShot("world_acts_4")] static Camera Acts4() => Sit(4, 0, 0, 0, Poses).Camera;
         [PawsShot("world_acts_6")] static Camera Acts6() => Sit(6, 0, 0, 0, Poses).Camera;
-        [PawsShot("world_acts_side")] static Camera ActsSide() => Sit(6, 3, -58, 14, Poses).Camera;
+        [PawsShot("world_acts_side")] static Camera ActsSide() => Sit(6, 3, -1, -1, Poses).Camera;
         static Camera Fov(float fov) { var old = GameSettings.Current; GameSettings.Current = new GameSettings { FieldOfView = fov }; try { return Sit(5).Camera; } finally { GameSettings.Current = old; } }
         [PawsShot("world_fov50")] static Camera Fov50() => Fov(50);
         [PawsShot("world_fov80")] static Camera Fov80() => Fov(80);

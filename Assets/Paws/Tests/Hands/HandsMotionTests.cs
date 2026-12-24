@@ -26,6 +26,24 @@ namespace Paws.Tests.Hands
         }
         [TearDown] public void Clean() { foreach (var g in made) if (g != null) Object.DestroyImmediate(g); made.Clear(); }
 
+        /// <summary>本人转头时，身体在自己画面里跟着转；切到别人眼里的样子时，手、牌、烟都要和没转头一模一样。</summary>
+        [Test] public void TurningMyHead_ChangesNothingForOthers()
+        {
+            foreach (var act in acts) foreach (var point in new[] { false, true })
+                {
+                    if (point && act != HandAction.Smoke) continue; List<Pose>[] seen = new List<Pose>[2]; float moved = 0;
+                    for (int turned = 0; turned < 2; turned++)
+                    {
+                        var c = Make(); var rig = c.Setup.Rig; Select(c, 4); if (point) c.PointAt = new Vector3(-.9f, 1.1f, .2f); else c.Model.Press(HandSide.Right, act, act != HandAction.Smoke, c.Model.Now);
+                        if (turned == 1) { var q = Quaternion.Euler(-9, 42, 0); rig.Root.SetLocalPositionAndRotation(SeatMetrics.Eye - q * SeatMetrics.Eye, q); }
+                        for (int i = 0; i < 100; i++) c.Advance(1f / 60);
+                        List<Pose> All() => rig.Root.GetComponentsInChildren<Renderer>().Concat(rig.Seat().Find("Smoking").GetComponentsInChildren<Renderer>()).Select(r => new Pose(r.transform.position, r.transform.rotation)).ToList();
+                        var mine = All(); c.ShowPublic(true); seen[turned] = All(); c.ShowPublic(false); var back = All(); for (int i = 0; i < mine.Count; i++) { Assert.Less(Vector3.Distance(mine[i].position, back[i].position), 1e-4f, "画完要换回来"); if (turned == 1) moved = Mathf.Max(moved, Vector3.Distance(mine[i].position, seen[1][i].position)); }
+                    }
+                    Assert.AreEqual(seen[0].Count, seen[1].Count); Assert.Greater(moved, .2f, "自己画面里确实转了"); for (int i = 0; i < seen[0].Count; i++) { Assert.Less(Vector3.Distance(seen[0][i].position, seen[1][i].position), 1e-3f, act + " 第 " + i + " 个零件"); Assert.Less(Quaternion.Angle(seen[0][i].rotation, seen[1][i].rotation), .3f, act + " 第 " + i + " 个零件"); }
+                }
+        }
+
         struct Snap { public Vector3 Shoulder, Elbow, Wrist, Palm, Fwd, Back; public Quaternion Rot; }
         static Snap Take(HandsController c, HandSide s)
         {
@@ -117,7 +135,7 @@ namespace Paws.Tests.Hands
             {
                 float Thickest(float setting)
                 {
-                    var c = Make(); GameSettings.Apply(new GameSettings { Smoke = setting }); c.Model.Press(HandSide.Left, HandAction.Smoke, false, c.Model.Now); float most = 0; var block = new MaterialPropertyBlock(); var puffs = c.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name == "Smoke").ToList(); Assert.IsNotEmpty(puffs);
+                    var c = Make(); GameSettings.Apply(new GameSettings { Smoke = setting }); c.Model.Press(HandSide.Left, HandAction.Smoke, false, c.Model.Now); float most = 0; var block = new MaterialPropertyBlock(); var puffs = c.Setup.Rig.Seat().GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name == "Smoke").ToList(); Assert.IsNotEmpty(puffs);
                     for (int i = 0; i < 260; i++) { c.Advance(1f / 60); foreach (var r in puffs) if (r.gameObject.activeSelf) { r.GetPropertyBlock(block); most = Mathf.Max(most, block.GetColor("_BaseColor").a); } } return most;
                 }
                 float full = Thickest(1), half = Thickest(.5f); Assert.Greater(full, .02f); Assert.AreEqual(full / 2, half, .002f); Assert.AreEqual(0, Thickest(0)); HandsModule.Register(); Assert.IsTrue(GameSettings.IsConnected("Smoke"));

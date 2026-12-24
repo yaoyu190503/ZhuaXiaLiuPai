@@ -9,14 +9,14 @@ namespace Paws.World
         // ── 第一人称镜头 ──
         /// <summary>默认低头多少度。视野角（在设置里，50–80）越窄，头要低一点，才能同时看到自己的牌扇和对面的脸。</summary>
         public static float RestPitch(float fov) => Mathf.Lerp(20f, 14f, Mathf.InverseLerp(50f, 80f, fov));
-        /// <summary>抬头和低头的极限，负数是抬头。</summary>
-        public const float PitchMin = -22f, PitchMax = 52f;
-        /// <summary>左右转头的极限。邻座最偏在 65 度左右。</summary>
-        public const float YawMax = 75f;
-        /// <summary>按住右键拖过一整个屏幕高度时转多少度，再乘以设置里的镜头速度。</summary>
-        public const float DegreesPerScreen = 95f;
-        /// <summary>按 C 回正大约花多少秒。</summary>
-        public const float RecenterSeconds = 0.30f;
+        /// <summary>鼠标移到画面最边上时，头往左右转、往上抬、往下低多少度。邻座最偏在 65 度左右，转 50 度时他差不多在画面中间。</summary>
+        public const float YawMax = 50f, LookUp = 24f, LookDown = 9f;
+        /// <summary>鼠标在正中间这么大一块里头不动（半个画面算 1）。打开“减少晃动”时，这一块大得多，点牌时画面不会跟着动。</summary>
+        public const float LookStill = 0.05f, LookStillCalm = 0.55f;
+        /// <summary>靠中间转得慢、靠边转得快：1 是一样快，越小中间越稳。</summary>
+        public const float LookEven = 0.45f;
+        /// <summary>头追上鼠标大约花多少秒。越小越跟手，太小会显得抖。</summary>
+        public const float LookSeconds = 0.09f;
         /// <summary>只照亮本人手牌的小灯，只有本人看得到。吊灯在牌的背面，没有它看不清牌面。
         /// 位置在头顶后上方（座位坐标），光锥对准牌扇，避开自己的肩膀；照程刚好到不了桌面。</summary>
         public static readonly Vector3 ReadingFrom = new Vector3(0f, 1.65f, -0.15f);

@@ -26,7 +26,7 @@ namespace Paws.Shared
     }
 
     /// <summary>本人的第一人称镜头。</summary>
-    public interface ISeatCamera { Camera Camera { get; } void Recenter(); void SitAt(ICharacterRig rig); bool InputBlocked { get; set; } }
+    public interface ISeatCamera { Camera Camera { get; } void SitAt(ICharacterRig rig); bool InputBlocked { get; set; } }
 
     /// <summary>各组把自己的实现登记到这里；没登记时用占位版，所以各组可以分头开工。</summary>
     public static class PawsFactories

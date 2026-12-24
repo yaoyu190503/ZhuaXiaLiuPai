@@ -18,7 +18,7 @@ namespace Paws.Hands
         sealed class Arm
         {
             public HandSide Side; public ArmRig Rig; public Quaternion[] Fingers; public int Index = 0, Middle = 1, Thumb = -1; public HandPoses.CigGrip Grip;
-            public HandPose Now, PlayFrom, ResetFrom; public Vector3 OwnShift; public Quaternion OwnTurn = Quaternion.identity; public float Heat; public bool Lit; public float Out, Reset, Lungs, Curl, CigHold, Point; public Vector3 PointTo; public bool Playing;
+            public HandPose Now, Own, PlayFrom, ResetFrom; public Vector3 OwnShift; public HandPose? OwnPoint; public float Heat; public bool Lit; public float Out, Reset, Lungs, Curl, CigHold, Point; public Vector3 PointTo; public bool Playing;
         }
 
         public HandsSetup Setup { get; private set; }
@@ -33,7 +33,7 @@ namespace Paws.Hands
         public Vector3? PointAt;
 
         readonly Arm[] arms = new Arm[2]; HandsPerformer performer; HandsInput input; HandsHud hud; HandsDevPanel dev;
-        int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; bool blocked, publicView;
+        int generation, litSide = -1; float drag, width = 1; Pose card, flightFrom; CardItem flight; Quaternion headBase; Pose ownPlace = Pose.identity; bool blocked, publicView;
 
         public static IHandsDriver Create(HandsSetup s)
         {
@@ -44,7 +44,7 @@ namespace Paws.Hands
         {
             Setup = s; Model = new HandsModel(s.Cards); generation = Model.Generation; headBase = s.Rig.Head.localRotation; All.RemoveAll(x => x == null); All.Add(this);
             for (int i = 0; i < 2; i++) arms[i] = MakeArm((HandSide)i);
-            Fan = new FanView(Model, s, transform); Cigarette = new CigaretteView(s, transform);
+            Fan = new FanView(Model, s, transform); Cigarette = new CigaretteView(s);
             if (!s.IsLocal) performer = new HandsPerformer(Model, s.Seat * 7919 + 17);
             else if (s.Camera != null) { hud = new HandsHud(this, s.Camera, transform); dev = new HandsDevPanel(this, hud); input = new HandsInput(this, hud, dev); }
             Advance(0);
@@ -103,18 +103,22 @@ namespace Paws.Hands
             float gone0 = Ease(arms[0].Out * 9), gone1 = Ease(arms[1].Out * 9), both = Mathf.Min(gone0, gone1), step = dt / HandsTuning.FanOpenSeconds;
             Fan.Lean = Mathf.MoveTowards(Fan.Lean, HandsTuning.FanLean * (gone0 - gone1), HandsTuning.FanLean * step);   // 左手离开就靠向右手
             Fan.Gather = Mathf.MoveTowards(Fan.Gather, both, both > Fan.Gather ? step * 2 : step); Fan.Arrange(dt); MoveDraggedCard(dt);
-            foreach (var a in arms) { var p = PoseOf(a, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Now = p; Apply(a); }
+            foreach (var a in arms) { var p = PoseOf(a, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Own = a.OwnPoint.HasValue && a.Reset <= 0 ? a.OwnPoint.Value : p; a.Own.Pos += a.OwnShift; a.Now = p; Apply(a); }
             foreach (var a in arms) { CarryCard(a); MoveCigarette(a, dt); }
             Cigarette.Tick(dt);
         }
 
-        /// <summary>临时换成别人眼里的样子（牌面盖住、选中不抬高、烟正好在嘴边），画完再换回来。</summary>
+        /// <summary>
+        /// 临时换成别人眼里的样子（身体正对桌子、牌面盖住、选中不抬高、烟正好在嘴边），画完再换回来。
+        /// 联机时要发给别人的也是这个样子：座位坐标系里的 Now，不是本人画面里的 Own。
+        /// </summary>
         public void ShowPublic(bool on)
         {
-            Fan.ShowPublic(on); publicView = on;
+            Fan.ShowPublic(on); publicView = on; var root = Setup.Rig.Root;
+            if (on) { ownPlace = new Pose(root.localPosition, root.localRotation); root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity); } else root.SetLocalPositionAndRotation(ownPlace.position, ownPlace.rotation);
             foreach (var a in arms)
             {
-                if (a.OwnShift == Vector3.zero) continue; var palm = a.Rig.Palm; Vector3 from = palm.position; var turn = palm.rotation; Apply(a); PlaceCigarette(a);
+                if (a.OwnShift == Vector3.zero && !a.OwnPoint.HasValue) { PlaceCigarette(a); continue; } var palm = a.Rig.Palm; Vector3 from = palm.position; var turn = palm.rotation; Apply(a); PlaceCigarette(a);
                 var held = Model[a.Side].Card; if (held == null) continue; var c = Fan.PoseOf(held); turn = palm.rotation * Quaternion.Inverse(turn); Fan.Attach(held, new Pose(palm.position + turn * (c.position - from), turn * c.rotation), 1);   // 手里的牌跟着手走
             }
         }
@@ -129,7 +133,7 @@ namespace Paws.Hands
         /// <summary>这只手此刻的姿势，座位坐标系。</summary>
         HandPose PoseOf(Arm a, float dt)
         {
-            var side = a.Side; var h = Model[side]; var b = Points(side); a.OwnShift = Vector3.zero; a.OwnTurn = Quaternion.identity; var rest = HandPoses.Rest(b, Mathf.Clamp01(Fan.Lean * (side == HandSide.Right ? 1 : -1) / HandsTuning.FanLean), width);   // 跟着牌扇实际靠过来多少，手和牌不会错开
+            var side = a.Side; var h = Model[side]; var b = Points(side); a.OwnShift = Vector3.zero; a.OwnPoint = null; var rest = HandPoses.Rest(b, Mathf.Clamp01(Fan.Lean * (side == HandSide.Right ? 1 : -1) / HandsTuning.FanLean), width);   // 跟着牌扇实际靠过来多少，手和牌不会错开
             HandPose p; a.Lungs = h.Action == HandAction.Smoke ? a.Lungs : 0;
             if (h.Action != HandAction.None)
             {
@@ -152,20 +156,22 @@ namespace Paws.Hands
                 return HandPose.Lerp(HandPose.Lerp(a.PlayFrom, HandPoses.Push(b).For(side), Ease(t / .30f)), rest.For(side), back);
             }
             a.Out = 0; if (a.Point <= 0) return rest.For(side);
-            float up = Ease(a.Point); a.Out = up; p = HandPose.Lerp(rest, HandPoses.Point(a.PointTo), up); p.Pos += new Vector3(.055f, 0, .030f) * (4 * up * (1 - up)); if (Setup.IsLocal) OwnPoint(a, up); return p.For(side);   // 从牌扇外侧绕出去，不扫到牌
+            float up = Ease(a.Point); a.Out = up; if (Setup.IsLocal) a.OwnPoint = OwnPoint(a, rest, up); return Reaching(rest, HandPoses.Point(a.PointTo), up).For(side);
         }
+        /// <summary>伸手去指，从牌扇外侧绕出去，不扫到牌。</summary>
+        static HandPose Reaching(in HandPose rest, in HandPose there, float up) { var p = HandPose.Lerp(rest, there, up); p.Pos += new Vector3(.055f, 0, .030f) * (4 * up * (1 - up)); return p; }
 
-        /// <summary>自己镜头里，指人的手往画面中间收，手指重新对准那个人。别人看到的不变。</summary>
-        void OwnPoint(Arm a, float up)
+        /// <summary>自己镜头里指人的手：身体跟着镜头转了，所以按转过以后的方向伸，再往画面中间收，手指仍然对准那个人。别人看到的是 Now。</summary>
+        HandPose OwnPoint(Arm a, in HandPose rest, float up)
         {
-            var at = SeatMetrics.For(HandPoses.Point(a.PointTo).Pos, a.Side); var shift = SeatMetrics.For(HandPoses.PointOwnShift(a.PointTo), a.Side); var to = SeatMetrics.For(a.PointTo, a.Side);
-            a.OwnShift = shift * up; a.OwnTurn = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(to - at, to - at - shift), up);
+            var to = SeatMetrics.For(Setup.Rig.Root.InverseTransformPoint(Setup.Rig.Seat().TransformPoint(SeatMetrics.For(a.PointTo, a.Side))), a.Side); var there = HandPoses.Point(to); var shift = HandPoses.PointOwnShift(to); var turn = Quaternion.FromToRotation(to - there.Pos, to - there.Pos - shift);
+            return Reaching(rest, new HandPose(there.Pos + shift, turn * there.Fwd, turn * there.Back, there.Pole, there.Curl), up).For(a.Side);
         }
 
         /// <summary>哪只手去指人：目标在左边用左手，其余用右手。换手时先放下一只，再抬另一只，牌扇一直有手托着。</summary>
         void RaiseToPoint(float dt)
         {
-            int want = -1; var to = Vector3.zero; if (PointAt.HasValue) { to = Setup.Rig.Root.InverseTransformPoint(PointAt.Value); want = to.x < HandsTuning.PointLeftFrom ? 0 : 1; }
+            int want = -1; var to = Vector3.zero; if (PointAt.HasValue) { to = Setup.Rig.Seat().InverseTransformPoint(PointAt.Value); want = to.x < HandsTuning.PointLeftFrom ? 0 : 1; }
             for (int i = 0; i < 2; i++)
             {
                 var a = arms[i]; var t = SeatMetrics.For(to, a.Side); bool clear = arms[1 - i].Point <= 0 && Fan.Lean * (i == 0 ? -1 : 1) < .004f;   // 等另一只手回来、牌扇也不再靠着这只手
@@ -186,7 +192,7 @@ namespace Paws.Hands
 
         void Apply(Arm a)
         {
-            var w = publicView ? World(a.Now.Pos, a.Now.Rot) : World(a.Now.Pos + a.OwnShift, a.OwnTurn * a.Now.Rot); ArmIk.Solve(a.Rig, w.position, w.rotation, Setup.Rig.Root.rotation * a.Now.Pole);
+            var p = publicView ? a.Now : a.Own; var w = World(p.Pos, p.Rot); ArmIk.Solve(a.Rig, w.position, w.rotation, Setup.Rig.Root.rotation * p.Pole);
             float q = Model.Progress(a.Side); a.CigHold = Model.IsSmoking(a.Side) ? Ease((q - HandsTuning.CigFrom) / (HandsTuning.CigTo - HandsTuning.CigFrom)) : 0;
             for (int i = 0; i < a.Fingers.Length; i++)
             {

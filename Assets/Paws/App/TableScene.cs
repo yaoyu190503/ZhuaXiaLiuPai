@@ -61,7 +61,6 @@ namespace Paws.App
     sealed class FallbackCamera : ISeatCamera
     {
         public Camera Camera { get; private set; } public bool InputBlocked { get; set; }
-        public void Recenter() { }
         public void SitAt(ICharacterRig rig) { Camera.transform.SetParent(rig.Anchor(RigAnchor.Eye), false); Camera.transform.localRotation = Quaternion.Euler(14, 0, 0); }
         public static ISeatCamera Create(ICharacterRig rig)
         {

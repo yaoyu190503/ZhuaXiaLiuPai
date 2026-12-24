@@ -33,6 +33,15 @@ namespace Paws.Shared
         void SetFirstPerson(bool on);
     }
 
+    public static class CharacterExtensions
+    {
+        /// <summary>
+        /// 座位本身，不会动。本人的 Root 会跟着自己的镜头转（只在自己画面里），
+        /// 所以桌上的东西、别人眼里的位置都要按座位算；手、牌扇这些跟着身体走的才按 Root 算。
+        /// </summary>
+        public static Transform Seat(this ICharacterRig rig) => rig.Root.parent != null ? rig.Root.parent : rig.Root;
+    }
+
     public interface ICharacterFactory { ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex); }
 
     /// <summary>环境组实现。换人数时重新排座位，座位物体沿用 SeatMetrics.Seat 的位置。</summary>

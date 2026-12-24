@@ -18,10 +18,10 @@ namespace Paws.Tests.App
         void ToPointing() { Run(SheriffTiming.ShoutSeconds + .05f); Assert.AreEqual(SheriffPhase.Pointing, g.Phase); }
         SheriffVerdict Judge(int seat) { Assert.IsTrue(g.Blow(0)); ToPointing(); Assert.IsTrue(g.Accuse(seat)); return g.Verdict; }
 
-        // 和试玩网页一样：0.7 秒前太早，2 秒后太晚
-        [TestCase(HandAction.TouchNape, .5f, SheriffVerdict.Wrong)] [TestCase(HandAction.TouchNape, .75f, SheriffVerdict.Right)] [TestCase(HandAction.LowerHand, 1.3f, SheriffVerdict.Right)]
+        // 一按下就算，藏好以后才算不了
+        [TestCase(HandAction.TouchNape, 0, SheriffVerdict.Right)] [TestCase(HandAction.TouchNape, .05f, SheriffVerdict.Right)] [TestCase(HandAction.LowerHand, 1.3f, SheriffVerdict.Right)]
         [TestCase(HandAction.LowerHand, 1.93f, SheriffVerdict.Right)] [TestCase(HandAction.TouchNape, 2.1f, SheriffVerdict.Wrong)]
-        public void OnlyTheOpenWindowCounts(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], R, a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
+        public void CountsFromThePress_UntilHidden(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], R, a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
 
         [Test] public void EmptyHand_ChinWithCard_AndSmoke_AreInnocent()
         {

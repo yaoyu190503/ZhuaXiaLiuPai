@@ -41,6 +41,19 @@ namespace Paws.App.Editor
         [PawsShot("sheriff_f_hand1")] static Camera Hand1() => From(Aimed(4, 2, 2), new Vector3(.75f, 1.15f, -.45f), new Vector3(.18f, 1.0f, -.58f), 26);
         [PawsShot("sheriff_f_hand2")] static Camera Hand2() => From(Aimed(4, 2, 2), new Vector3(.02f, 1.18f, .55f), new Vector3(.12f, 1.0f, -.7f), 22);
         [PawsShot("sheriff_f_hand3")] static Camera Hand3() => From(Aimed(4, 1, 1), new Vector3(.3f, 1.35f, .3f), new Vector3(-.4f, 1.0f, -.75f), 24);
+        /// <summary>鼠标放在画面的这个位置（-1 到 1）时看到的样子。</summary>
+        static Camera Look(TableScene t, float x, float y) { ((Paws.World.SeatCameraView)t.Cam).LookNow(x, y); Run(t, .1f); t.PileView.Refresh(); return t.Cam.Camera; }
+        static TableScene Act(int seats, HandAction left, HandAction right, bool carry, float time) { var t = Make(seats); Run(t, .3f); var m = ((HandsController)t.Hands[0]).Model; if (carry) { m.BeginTouch(m.Hand[3].Id, HandSide.Right, m.Now); m.EndTouch(false, m.Now); } if (left != HandAction.None) m.Press(HandSide.Left, left, false, m.Now); if (right != HandAction.None) m.Press(HandSide.Right, right, carry, m.Now); Run(t, time); return t; }
+        [PawsShot("look_a_center")] static Camera LookCenter() => Look(Make(6), 0, 0);
+        [PawsShot("look_a_left")] static Camera LookLeft() => Look(Make(6), -.75f, 0);
+        [PawsShot("look_a_right")] static Camera LookRight() => Look(Make(6), 1, 0);
+        [PawsShot("look_a_up")] static Camera LookUp() => Look(Make(6), .2f, 1);
+        [PawsShot("look_a_down")] static Camera LookDown() => Look(Make(4), -.1f, -1);
+        [PawsShot("look_b_low")] static Camera LookLow() => Look(Act(4, HandAction.None, HandAction.LowerHand, true, .7f), -1, -1);
+        [PawsShot("look_b_smoke")] static Camera LookSmoke() => Look(Act(4, HandAction.Smoke, HandAction.None, false, .5f), .8f, -.6f);
+        [PawsShot("look_b_smoke2")] static Camera LookSmoke2() => Look(Act(4, HandAction.Smoke, HandAction.TouchNape, true, 2.6f), .8f, 0);
+        [PawsShot("look_c_point_left")] static Camera LookPointLeft() { var t = Aimed(4, 1, 1); Look(t, -.6f, .1f); Run(t, .5f); return t.Cam.Camera; }
+        [PawsShot("look_c_point_right")] static Camera LookPointRight() { var t = Aimed(6, 5, 5); Look(t, .7f, .1f); Run(t, .5f); return t.Cam.Camera; }
         static Camera From(TableScene t, Vector3 at, Vector3 to, float fov)
         {
             t.Cam.Camera.enabled = false; ((HandsController)t.Hands[0]).Setup.Rig.SetFirstPerson(false); ((HandsController)t.Hands[0]).ShowPublic(true);

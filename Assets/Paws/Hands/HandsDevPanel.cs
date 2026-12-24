@@ -65,13 +65,13 @@ namespace Paws.Hands
 
         public Camera ShowOther(bool fullScreen)
         {
-            if (other == null) { other = OppositeCamera(hands, "OtherSide"); other.transform.SetParent(hands.transform, true); RenderPipelineManager.beginCameraRendering += Before; RenderPipelineManager.endCameraRendering += After; }
+            if (other == null) { other = OppositeCamera(hands, "OtherSide"); other.transform.SetParent(hands.Setup.Table.Root, true); RenderPipelineManager.beginCameraRendering += Before; RenderPipelineManager.endCameraRendering += After; }
             other.enabled = true; other.depth = cam.depth + 1; other.rect = fullScreen ? new Rect(0, 0, 1, 1) : new Rect(.685f, .60f, .305f, .385f); return other;
         }
         public static Camera OppositeCamera(HandsController h, string name)
         {
             int n = h.Setup.Table.SeatCount; var seat = h.Setup.Table.SeatRoot((h.Setup.Seat + n / 2) % n); var eye = seat.TransformPoint(SeatMetrics.Eye);
-            var c = new GameObject(name).AddComponent<Camera>(); c.transform.position = eye; c.transform.LookAt(h.Setup.Rig.Root.TransformPoint(new Vector3(0, .93f, .1f))); c.fieldOfView = 34; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.08f, .09f, .13f); return c;
+            var c = new GameObject(name).AddComponent<Camera>(); c.transform.position = eye; c.transform.LookAt(h.Setup.Rig.Seat().TransformPoint(new Vector3(0, .93f, .1f))); c.fieldOfView = 34; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.08f, .09f, .13f); return c;
         }
         HandsController Opposite() { int n = hands.Setup.Table.SeatCount; return HandsController.All.Find(x => x != null && x.Setup.Table == hands.Setup.Table && x.Setup.Seat == (hands.Setup.Seat + n / 2) % n); }
         /// <summary>画对座镜头时：自己的头要露出来，对座的头要让开，选中的牌不抬高（别人看不出来）。画完还原。</summary>

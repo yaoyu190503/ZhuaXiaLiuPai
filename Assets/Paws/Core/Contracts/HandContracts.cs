@@ -10,8 +10,7 @@ namespace Paws.Core
     public enum HandPhase
     {
         Holding,    // 托着牌扇
-        Probing,    // 0–0.7 秒，试探，抓不了
-        Exposed,    // 0.7–2 秒，可抓窗口，警长这时吹哨才算抓到
+        Exposed,    // 0–2 秒，手正往目标走。带着要藏的牌时，一按下就算在藏牌，警长吹哨就抓得到
         Settled,    // 满 2 秒，已到位；带牌且能藏的话，牌已藏好
         Returning,  // 松开后 0.12 秒收手
         Smoking     // 夹着烟
@@ -20,7 +19,6 @@ namespace Paws.Core
     public static class HandTiming
     {
         public const float ActionSeconds = 2.0f;
-        public const float ProbeSeconds = 0.7f;
         public const float ReturnSeconds = 0.12f;
         public const int StartingCards = 7;
     }

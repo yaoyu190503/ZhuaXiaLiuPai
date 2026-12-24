@@ -8,7 +8,7 @@ namespace Paws.Hands
 {
     /// <summary>
     /// 本人的键鼠。左手 W/A/S/D、右手 ↑/←/↓/→ 依次是抽烟、摸下巴、垂手、摸后颈，加 Shift 带牌；左键点选和拖牌。
-    /// 右键拖动（转头）、C（回正）归环境组，Esc 归流程组的菜单，这里都不碰。
+    /// 视角跟着鼠标转归环境组，Esc 归流程组的菜单，这里都不碰。
     /// </summary>
     public sealed class HandsInput
     {

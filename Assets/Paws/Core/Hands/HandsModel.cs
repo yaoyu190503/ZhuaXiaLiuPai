@@ -127,8 +127,8 @@ namespace Paws.Core
             var h = this[side]; if (h.Stop.HasValue) return false;
             return h.Action != HandAction.None || IsBusy(side) || (Dragging && TouchSide == side) || (Flight != null && FlightSide == side);
         }
-        /// <summary>可抓窗口：带着要藏的牌，按下 0.7–2 秒之间。警长吹哨时按它取证。</summary>
-        public bool IsCatchable(HandSide side) { var h = this[side]; return h.Hides && !h.Settled && Phase(side) == HandPhase.Exposed; }
+        /// <summary>正在藏牌：从按下 Shift 加藏牌动作那一刻起，到牌藏好或退回牌扇为止，制作人 2026-12-24 定的。警长吹哨时按它取证。</summary>
+        public bool IsCatchable(HandSide side) { var h = this[side]; return h.Hides && !h.Settled && Carrying == side; }
 
         public HandPhase Phase(HandSide side)
         {
@@ -137,8 +137,7 @@ namespace Paws.Core
             if (h.Action == HandAction.None) return HandPhase.Holding;
             if (h.Stop.HasValue) return HandPhase.Returning;
             if (h.Action == HandAction.Smoke) return HandPhase.Smoking;
-            double age = Now - h.Start;
-            return age < HandTiming.ProbeSeconds ? HandPhase.Probing : age < HandTiming.ActionSeconds ? HandPhase.Exposed : HandPhase.Settled;
+            return Now - h.Start < HandTiming.ActionSeconds ? HandPhase.Exposed : HandPhase.Settled;
         }
 
         public TableResult Stats() => new TableResult { Played = played.Count, Hidden = hidden.Count, Remaining = hand.Count, Smokes = smokes, EmptyActs = emptyActs };
@@ -276,7 +275,7 @@ namespace Paws.Core
             if (h.Playing) return "正常出牌";
             if (h.Stop.HasValue) return "收手";
             if (h.Settled) return "已藏好";
-            return (h.Hides ? (Phase(side) == HandPhase.Probing ? "试探" : "藏牌") : h.Carry ? "持牌佯动" : "空手演") + " · " + ActionName(h.Action);
+            return (h.Hides ? "藏牌" : h.Carry ? "持牌佯动" : "空手演") + " · " + ActionName(h.Action);
         }
 
         /// <summary>这只手的小提示。</summary>

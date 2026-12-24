@@ -31,7 +31,7 @@ namespace Paws.Core
     /// <summary>
     /// 警长抓人的规则，不含画面。
     /// 吹哨那一刻先记下谁正在藏牌，再让所有人收手；警长随后指人，拿当时记下的来判。
-    /// 正在藏牌：带着牌垂手或摸后颈，按下 0.7–2 秒之间，和试玩网页 0.10 的判定一样。
+    /// 正在藏牌：带着牌垂手或摸后颈，从按下那一刻起，到牌藏好或退回手里为止。空手演、摸下巴、抽烟都不算。
     /// </summary>
     public sealed class SheriffGame
     {
@@ -122,7 +122,9 @@ namespace Paws.Core
         /// <summary>真在藏牌时看出来的机会；空手演戏时被骗的机会；指人时没记错的机会。</summary>
         const double Notice = 0.55, Fooled = 0.08, Sure = 0.88;
         /// <summary>看出来以后多久才按哨；两次吹哨至少隔多久；想多久才指。秒。</summary>
-        const double ReactMin = 0.15, ReactMax = 0.80, RestMin = 5, RestMax = 12, ThinkMin = 0.9, ThinkMax = 1.9, HoldArm = 0.8;
+        /// <summary>手离开牌扇多久才看得出来。规则上一按下就算，但陪练也得先看见。</summary>
+        const float SeeAfter = 0.35f;
+        const double ReactMin = 0.20, ReactMax = 0.90, RestMin = 5, RestMax = 12, ThinkMin = 0.9, ThinkMax = 1.9, HoldArm = 0.8;
 
         readonly SheriffGame game; readonly Random random; readonly Dictionary<int, double> seen = new Dictionary<int, double>();
         double now, blowAt = -1, restUntil, pointAt = -1; int suspect = -1, pick = -1;
@@ -152,7 +154,7 @@ namespace Paws.Core
                 if (s == game.Sheriff) continue; var m = game.Hands(s);
                 for (int i = 0; i < 2; i++)
                 {
-                    var h = m[(HandSide)i]; if (m.Phase((HandSide)i) != HandPhase.Exposed) continue;
+                    var h = m[(HandSide)i]; if (m.Phase((HandSide)i) != HandPhase.Exposed || m.HeldSeconds((HandSide)i) < SeeAfter) continue;
                     int key = s * 2 + i; if (seen.TryGetValue(key, out var at) && at == h.Start) continue; seen[key] = h.Start;   // 每个动作只判断一次
                     if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable((HandSide)i) ? Notice : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
                 }

@@ -16,12 +16,12 @@ using Paws.Shared;
 namespace Paws.World
 {
     /// <summary>
-    /// 只在开发版里有。用 -worldCheck 文件夹 启动程序：用假鼠标和假键盘检查右键转头、C 回正、换人数、雨在流，再量 6 人桌的帧时间，写进 result.txt 后自己退出。
+    /// 只在开发版里有。用 -worldCheck 文件夹 启动程序：用假鼠标检查视角跟着鼠标转、换人数、雨在流，再量 6 人桌的帧时间，写进 result.txt 后自己退出。
     /// 加 -worldPerfOnly 只量帧时间。
     /// </summary>
     sealed class WorldSelfCheck : MonoBehaviour
     {
-        string dir, log = ""; int bad; ITableView table; SeatCameraView cam; Mouse mouse; Keyboard keys;
+        string dir, log = ""; int bad; ITableView table; SeatCameraView cam; Mouse mouse;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -36,7 +36,7 @@ namespace Paws.World
         {
             Directory.CreateDirectory(dir); Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { bad++; Say("报错 " + m + "\n" + s); } }; StartCoroutine(Guard());
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d);
-            mouse = InputSystem.AddDevice<Mouse>(); keys = InputSystem.AddDevice<Keyboard>();
+            mouse = InputSystem.AddDevice<Mouse>();
             var makeTable = PawsFactories.Table; PawsFactories.Table = (p, n) => table = makeTable(p, n); var makeCam = PawsFactories.SeatCamera; PawsFactories.SeatCamera = r => { var c = makeCam(r); cam = (SeatCameraView)c; return c; };
             yield return new WaitForSecondsRealtime(1.5f); TableSession.Current = TableSession.Default(6); SceneManager.LoadScene(PawsScenes.Table); yield return new WaitForSecondsRealtime(2f); Say("窗口 " + Screen.width + "×" + Screen.height + "，显卡 " + SystemInfo.graphicsDeviceName);
             if (!Environment.GetCommandLineArgs().Contains("-worldPerfOnly")) { yield return Look(); yield return Rain(); }
@@ -46,20 +46,18 @@ namespace Paws.World
         }
         IEnumerator Guard() { yield return new WaitForSecondsRealtime(110); Say("超时"); Application.Quit(3); }
 
-        void Put(MouseButton? b, Vector2 delta) { var s = new MouseState { position = new Vector2(Screen.width / 2, Screen.height / 2), delta = delta }; if (b != null) s = s.WithButton(b.Value); InputSystem.QueueStateEvent(mouse, s); }
-        IEnumerator Drag(MouseButton b, Vector2 step, int frames) { for (int i = 0; i < frames; i++) { Put(b, step); yield return null; } Put(null, Vector2.zero); yield return null; yield return null; }
-        IEnumerator Press(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return null; yield return null; InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return null; }
+        /// <summary>把鼠标放到画面的这个位置（0–1），等头转过去。</summary>
+        IEnumerator Move(float x, float y, float wait = .7f) { InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width * x, Screen.height * y) }); yield return new WaitForSecondsRealtime(wait); }
         IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".png"), t.EncodeToPNG()); Destroy(t); }
 
         IEnumerator Look()
         {
-            float rest = cam.Look.Rest; yield return Shot("look_0"); yield return Drag(MouseButton.Left, new Vector2(20, 0), 10); Expect("左键拖动不转头", Mathf.Abs(cam.Look.Yaw) < .01f);
-            yield return Drag(MouseButton.Right, new Vector2(12, 3), 25); float y = cam.Look.Yaw, p = cam.Look.Pitch; Expect("右键拖动转头，左右 " + y.ToString("0.0") + " 上下 " + p.ToString("0.0"), y > 15 && p < rest); yield return new WaitForSecondsRealtime(.4f); Expect("松开后停住", cam.Look.Yaw == y); yield return Shot("look_1_right");
-            yield return Drag(MouseButton.Right, new Vector2(-60, -30), 40); Expect("到上限就停，左右 " + cam.Look.Yaw.ToString("0.0") + " 上下 " + cam.Look.Pitch.ToString("0.0"), cam.Look.Yaw == -WorldTuning.YawMax && cam.Look.Pitch == WorldTuning.PitchMax);
-            yield return Press(Key.C); float mid = cam.Look.Yaw; yield return new WaitForSecondsRealtime(1f); Expect("C 平滑回正，中途 " + mid.ToString("0.0"), Mathf.Abs(mid) > 1 && Mathf.Abs(cam.Look.Yaw) < .1f && Mathf.Abs(cam.Look.Pitch - rest) < .1f);
-            cam.InputBlocked = true; yield return Drag(MouseButton.Right, new Vector2(20, 0), 10); Expect("菜单打开时不响应", Mathf.Abs(cam.Look.Yaw) < .1f); cam.InputBlocked = false;
-            var old = JsonUtility.ToJson(GameSettings.Current); var s = JsonUtility.FromJson<GameSettings>(old); s.LookSpeed = 2; s.FieldOfView = 78; GameSettings.Apply(s); yield return null; Expect("视野角立刻变成 78", Mathf.Abs(cam.Camera.fieldOfView - 78) < .01f); yield return Drag(MouseButton.Right, new Vector2(12, 0), 25);
-            Expect("镜头速度 2 倍，转了 " + cam.Look.Yaw.ToString("0.0"), Mathf.Abs(cam.Look.Yaw / y - 2) < .15f); s = JsonUtility.FromJson<GameSettings>(old); GameSettings.Apply(s); cam.Look.Snap(); yield return null; Expect("设置改回来也立刻生效", cam.Camera.fieldOfView == s.FieldOfView);
+            yield return Move(.5f, .5f); float rest = cam.Look.Rest; yield return Shot("look_0"); Expect("鼠标在中间，正对前方", Mathf.Abs(cam.Look.Yaw) < .1f && Mathf.Abs(cam.Look.Pitch - rest) < .1f);
+            yield return Move(.75f, .5f); float y = cam.Look.Yaw; Expect("鼠标往右，头往右转 " + y.ToString("0.0"), y > 8); yield return Shot("look_1_right");
+            yield return Move(0, .999f, .05f); float mid = cam.Look.Yaw; Expect("平滑地转，中途 " + mid.ToString("0.0"), mid > -WorldTuning.YawMax + 5); yield return new WaitForSecondsRealtime(.8f); Expect("到最左上角，左右 " + cam.Look.Yaw.ToString("0.0") + " 上下 " + cam.Look.Pitch.ToString("0.0"), Mathf.Abs(cam.Look.Yaw + WorldTuning.YawMax) < .2f && Mathf.Abs(cam.Look.Pitch - rest + WorldTuning.LookUp) < .3f); yield return Shot("look_2_left");
+            cam.InputBlocked = true; float held = cam.Look.Yaw; yield return Move(.9f, .5f); Expect("菜单打开时停住", Mathf.Abs(cam.Look.Yaw - held) < .1f); cam.InputBlocked = false;
+            var old = JsonUtility.ToJson(GameSettings.Current); var s = JsonUtility.FromJson<GameSettings>(old); s.LookSpeed = 2; s.FieldOfView = 78; GameSettings.Apply(s); yield return null; Expect("视野角立刻变成 78", Mathf.Abs(cam.Camera.fieldOfView - 78) < .01f); yield return Move(.75f, .5f); Expect("调快以后转得更多 " + cam.Look.Yaw.ToString("0.0"), cam.Look.Yaw > y * 1.5f);
+            s = JsonUtility.FromJson<GameSettings>(old); GameSettings.Apply(s); yield return Move(.5f, .5f); Expect("设置改回来也立刻生效", cam.Camera.fieldOfView == s.FieldOfView && Mathf.Abs(cam.Look.Yaw) < .1f);
         }
 
         IEnumerator Rain()
