@@ -10,7 +10,7 @@ namespace Paws.Core
         public int Quality = 2;                       // 0 低，1 中，2 高
         public bool Fullscreen; public int Width = 1600, Height = 900;
         public float LookSpeed = 1f;                  // 倍数
-        public float FieldOfView = 62f;               // 竖直视野角，度
+        public float FieldOfView = 64f;               // 竖直视野角，度；默认值和环境组的 WorldTuning.Fov 一致
         public bool ReduceShake;
         public int TextSize = 1;                      // 0 小，1 标准，2 大
         public float Smoke = 1f;                      // 0–1
