@@ -131,6 +131,6 @@ namespace Paws.World
     {
         Material m; void Start() => m = GetComponent<Renderer>().sharedMaterial;
         float at;
-        void Update() { if (Core.GameSettings.Current.ReduceShake) return; at = Mathf.Repeat(at + Time.deltaTime * .045f, 1f); m.SetTextureOffset("_BaseMap", new Vector2(0, at)); }
+        void Update() { if (Core.GameSettings.Current.ReduceShake) return; at = Mathf.Repeat(at + Time.deltaTime * .06f, 1f); m.SetTextureOffset("_BaseMap", new Vector2(0, at)); }
     }
 }

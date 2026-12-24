@@ -32,10 +32,10 @@ namespace Paws.World
         public const float ShadowBias = 0.12f, ShadowNormalBias = 0.15f;
         /// <summary>灯光的硬边和软边角度，决定脸上有多亮、墙上的光到多高。</summary>
         public const float LampInner = 118f, LampOuter = 156f;
-        public static readonly Color LampColor = new Color(1f, .94f, .84f);
+        public static readonly Color LampColor = new Color(1f, .95f, .86f);
         /// <summary>桌面反上来的光，照亮爪子和脸朝桌心的一面。</summary>
-        public const float BouncePower = 0.20f;
-        public static readonly Color BounceColor = new Color(1f, .90f, .78f);
+        public const float BouncePower = 0.18f;
+        public static readonly Color BounceColor = new Color(1f, .97f, .94f);
         /// <summary>灯罩顶上漏出去的光，只在天花板上晕开一圈暖色，不影响桌面。</summary>
         public const float UpPower = 0.8f;
         /// <summary>窗外的冷光和整屋的夜色底光。</summary>

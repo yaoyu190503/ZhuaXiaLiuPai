@@ -20,7 +20,7 @@ namespace Paws.World
 
         public static ITableView Create(Transform parent, int count)
         {
-            var v = new TableView { Root = Prim.Node("Table", parent) }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root); Diner.Build(v.Root); v.SetSeatCount(count); return v;
+            var v = new TableView { Root = Prim.Node("Table", parent) }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root); Diner.Build(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
         }
 
         /// <summary>每次都重新摆，座位下面原来的动物和东西会一起清掉。</summary>
