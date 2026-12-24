@@ -1,28 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Paws.Core;
 using Paws.Shared;
 
 namespace Paws.App
 {
-    public static class PawsBootstrap
-    {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        public static void Register()
-        {
-            Paws.World.WorldModule.Register(); Paws.Characters.CharactersModule.Register();
-            Paws.Hands.HandsModule.Register(); Paws.Flow.FlowModule.Register();
-        }
-    }
-
-    /// <summary>启动场景。</summary>
-    public sealed class BootScene : MonoBehaviour
-    {
-        void Start() { if (PawsFactories.StartFlow != null) PawsFactories.StartFlow(); else SceneManager.LoadScene(PawsScenes.Table); }
-    }
-
     /// <summary>牌桌场景：按开局信息摆桌子、请动物入座、装上双手和镜头。</summary>
     public sealed class TableScene : MonoBehaviour
     {
