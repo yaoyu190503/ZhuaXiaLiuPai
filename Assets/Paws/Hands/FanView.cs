@@ -39,6 +39,12 @@ namespace Paws.Hands
         {
             var i = items[c.Id] = new Item { Card = c, T = CardLook.Make(c, local, root) }; i.Skin = i.T.GetComponent<Renderer>(); i.Own = i.Skin.sharedMaterials; i.Public = new[] { i.Own[1], i.Own[1], i.Own[2] }; var label = i.T.Find("Label"); i.Label = label != null ? label.gameObject : null; return i;
         }
+        /// <summary>
+        /// 这张牌的样子，没有就现做一张。联机时窗口卡一下，“摸到”和“打出”可能在同一帧里一起到，牌扇根本没见过它；
+        /// 重洗以后编号会重发，同一个号可能已经是另一张牌了。
+        /// </summary>
+        Item Of(CardItem c) { if (items.TryGetValue(c.Id, out var i)) { if (i.Card == c) return i; Toss(c.Id); } return Add(c); }
+        void Toss(int id) { var t = items[id].T; t.gameObject.SetActive(false); t.SetParent(null, false); Kill(t.gameObject); items.Remove(id); }
         /// <summary>手里多了一张新摸的牌：先停在牌堆上，再飞过来。</summary>
         void Welcome(CardItem c) { var i = Add(c); i.Come = 0; i.Wait = model.Rule != null && !model.Frozen ? HandsTuning.DrawWaitTurn : HandsTuning.DrawWait; i.From = new Pose(deck.position, Quaternion.LookRotation(Vector3.up, deck.forward)); }
         /// <summary>开局先不发牌。</summary>
@@ -46,7 +52,7 @@ namespace Paws.Hands
         /// <summary>发牌：第 n 张等 first + n × each 秒，从牌堆飞过来。</summary>
         public void Deal(float first, float each)
         {
-            Undealt = false; int n = 0; foreach (var c in model.Hand) { var i = items[c.Id]; i.Come = 0; i.Wait = first + each * n++; i.From = new Pose(deck.position, Quaternion.LookRotation(Vector3.up, deck.forward)); }
+            Undealt = false; int n = 0; foreach (var c in model.Hand) { var i = Of(c); i.Come = 0; i.Wait = first + each * n++; i.From = new Pose(deck.position, Quaternion.LookRotation(Vector3.up, deck.forward)); }
         }
 
         /// <summary>打出去的牌被收回去重洗了，不再归自己。</summary>
@@ -54,7 +60,7 @@ namespace Paws.Hands
         {
             bool Mine(CardItem c) { foreach (var x in model.Played) if (x == c) return true; return false; }
             List<int> gone = null; foreach (var i in items.Values) if (i.Fly >= 1 && !Mine(i.Card)) (gone ??= new List<int>()).Add(i.Card.Id);
-            if (gone != null) foreach (int id in gone) { var t = items[id].T; t.gameObject.SetActive(false); t.SetParent(null, false); Kill(t.gameObject); items.Remove(id); }
+            if (gone != null) foreach (int id in gone) Toss(id);
         }
         /// <summary>重新发牌后，还给牌堆的那几张不再归自己。</summary>
         void Forget() { var mine = new HashSet<int>(); foreach (var g in new[] { model.Hand, model.Hidden, model.Played }) foreach (var c in g) mine.Add(c.Id); foreach (int id in new List<int>(items.Keys)) if (!mine.Contains(id)) { items[id].T.gameObject.SetActive(false); Kill(items[id].T.gameObject); items.Remove(id); } }
@@ -67,7 +73,7 @@ namespace Paws.Hands
         {
             if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Come = 1; i.Placed = false; } Forget(); }
             foreach (var c in model.Hand) if (items.TryGetValue(c.Id, out var back) && back.Card == c && back.Fly >= 0) { back.T.SetParent(root, false); back.Fly = -1; back.Come = 1; back.Placed = false; }   // 联机：以为打出去了，房主说没打成，牌回到手里
-            Drop(); foreach (var c in model.Hand) if (!items.ContainsKey(c.Id)) Welcome(c);
+            Drop(); foreach (var c in model.Hand) if (!items.TryGetValue(c.Id, out var known) || known.Card != c) { if (known != null) Toss(c.Id); Welcome(c); }
             float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
             root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean - rig.Root.forward * TuckIn, pocket.position, p) + rig.Root.TransformDirection(0, -.02f, .05f) * (4 * p * (1 - p)); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
             var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, Mathf.Max(p, Ease(Gather))), R = HandsTuning.FanRadius, open = Mathf.Min(HandsTuning.FanStep, HandsTuning.FanSpan / Mathf.Max(1, hand.Count - 1)), tight = open / HandsTuning.FanStep;
@@ -81,7 +87,7 @@ namespace Paws.Hands
                 if (model.Selected == i.Card) { raised = i; raisedPos = i.T.localPosition; }
             }
             if (model.Selected == null) raised = null;
-            foreach (var c in model.Played) if (items[c.Id].Fly < 0) Throw(items[c.Id]);
+            foreach (var c in model.Played) { var i = Of(c); if (i.Fly < 0) Throw(i); }
             foreach (var i in items.Values) if (i.Fly >= 0) Land(i, dt);
         }
         static void Place(Item i, float order, float spread, float R, float lift)
@@ -105,9 +111,9 @@ namespace Paws.Hands
             i.T.SetPositionAndRotation(Vector3.Lerp(p, slot, Ease((t - HandsTuning.DrawDrop) / (1 - HandsTuning.DrawDrop))), Quaternion.Slerp(flat, root.rotation, w) * Quaternion.Slerp(Quaternion.identity, i.T.localRotation, w));
         }
 
-        public Pose PoseOf(CardItem c) { var t = items[c.Id].T; return new Pose(t.position, t.rotation); }
+        public Pose PoseOf(CardItem c) { var t = Of(c).T; return new Pose(t.position, t.rotation); }
         /// <summary>把一张牌从原来的位置移向 to，w=1 完全到位。</summary>
-        public void Attach(CardItem c, Pose to, float w) { var t = items[c.Id].T; t.SetPositionAndRotation(Vector3.Lerp(t.position, to.position, w), Quaternion.Slerp(t.rotation, to.rotation, w)); }
+        public void Attach(CardItem c, Pose to, float w) { var t = Of(c).T; t.SetPositionAndRotation(Vector3.Lerp(t.position, to.position, w), Quaternion.Slerp(t.rotation, to.rotation, w)); }
 
         /// <summary>打出：从现在的位置飞到桌子中央，落下时翻成正面朝上。</summary>
         void Throw(Item i)

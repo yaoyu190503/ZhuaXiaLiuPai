@@ -124,7 +124,7 @@ namespace Paws.Tests.Core
         }
         [Test] public void Reshuffle_MixesTheNumbersToo()
         {
-            int shuffles = 0; for (int k = 0; k < 4; k++) { var net = new Cable(1, 2) { Lag = .06, Jitter = .04 }; var all = Table(net, 4, pile: 2); all[0].Round.Reshuffled += () => shuffles++; Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase); net.Now += 2; net.Poll(); Same(all, 30); } Assert.Greater(shuffles, 3, "真的重洗过");
+            int shuffles = 0; for (int k = 0; k < 40 && shuffles < 6; k++) { var net = new Cable(1, 2) { Lag = .06, Jitter = .04 }; var all = Table(net, 4, pile: 2); all[0].Round.Reshuffled += () => shuffles++; Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase); net.Now += 2; net.Poll(); Same(all, 30); } Assert.GreaterOrEqual(shuffles, 6, "真的重洗过");   // 洗牌是真随机，一局洗几次说不准，所以打到够数为止
         }
         [Test] public void Waits_UntilFriendsAreSeated()
         {

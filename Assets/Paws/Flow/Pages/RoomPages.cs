@@ -23,7 +23,7 @@ namespace Paws.Flow
             }
             go = Ui.Button(Root, "开桌", 1130, 650, 340, 104, Look.Lamp, Create, 42, "Go"); if (App.Rooms.IsOnline)
             {
-                var tip = Ui.Card(Root, 130, 548, 876, 206, FlowStyle.NightDeep, "Tip"); Ui.Label(tip, "朋友怎么进来", 30, 10, 600, 46, 29, FlowStyle.LampLight); Ui.Para(tip, "开桌以后把 6 位房间码发给朋友。空着的座位由电脑补上，2 个人就能开局。\n第一次开桌，Windows 会问让不让这个游戏联网，请点“允许”，不然朋友连不上。", 30, 60, 800, 116, 24, FlowStyle.Cream); Refresh(); return;
+                var tip = Ui.Card(Root, 130, 548, 876, 206, FlowStyle.NightDeep, "Tip"); Ui.Label(tip, "朋友怎么进来", 30, 10, 600, 46, 29, FlowStyle.LampLight); Ui.Para(tip, "开桌以后把 6 位房间码发给朋友。空座位由电脑补上，2 个人就能开局。\n第一次开桌，Windows 会问让不让这个游戏联网，请点“允许”，不然朋友连不上。", 30, 60, 800, 116, 24, FlowStyle.Cream); Refresh(); return;
             }
             Ui.Title(Root, "怎么进来", 130, 540, 400, 60, 34, FlowStyle.Cream, TextAnchor.MiddleLeft, 4);
             byCode = Ui.Button(Root, "凭房间码", 130, 606, 426, 76, Look.Cream, () => { access = RoomAccess.Code; Refresh(); }, 29); byInvite = Ui.Button(Root, "仅限邀请", 580, 606, 426, 76, Look.Cream, () => { access = RoomAccess.InviteOnly; Refresh(); }, 29);

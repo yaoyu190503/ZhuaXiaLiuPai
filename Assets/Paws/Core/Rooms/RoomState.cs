@@ -65,7 +65,7 @@ namespace Paws.Core
                     case RoomError.InviteOnly: return "请房主发邀请给你，或者自己开一桌。";
                     case RoomError.Cancelled: return "房间码还留着，随时可以再加入。";
                     case RoomError.PortBusy: return "把多开的游戏关掉，再开一次。";
-                    case RoomError.Unreachable: return "先对一遍房间码，再问房主是不是还开着桌。同一个 Wi-Fi 也连不上，多半是房主的 Windows 防火墙没点“允许”；不在一起的话，两边要先连上同一个虚拟局域网。";
+                    case RoomError.Unreachable: return "先对一遍房间码，再问问房主是不是还开着桌。同一个 Wi-Fi 也连不上，多半是房主的 Windows 防火墙没点“允许”；不在一起的话，两边要先连上同一个虚拟局域网。";
                     case RoomError.VersionMismatch: return "请房主把最新的游戏发给你，换上再试。";
                     default: return "";
                 }

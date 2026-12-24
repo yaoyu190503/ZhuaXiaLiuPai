@@ -48,6 +48,15 @@ namespace Paws.Tests.App
             Sit(4, 1, .12); Open(); var g = b.Round.Game; for (int i = 0; i < 4000 && !(g.Turn == 1 && g.CanPlay(1) && !b.Round.Paused); i++) { PlayMyTurn(a); Frame(); } Assert.AreEqual(1, g.Turn); var m = H(b, 1).Model; int had = m.Hand.Count; var c = m.Hand.First(x => g.Fits(x.Face.Number)); a.Sheriff.Game.Appoint(0);
             a.Sheriff.Game.Blow(0); m.BeginTouch(c.Id, HandSide.Right, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); Frame(); Assert.AreEqual(had - 1, m.Hand.Count, "自己这边先打出去"); Wait(1); Assert.AreEqual(had, m.Hand.Count, "房主那边先吹了哨，牌回到手里"); Assert.IsTrue(m.Frozen); Assert.IsTrue(b.GetComponentsInChildren<Transform>().First(t => t.name == "Card_" + c.Face.ArtName).IsChildOf(H(b, 1).Fan.Root)); Wait(9); Assert.IsFalse(m.Frozen);
         }
+        /// <summary>客人的窗口卡住（拖窗口、切出去、电脑忙），攒下的消息一帧里全到：有的牌摸到和打出是一起来的。</summary>
+        [Test] public void Guest_WindowFreezes_ThenCatchesUp()
+        {
+            Sit(4, 1); Open(); for (int k = 0; k < 4; k++) { var away = b; b = null; for (int i = 0; i < 25 / Dt && a.Round.Game.Phase == RoundPhase.Play; i++) { net.Now += Dt; net.Host.Poll(); PlayMyTurn(a); a.Sheriff.Advance(Dt); a.Round.Advance(Dt); foreach (HandsController h in a.Hands) h.Advance(Dt); a.Round.Refresh(Dt); a.PileView.Refresh(); a.Net.Step(Dt); } b = away; Wait(2); Assert.AreEqual(a.Round.Game.Turn, b.Round.Game.Turn); Assert.AreEqual(b.Round.Game.Table.Count, b.Table.PlayPile.childCount, "桌上的牌"); foreach (int s in b.Round.Game.Seats) Assert.AreEqual(H(a, s).Model.Hand.Count, H(b, s).Model.Hand.Count); }
+        }
+        [Test] public void DrawnAndPlayed_InTheSameFrame()
+        {
+            Sit(4, 1); Open(); foreach (var t in new[] { a, b }) foreach (int s in new[] { 0, 1, 2 }) { var m = H(t, s).Model; m.Rule = null; var c = m.Draw(new DrawPile(new[] { new CardItem(900 + s, CardCatalog.BuildDeck()[s].Face) })); Assert.IsTrue(m.PlayNow(c, m.Now)); H(t, s).Advance(Dt); Assert.IsTrue(t.Table.PlayPile.childCount > 0); }
+        }
         [Test] public void MenuOpen_DoesNotStopTheTable() { Sit(4, 1); Open(); b.Round.InputBlocked = b.Sheriff.InputBlocked = a.Round.InputBlocked = a.Sheriff.InputBlocked = true; int turns = b.Round.Game.Turns; Wait(45); Assert.Greater(b.Round.Game.Turns, turns + 1); }
         [Test] public void FriendLeaves_BotPlays() { Sit(4, 1); Open(); Object.DestroyImmediate(b.gameObject); b = null; net.Host.Go(1); Assert.IsNotNull(H(a, 1).Performer); int turns = a.Round.Game.Turns; Wait(60, () => PlayMyTurn(a)); Assert.Greater(a.Round.Game.Turns, turns + 6); }
         [Test] public void HostEnds_GuestGoesToTheResult() { Sit(4, 1); Open(); net.Host.Send(1, 0, new WireWriter()); Wait(.5f); Assert.AreEqual(1, finished); Assert.AreEqual("", result.Winner); }
