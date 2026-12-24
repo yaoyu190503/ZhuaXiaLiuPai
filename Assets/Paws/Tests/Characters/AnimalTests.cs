@@ -60,9 +60,42 @@ namespace Paws.Tests.Characters
             foreach (var a in new[] { RigAnchor.Mouth, RigAnchor.Chin, RigAnchor.NapeLeft, RigAnchor.NapeRight })
             {
                 var p = r.Head.InverseTransformPoint(r.Anchor(a).position); Assert.Less(Winding(skin, p), .5f, id + " 的 " + a + " 埋在头里"); Assert.Less(skin.vertices.Min(q => (q - p).magnitude), .02f, id + " 的 " + a + " 离头太远");
-                var seatPos = r.Root.InverseTransformPoint(r.Anchor(a).position); var sh = SeatMetrics.For(SeatMetrics.Shoulder, a == RigAnchor.NapeLeft ? HandSide.Left : HandSide.Right); Assert.Less((seatPos - sh).magnitude, SeatMetrics.UpperArm + SeatMetrics.ForeArm, a + " 够不着");
+                var seatPos = r.Root.InverseTransformPoint(r.Anchor(a).position); var sh = SeatMetrics.For(SeatMetrics.Shoulder, a == RigAnchor.NapeLeft ? HandSide.Left : HandSide.Right); Assert.Less((seatPos - sh).magnitude, (SeatMetrics.UpperArm + SeatMetrics.ForeArm) * .95f, id + " 的 " + a + " 够不着");
             }
             UnityEngine.Object.DestroyImmediate(skin);
+        }
+        /// <summary>耳朵、角、刺都低于离地 1.6 米的灯罩口（留 10 厘米），左右也不比肩膀宽，不然会挡住邻座。</summary>
+        [Test] public void Head_StaysInsideItsSpace([ValueSource(nameof(Ids))] string id)
+        {
+            var r = Make(id); var m = r.Head.GetComponentsInChildren<MeshFilter>(true).First(f => f.name == "Shell").sharedMesh.bounds; float top = SeatMetrics.HeadCenter.y + m.max.y;
+            Debug.Log($"PAWS size {id} top {top:F3} half-width {Mathf.Max(m.max.x, -m.min.x):F3}"); Assert.Less(top, 1.50f); Assert.Less(Mathf.Max(m.max.x, -m.min.x), .27f); Assert.Less(m.max.z, SeatMetrics.Fan.z - SeatMetrics.HeadCenter.z - .12f, "口鼻不能伸到自己的牌扇里");
+        }
+        /// <summary>手摸后颈时牌在头后面露出多少：从 4–6 人桌的每个别人眼睛往牌上打 35 条线，数没被头挡住的。取所有人的平均。</summary>
+        static float NapeCardSeen(ICharacterRig r, HandSide side)
+        {
+            var mesh = r.Head.GetComponentsInChildren<MeshFilter>(true).First(f => f.name == "Shell").sharedMesh; var v = mesh.vertices; var t = mesh.triangles; float m = side == HandSide.Right ? 1 : -1, sum = 0; int people = 0;
+            var at = r.Head.InverseTransformPoint(r.Anchor(side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft).position) + new Vector3(m * .05f, .005f, -.045f);
+            for (int n = 4; n <= 6; n++) for (int s = 1; s < n; s++)
+            {
+                var me = SeatMetrics.Seat(0, n); var p = SeatMetrics.Seat(s, n); var eye = Quaternion.Inverse(me.rotation) * (p.position + p.rotation * SeatMetrics.Eye - me.position) - SeatMetrics.HeadCenter; int seen = 0;
+                for (int i = 0; i < 35; i++)
+                {
+                    var q = at + new Vector3((i % 5 - 2) * .02f, (i / 5 - 3) * .02f, 0); var d = q - eye; bool hit = false;
+                    for (int k = 0; k < t.Length && !hit; k += 3)
+                    {
+                        Vector3 a = v[t[k]], e1 = v[t[k + 1]] - a, e2 = v[t[k + 2]] - a, h = Vector3.Cross(d, e2); float det = Vector3.Dot(e1, h); if (Mathf.Abs(det) < 1e-12f) continue; var o = eye - a; float u = Vector3.Dot(o, h) / det; if (u < 0 || u > 1) continue;
+                        var g = Vector3.Cross(o, e1); float w = Vector3.Dot(d, g) / det; if (w < 0 || u + w > 1) continue; float x = Vector3.Dot(e2, g) / det; hit = x > 0 && x < 1;
+                    }
+                    if (!hit) seen++;
+                }
+                sum += seen / 35f; people++;
+            }
+            return sum / people;
+        }
+        [Test] public void NapeCard_NoAnimalHidesItMuchBetter()
+        {
+            var got = Ids.ToDictionary(i => i, i => { var r = Make(i); return Mathf.Min(NapeCardSeen(r, HandSide.Left), NapeCardSeen(r, HandSide.Right)); }); Debug.Log("PAWS nape " + string.Join(" ", got.OrderBy(x => x.Value).Select(x => x.Key + ":" + x.Value.ToString("F2"))));
+            float usual = got.Values.OrderBy(x => x).ElementAt(10); foreach (var g in got) { Assert.Greater(g.Value, .25f, g.Key + " 把牌全挡住了"); Assert.Greater(g.Value, usual - .25f, g.Key + " 比别的动物更能遮牌"); }
         }
         /// <summary>开局现算六只动物的网格要多久。只打印，不设上限，换电脑会变。</summary>
         [Test] public void MeshBuildTime_IsLogged()
@@ -70,9 +103,9 @@ namespace Paws.Tests.Characters
             var w = System.Diagnostics.Stopwatch.StartNew(); foreach (var a in AnimalCatalog.All.Take(6)) HeadModel.For(a).Build(); long heads = w.ElapsedMilliseconds; w.Restart();
             BodyShapes.BuildTorso(); BodyShapes.BuildScarf(); BodyShapes.BuildUpper(); BodyShapes.BuildFore(); BodyShapes.BuildPalm(1); BodyShapes.BuildPalm(-1); Debug.Log("PAWS build ms: 6 heads " + heads + ", shared body " + w.ElapsedMilliseconds); Assert.Pass();
         }
-        [Test] public void FirstPerson_HidesHead_KeepsArms()
+        [Test] public void FirstPerson_HidesHead_KeepsArms([ValueSource(nameof(Ids))] string id)
         {
-            var r = Make("fox"); r.SetFirstPerson(true); var on = r.Root.GetComponentsInChildren<MeshRenderer>(false);
+            var r = Make(id); r.SetFirstPerson(true); var on = r.Root.GetComponentsInChildren<MeshRenderer>(false);
             Assert.IsEmpty(r.Head.GetComponentsInChildren<MeshRenderer>(false)); Assert.IsFalse(on.Any(x => x.name == "Scarf")); Assert.IsTrue(on.Any(x => x.name == "Torso"));
             foreach (HandSide s in Enum.GetValues(typeof(HandSide))) Assert.AreEqual(8, r.Arm(s).Shoulder.GetComponentsInChildren<MeshRenderer>(false).Length);
             r.SetFirstPerson(false); Assert.IsNotEmpty(r.Head.GetComponentsInChildren<MeshRenderer>(false));

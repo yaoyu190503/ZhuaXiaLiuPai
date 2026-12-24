@@ -23,18 +23,19 @@ namespace Paws.Characters
             if (m.RootR > 0) f.Cone(m.Root, m.Tip, m.RootR, m.TipR, .040f, false, m.Scale);
             if (m.Chin != Vector3.zero) f.Ball(m.ChinAt, m.Chin, .022f);
             if (m.Puff != Vector3.zero) f.Ball(m.PuffAt, m.Puff, .010f, true);
-            for (int i = 0; i < Tufts && k.Tuft > 0; i++) { TuftLine(k, i, out var a, out var e, out _); f.Cone(a, e, .046f, .0145f, .022f, true); }
+            for (int i = 0; i < Tufts && k.Tuft > 0; i++) { TuftLine(k, i, out var a, out var e, out _); f.Cone(a, e, .046f, .0200f, .022f, true); }
             p.Lumps?.Invoke(f);
             const float lift = .004f;
             Mouth = Out(f.Hit(new Vector3(0, m.MouthY, .6f), Vector3.back)); Chin = Out(f.Hit(new Vector3(0, -.45f, m.ChinZ), Vector3.up));
-            NapeRight = Out(f.Hit(new Vector3(.07f, -.06f, -.6f), Vector3.forward)); NapeLeft = new Vector3(-NapeRight.x, NapeRight.y, NapeRight.z);
+            float side = Mathf.Clamp(f.Hit(new Vector3(.6f, -.03f, 0), Vector3.left).x - .085f, .055f, .100f); // 头宽的摸得靠外一点，牌从脑后露出来的多少才差不多
+            NapeRight = Out(f.Hit(new Vector3(side, -.06f, -.6f), Vector3.forward)); NapeLeft = new Vector3(-NapeRight.x, NapeRight.y, NapeRight.z);
             Vector3 Out(Vector3 v) => v + f.Normal(v) * lift;
         }
         const int Tufts = 3;
         /// <summary>第 i 簇颊毛：从 a 长到 e，方向 d。粗的一段是头壳的一部分，所以和脸连着；只有尖是另外接的。</summary>
         static void TuftLine(SkullPart k, int i, out Vector3 a, out Vector3 e, out Vector3 d)
         {
-            d = (k.TuftDir.normalized + Vector3.up * (.34f - .34f * i)).normalized; a = k.TuftFrom + new Vector3(-.030f, .020f - .020f * i, 0); e = a + d * k.Tuft * (i == 1 ? 1 : .86f);
+            d = (k.TuftDir.normalized + Vector3.up * (.34f - .34f * i)).normalized; a = k.TuftFrom + new Vector3(-.030f, .020f - .020f * i, 0); e = a + d * k.Tuft * (i == 1 ? .82f : .70f);
         }
         Vector3 Face(float x, float y) => Field.Hit(new Vector3(x, y, .6f), Vector3.back);
 
@@ -44,7 +45,7 @@ namespace Paws.Characters
             for (int i = 0; i < Tufts; i++) // 毛簇的尖
             {
                 TuftLine(k, i, out var a, out var e, out var d); if (k.Tuft <= 0) break;
-                var t = Shape.Tube(Ink.Fur, new[] { e - d * .034f, e, e + d * .030f }, x => Mathf.Lerp(.0165f, .0006f, x), 6, 5, .8f, Vector3.forward); s.Add(t).Add(t.Mirrored());
+                var t = Shape.Tube(Ink.Fur, new[] { e - d * .020f, e, e + d * .044f }, x => x < .5f ? .0215f : Mathf.Lerp(.0215f, .0006f, x * 2 - 1), 8, 6, 1, Vector3.forward); s.Add(t).Add(t.Mirrored());
             }
             foreach (var mark in Plan.Marks) s.Paint(mark.Key, mark.Value, Ink.Fur, Ink.Light, Ink.Accent);
             Muzzle(s, m); if (Plan.Ear != null) s.Add(Ear(Plan.Ear)).Add(Ear(Plan.EarLeft ?? Plan.Ear).Mirrored());
@@ -110,7 +111,7 @@ namespace Paws.Characters
             float[] ring = { 0, e.Pupil * .55f, e.Pupil, e.Iris, e.Iris + 18, 80, 108 };
             var ball = Shape.Sheet(Ink.EyeWhite, 16, ring.Length - 1, true, (u, v) => { float a = u * Mathf.PI * 2, b = ring[Mathf.RoundToInt(v * (ring.Length - 1))] * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * Mathf.Sin(b), Mathf.Sin(a) * Mathf.Sin(b), Mathf.Cos(b)) * R; });
             float Deg(Vector3 p) => Vector3.Angle(p, Vector3.forward); ball.Paint(Ink.Iris, p => e.Iris - Deg(p) + .01f).Paint(Ink.Pupil, p => e.Pupil - Deg(new Vector3(p.x / e.PupilWide, p.y, p.z)) + .01f, Ink.Iris, Ink.EyeWhite);
-            var gl = Quaternion.Euler(-e.Pupil * .75f, -e.Pupil * .8f, 0) * Vector3.forward * R; ball.Add(Shape.Ball(Ink.Glint, gl, Vector3.one * R * .135f, 6, 4));
+            var gl = Quaternion.Euler(-Mathf.Min(e.Pupil * .75f, open - 13 - e.Look.y), -e.Pupil * .8f, 0) * Vector3.forward * R; ball.Add(Shape.Ball(Ink.Glint, gl, Vector3.one * R * .135f, 6, 4));
             g.Add(ball.Move(Vector3.zero, new Vector3(-e.Look.y, e.Look.x - e.Yaw * side * .75f, 0)));
             // 眼皮：绕左右眼角的轴转开。深色的边就是眼线
             Shape Lid(Ink ink, float from, float to, float r) => Shape.Sheet(ink, 10, 4, false, (u, v) =>

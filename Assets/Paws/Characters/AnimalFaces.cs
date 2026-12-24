@@ -54,28 +54,29 @@ namespace Paws.Characters
                     p.Mark(Ink.Accent, q => Any(Eggs(q, V(.074f, .008f, .080f), V(.076f, .037f, .110f), -20), Egg(q, V(0, .060f, .120f), V(.016f, .100f, .090f)))); break;
 
                 case "cat": // 横的：断眉、竖瞳、上眼皮压平，一脸不耐烦
+                    k.Cheek = V(.076f, .062f, .080f); ear.Height = .112f; ear.At = V(.086f, .106f, -.018f); ear.Euler = V(-4, 16, -14); m.WhiskerLength = .100f;
                     p.Eye = new EyePart { At = V(.062f, .026f), R = .033f, Wide = 1.06f, Open = 28, Low = 50, Slant = 10, Iris = 48, Pupil = 30, PupilWide = .42f, IrisHex = "#7DB04A", Look = V(0, -3) };
                     p.Brow = new BrowPart { In = V(.030f, .066f), Out = V(.098f, .084f), Arch = .004f, Thick = .0088f, Broken = true, LiftRight = .010f }; m.Smile = -.008f; m.Whiskers = 3; p.NoseHex = "#C8685F";
                     p.Mark(Ink.Light, q => Snout(q, .060f, -.010f));
                     p.Mark(Ink.Accent, q => Any(Egg(q, V(0, .130f, .060f), V(.012f, .046f, .110f)), Eggs(q, V(.036f, .126f, .050f), V(.011f, .034f, .110f), 8), Eggs(q, V(.140f, -.010f, .030f), V(.040f, .011f, .080f), -8), Eggs(q, V(.140f, -.044f, .030f), V(.038f, .011f, .080f), -2))); break;
 
                 case "badger": // 倔老头：扁长的头，白额纹，眉头压着，嘴角往下
-                    k.Tuft = 0; k.Size = V(.136f, .092f, .128f); k.Cheek = V(.086f, .060f, .082f); ear.At = V(.116f, .072f, -.028f); ear.Euler = V(0, 14, -52); ear.Height = .044f; ear.Tip = Ink.Light; ear.DarkTip = .42f;
+                    k.Tuft = 0; k.Size = V(.116f, .088f, .124f); k.Cheek = V(.098f, .052f, .084f); k.CheekAt = V(.092f, -.048f, .008f); ear.At = V(.100f, .078f, -.028f); ear.Euler = V(0, 14, -56); ear.Height = .044f; ear.Tip = Ink.Light; ear.DarkTip = .42f;
                     m.Root = V(0, -.034f, .080f); m.Tip = V(0, -.050f, .172f); m.Nose = V(.027f, .019f, .017f); m.Smile = -.010f; m.NoseY = -.034f; for (int i = 0; i < 3; i++) m.Mouth[i].z += .014f;
                     p.Eye = new EyePart { At = V(.058f, .016f), R = .024f, Open = 26, Low = 48, Slant = 14, Iris = 48, Pupil = 28, IrisHex = "#B7793A" }; p.DarkLids = true; p.BrowHex = "#D9CDB6";
                     p.Brow = new BrowPart { In = V(.030f, .042f), Out = V(.092f, .068f), Arch = .004f, Thick = .0092f };
-                    p.Mark(Ink.Light, q => Any(.030f + Mathf.Max(0, q.y) * .10f - Mathf.Abs(q.x) - (q.z < -.04f ? .1f : 0) , q.z < -.05f ? -.05f : -.022f - Mathf.Max(0, .10f - q.z) * .12f - q.y, Eggs(q, V(.130f, -.010f, .010f), V(.060f, .028f, .080f), 20)));
+                    p.Mark(Ink.Light, q => Any(.030f + Mathf.Max(0, q.y) * .10f - Mathf.Abs(q.x) - (q.z < -.04f ? .1f : 0) , -.026f - Mathf.Max(0, -.01f - q.z) * .9f - q.y, Eggs(q, V(.130f, -.014f, .010f), V(.060f, .030f, .070f), 20)));
                     p.Mark(Ink.Accent, q => Eggs(q, V(.060f, .030f, .080f), V(.027f, .070f, .110f), -10)); break;
 
                 case "shiba": // 自来熟：两道卷眉，眯眼笑
-                    k.Size = V(.146f, .118f, .128f); k.Cheek = V(.098f, .072f, .084f); k.CheekAt = V(.082f, -.040f, .010f); ear.Height = .078f; ear.Width = .046f; ear.At = V(.094f, .110f, -.012f); ear.Euler = V(8, 14, -16); ear.Point = .85f;
+                    k.Size = V(.140f, .114f, .128f); k.Cheek = V(.104f, .070f, .086f); k.CheekAt = V(.088f, -.040f, .010f); ear.Height = .070f; ear.Width = .044f; ear.Depth = .017f; ear.At = V(.104f, .096f, -.012f); ear.Euler = V(8, 14, -28); ear.Point = .85f;
                     m.Tip = V(0, -.046f, .144f); m.RootR = .062f; m.TipR = .040f; m.Smile = .016f; m.Nose = V(.024f, .017f, .015f); for (int i = 0; i < m.Mouth.Length; i++) m.Mouth[i].x *= 1.15f;
                     p.Eye = new EyePart { At = V(.062f, .022f), R = .027f, Wide = 1.12f, Open = 24, Low = 26, Slant = 12, Iris = 52, Pupil = 30, IrisHex = "#5A3420" };
                     p.Brow = new BrowPart { In = V(.030f, .060f), Out = V(.082f, .076f), Arch = .007f, Thick = .0072f, Curl = .0135f };
-                    p.Mark(Ink.Light, q => Any(Snout(q, .064f, -.006f), Eggs(q, V(.095f, -.046f, .060f), V(.074f, .046f, .100f), -14), q.z < -.03f ? -.05f : -.066f - q.y)); break;
+                    p.Mark(Ink.Light, q => Any(Snout(q, .064f, -.006f), Eggs(q, V(.095f, -.046f, .060f), V(.074f, .046f, .100f), -14), -.066f - Mathf.Max(0, .05f - q.z) * .5f - q.y)); break;
 
                 case "beaver": // 热心工头：两颗大门牙，眼睛瞪圆，眉毛抬得高
-                    k.Size = V(.146f, .112f, .130f); k.Cheek = V(.104f, .078f, .090f); k.CheekAt = V(.082f, -.048f, .016f); ear.At = V(.116f, .096f, -.030f); ear.Euler = V(0, 14, -46); ear.Height = .040f; ear.Width = .032f;
+                    k.Size = V(.118f, .124f, .124f); k.Cheek = V(.112f, .076f, .092f); k.CheekAt = V(.082f, -.052f, .016f); ear.At = V(.096f, .106f, -.030f); ear.Euler = V(0, 14, -48); ear.Height = .040f; ear.Width = .032f;
                     m.Nose = V(.037f, .025f, .019f); m.Puff = V(.050f, .038f, .040f); m.PuffAt = V(.036f, -.044f, .134f); m.Smile = .010f; m.Whiskers = 0;
                     p.Eye = new EyePart { At = V(.070f, .040f), R = .026f, Open = 66, Low = 60, Iris = 52, Pupil = 32, IrisHex = "#4A2A1A", Yaw = 14, Look = V(-3, 0) };
                     p.Brow = new BrowPart { In = V(.044f, .090f), Out = V(.094f, .092f), Arch = .012f, Thick = .0085f, LiftRight = .006f };
@@ -85,7 +86,7 @@ namespace Paws.Characters
                 case "rabbit": // 胆小鬼：一只耳朵折下来，一只半竖，眼睛又大又慌
                     k.Size = V(.124f, .120f, .122f); k.Cheek = V(.080f, .064f, .080f); k.CheekAt = V(.060f, -.044f, .016f); p.NoseHex = "#D98A93";
                     p.Ear = new EarPart { At = ear.At, Euler = V(-4, 58, -14), Height = .200f, Width = .042f, Depth = .012f, Cup = .26f, Point = .30f, Fold = 158, FoldFrom = .36f, FoldTo = .56f, Rows = 18 };
-                    p.EarLeft = new EarPart { At = ear.At, Euler = V(-6, 22, -8), Height = .176f, Width = .040f, Depth = .012f, Cup = .28f, Point = .30f, Fold = 95, FoldFrom = .60f, FoldTo = .84f, Rows = 14 };
+                    p.EarLeft = new EarPart { At = ear.At, Euler = V(-6, 22, -8), Height = .176f, Width = .040f, Depth = .012f, Cup = .28f, Point = .30f, Fold = 118, FoldFrom = .58f, FoldTo = .84f, Rows = 14 };
                     p.Eye = new EyePart { At = V(.060f, .026f), R = .034f, Open = 58, Low = 60, Slant = -10, Iris = 54, Pupil = 34, IrisHex = "#7A4A5A", Yaw = 13, Look = V(-7, 3) }; p.BrowHex = "#8E7F86";
                     p.Brow = new BrowPart { In = V(.030f, .090f), Out = V(.076f, .076f), Arch = .004f, Thick = .0058f, LiftLeft = .004f }; m.Smile = -.004f;
                     p.Mark(Ink.Light, q => Snout(q, .056f, -.012f)); p.Extra((s, f) => { float z = f.Hit(V(0, -.066f, .6f), Vector3.back).z; Both(s, Block(Ink.Tooth, V(.0058f, -.070f, z + .002f), V(.0055f, .010f, .004f))); }); break;
@@ -95,7 +96,7 @@ namespace Paws.Characters
                     m.Tip = V(0, -.020f, .080f); m.RootR = 0; p.Lumps = f => f.Box(V(0, -.026f, .070f), V(.072f, .058f, .112f), .034f, .040f);
                     p.Eye = new EyePart { At = V(.080f, .046f), R = .024f, Open = 6, Low = 48, Slant = -4, Iris = 50, Pupil = 30, IrisHex = "#3E2A1C", Yaw = 34 }; m.Smile = .004f;
                     p.Brow = new BrowPart { In = V(.050f, .084f), Out = V(.086f, .078f), Arch = .004f, Thick = .0062f };
-                    p.Mark(Ink.Light, q => q.z < -.02f ? -.05f : Any(-.052f - q.y + Mathf.Max(0, q.z - .1f) * .10f)); p.Mark(Ink.Accent, q => Egg(q, V(0, .012f, .190f), V(.054f, .030f, .050f))); break;
+                    p.Mark(Ink.Light, q => -.052f - q.y + Mathf.Max(0, q.z - .1f) * .10f - Mathf.Max(0, .05f - q.z) * .5f); p.Mark(Ink.Accent, q => Egg(q, V(0, .012f, .190f), V(.054f, .030f, .050f))); break;
 
                 case "hedgehog": // 一惊一乍：满头刺，小尖鼻子往上翘，眉毛拧着
                     k.Size = V(.134f, .112f, .124f); ear.At = V(.118f, .042f, .014f); ear.Euler = V(0, 24, -64); ear.Height = .040f; ear.Width = .034f;
@@ -115,7 +116,7 @@ namespace Paws.Characters
                     }); break;
 
                 case "bear": // 闷葫芦：头最大，耳朵最小，粗眉毛压着，不说话
-                    k.Size = V(.166f, .134f, .136f); ear.At = V(.116f, .122f, -.020f); ear.Euler = V(0, 12, -36); ear.Height = .044f; ear.Width = .038f; ear.Depth = .016f;
+                    k.Size = V(.174f, .138f, .138f); k.Cheek = V(.088f, .070f, .086f); ear.At = V(.106f, .136f, -.020f); ear.Euler = V(0, 12, -30); ear.Height = .044f; ear.Width = .038f; ear.Depth = .016f;
                     m.Root = V(0, -.034f, .085f); m.Tip = V(0, -.040f, .138f); m.RootR = .068f; m.TipR = .050f; m.Nose = V(.036f, .023f, .018f); m.Puff = V(.040f, .032f, .034f); m.PuffAt = V(.028f, -.056f, .150f); m.ChinAt.z = .124f; m.Whiskers = 0; m.Smile = -.010f; m.Smirk = -.004f; m.NoseY = -.016f;
                     p.Eye = new EyePart { At = V(.070f, .034f), R = .022f, Open = 34, Low = 50, Slant = 4, Iris = 54, Pupil = 34, IrisHex = "#3B2415" };
                     p.Brow = new BrowPart { In = V(.040f, .066f), Out = V(.104f, .072f), Arch = .003f, Thick = .0125f }; p.Mark(Ink.Light, q => Snout(q, .072f, .002f)); break;
@@ -123,7 +124,7 @@ namespace Paws.Characters
                 case "wolf": // 狠角色：斜眉、浅色眼睛盯着人，嘴角往下撇，左耳缺一块
                     k.Size = V(.140f, .114f, .126f); k.Tuft = .100f; k.TuftFrom = V(.106f, -.040f, .006f); k.TuftDir = V(1, -.90f, -.12f); ear.Height = .118f; ear.Width = .050f; ear.At = V(.092f, .112f, -.022f); ear.Euler = V(-2, 12, -20); ear.DarkTip = .22f;
                     p.EarLeft = new EarPart { At = ear.At, Euler = V(-10, 20, -34), Height = .100f, Width = .050f, Depth = ear.Depth, Cup = ear.Cup, Point = .8f, DarkTip = .22f, InnerFluff = true };
-                    m.RootR = .070f; m.TipR = .041f; m.Nose = V(.029f, .021f, .018f); m.Smile = -.010f; m.NoseY = -.026f;
+                    m.RootR = .070f; m.TipR = .041f; m.Nose = V(.029f, .021f, .018f); m.Smile = -.026f; m.NoseY = -.026f;
                     p.Eye = new EyePart { At = V(.062f, .024f), R = .028f, Wide = 1.12f, Open = 22, Low = 36, Slant = 22, Iris = 40, Pupil = 16, IrisHex = "#D8E08A" };
                     p.Brow = new BrowPart { In = V(.024f, .046f), Out = V(.106f, .098f), Arch = .003f, Thick = .0098f };
                     p.Mark(Ink.Light, q => { float x = Mathf.Abs(q.x); return Any(q.z < -.05f ? -.05f : Mathf.Lerp(-.046f, -.030f, Mathf.InverseLerp(.19f, .08f, q.z)) - Mathf.Max(0, x - .09f) * .3f - q.y, Eggs(q, V(.044f, .062f, .110f), V(.026f, .015f, .050f), 28)); });
@@ -141,7 +142,7 @@ namespace Paws.Characters
                     }); break;
 
                 case "pig": // 笑面虎：圆盘鼻子，眼睛笑成缝，耳朵耷拉着
-                    k.Size = V(.150f, .124f, .130f); k.Jaw = V(.106f, .056f, .086f); k.JawAt = V(0, -.082f, .030f); ear.Height = .104f; ear.Width = .054f; ear.Euler = V(10, 16, -30); m.Smile = .014f; p.NoseHex = "#D47C7A";
+                    k.Size = V(.150f, .124f, .130f); k.Jaw = V(.106f, .056f, .086f); k.JawAt = V(0, -.082f, .030f); ear.Height = .132f; ear.Width = .062f; ear.At = V(.100f, .104f, -.004f); ear.Euler = V(6, 34, -44); ear.FoldFrom = .34f; ear.FoldTo = .66f; m.Smile = .014f; p.NoseHex = "#D47C7A";
                     p.Eye = new EyePart { At = V(.074f, .032f), R = .023f, Wide = 1.1f, Open = 20, Low = 22, Slant = -6, Iris = 56, Pupil = 36, IrisHex = "#4A2A2E", Yaw = 14 };
                     p.Brow = new BrowPart { In = V(.048f, .072f), Out = V(.094f, .066f), Arch = .012f, Thick = .0066f }; p.Mark(Ink.Light, q => Any(Snout(q, .056f, -.030f), Eggs(q, V(.100f, -.050f, .070f), V(.034f, .024f, .070f))));
                     p.Extra((s, f) =>
@@ -158,7 +159,7 @@ namespace Paws.Characters
                     p.Mark(Ink.Light, q => Any(Snout(q, .048f, -.002f), Eggs(q, V(.040f, .070f, .080f), V(.050f, .024f, .100f)))); p.Mark(Ink.Accent, q => Any(Eggs(q, V(.054f, .016f, .080f), V(.040f, .027f, .110f), -22), Egg(q, V(0, .022f, .110f), V(.040f, .012f, .060f)))); break;
 
                 case "panda": // 没睡醒：黑耳朵、往下掉的黑眼圈，嘴微微张着似的
-                    k.Size = V(.160f, .128f, .132f); k.Cheek = V(.100f, .074f, .088f); ear.At = V(.118f, .110f, -.022f); ear.Euler = V(0, 12, -38); ear.Height = .062f; ear.Width = .046f; ear.Depth = .016f; ear.Back = ear.Inner = Ink.Accent;
+                    k.Size = V(.160f, .128f, .132f); k.Cheek = V(.100f, .074f, .088f); ear.At = V(.118f, .110f, -.022f); ear.Euler = V(0, 12, -38); ear.Height = .076f; ear.Width = .056f; ear.Depth = .018f; ear.Back = ear.Inner = Ink.Accent;
                     m.Nose = V(.028f, .018f, .015f); m.Whiskers = 0; m.Smile = -.002f; p.DarkLids = true; p.Brow = null;
                     p.Eye = new EyePart { At = V(.064f, .020f), R = .027f, Open = 24, Low = 52, Slant = -14, DropLeft = 10, Iris = 48, Pupil = 30, IrisHex = "#7A5230", Look = V(0, -4) };
                     p.Mark(Ink.Accent, q => Eggs(q, V(.074f, .010f, .080f), V(.052f, .036f, .100f), -42)); break;
@@ -180,7 +181,7 @@ namespace Paws.Characters
                         {
                             float a = Mathf.Lerp(-125, 125, i / 14f) * Mathf.Deg2Rad, j = Mathf.Sin(i * 5.1f), far = Mathf.InverseLerp(.25f, 1.1f, Mathf.Abs(a)), low = Mathf.Lerp(.088f, -.018f, far) + j * .014f; var o = V(Mathf.Sin(a), 0, Mathf.Cos(a));
                             var p0 = f.Snap(V(0, .15f, -.02f) + o * .012f, .002f); var p1 = f.Snap(V(0, .13f, -.012f) + o * .085f, .004f); var p2 = f.Snap(V(0, Mathf.Lerp(.100f, low, .45f), -.01f) + o * .15f, .005f); var p3 = f.Snap(V(0, low, -.01f) + o * .16f, .011f + .006f * Mathf.Abs(j));
-                            s.Add(Shape.Tube(Ink.Fur, new[] { p0, p1, p2, p3 }, t => .027f * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 2.6f))) + .0006f, 7, 8, .55f, o));
+                            s.Add(Shape.Tube(Ink.Fur, new[] { p0, p1, p2, p3 }, t => .027f * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 2.6f))) + .0006f, 7, 8, .55f, (o + Vector3.up).normalized));
                         }
                     }); break;
 

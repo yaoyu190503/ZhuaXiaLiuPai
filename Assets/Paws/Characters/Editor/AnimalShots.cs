@@ -107,6 +107,27 @@ namespace Paws.Characters.Editor
             return Cam(new Vector3(0, 1.75f, 9f), new Vector3(0, 1.44f, 0), 21.5f);
         }
 
+        /// <summary>二十只的黑色剪影，顺序同资料编号，看不靠颜色能不能分出来。</summary>
+        [PawsShot("animal_silhouette", Width = 1920, Height = 420)] static Camera Silhouette()
+        {
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = Color.black; RenderSettings.reflectionIntensity = 0; var black = PawsMat.Glow(Color.black, 0);
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .47f, i < 10 ? .50f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            foreach (var m in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) { var l = m.sharedMaterials; for (int i = 0; i < l.Length; i++) l[i] = black; m.sharedMaterials = l; m.enabled = m.name == "Shell" || m.name == "Scarf"; }
+            var c = Cam(new Vector3(0, 1.44f, 20f), new Vector3(0, 1.44f, 0), 3.0f); c.backgroundColor = new Color(.86f, .85f, .82f); return c;
+        }
+
+        /// <summary>正式餐馆的六人桌，从 0 号位平时的视角看过去。第一个是自己，后面五只按座位顺序。</summary>
+        static Camera Diner(params string[] ids)
+        {
+            var t = PawsFactories.Table(new GameObject("Table").transform, 6); Camera eye = null;
+            for (int i = 0; i < 6; i++) { var r = PawsFactories.Characters.Create(ids[i], t.SeatRoot(i), i); Rest(r); t.SetNamePlate(i, AnimalCatalog.Find(ids[i]).DisplayName); if (i == 0) { r.SetFirstPerson(true); eye = PawsFactories.SeatCamera(r).Camera; } }
+            return eye;
+        }
+        [PawsShot("animal_diner_a", Width = 1920, Height = 1080)] static Camera DinerA() => Diner("otter", "raccoon", "goat", "frog", "panda", "hedgehog");
+        [PawsShot("animal_diner_b", Width = 1920, Height = 1080)] static Camera DinerB() => Diner("fox", "beaver", "wolf", "sheep", "rabbit", "pig");
+        [PawsShot("animal_diner_c", Width = 1920, Height = 1080)] static Camera DinerC() => Diner("otter", "badger", "bear", "capybara", "sloth", "cat");
+        [PawsShot("animal_diner_d", Width = 1920, Height = 1080)] static Camera DinerD() => Diner("bear", "ferret", "shiba", "lynx", "fox", "otter");
+
         /// <summary>坐在 0 号位看对面两只，用占位桌。</summary>
         [PawsShot("animal_across")] static Camera Across()
         {
