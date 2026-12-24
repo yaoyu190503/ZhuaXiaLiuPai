@@ -17,8 +17,10 @@ namespace Paws.World
         public const float DegreesPerScreen = 95f;
         /// <summary>按 C 回正大约花多少秒。</summary>
         public const float RecenterSeconds = 0.30f;
-        /// <summary>只照亮本人手牌的小灯。吊灯在牌的背面，没有它看不清牌面。</summary>
-        public const float ReadingPower = 0.23f, ReadingRange = 0.95f;
+        /// <summary>只照亮本人手牌的小灯，只有本人看得到。吊灯在牌的背面，没有它看不清牌面。
+        /// 位置在头顶后上方（座位坐标），光锥对准牌扇，避开自己的肩膀；照程刚好到不了桌面。</summary>
+        public static readonly Vector3 ReadingFrom = new Vector3(0f, 1.65f, -0.15f);
+        public const float ReadingPower = 2.3f, ReadingRange = 1.15f, ReadingInner = 34f, ReadingOuter = 52f;
         public static readonly Color ReadingColor = new Color(1f, .93f, .82f);
 
         // ── 吊灯 ──

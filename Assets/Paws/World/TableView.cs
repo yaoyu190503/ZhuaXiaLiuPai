@@ -101,7 +101,7 @@ namespace Paws.World
             }
 
             var ash = Prim.Node("Ashtray", seat, new Vector3(M.Ashtray.x, M.TableTop, M.Ashtray.z), Quaternion.Euler(0, -M.Ashtray.x * 80, 0)); const float Lip = .019f;
-            var dish = Shapes.Cached("Ashtray", () => Shapes.Loft(Shapes.Circle(64), Shapes.Side(new Vector3(.031f, 0), new Vector3(.037f, 0, .004f), new Vector3(.0425f, Lip, .006f), new Vector3(.035f, Lip, .003f), new Vector3(.029f, .006f, .005f), new Vector3(.020f, .006f)), true, true, p =>
+            var dish = Shapes.Cached("Ashtray", () => Shapes.Loft(Shapes.Circle(42), Shapes.Side(new Vector3(.031f, 0), new Vector3(.037f, 0, .004f), new Vector3(.0425f, Lip, .006f), new Vector3(.035f, Lip, .003f), new Vector3(.029f, .006f, .005f), new Vector3(.020f, .006f)), true, true, p =>
             {   // 三道搁烟的凹口，凹口的底就是 SeatMetrics.Ashtray 的高度附近
                 if (p.y < .011f) return p; float a = Mathf.Repeat(Mathf.Atan2(p.z, p.x) * Mathf.Rad2Deg + 30, 120) - 60; p.y -= (p.y - .011f) * .9f * Mathf.SmoothStep(1, 0, Mathf.Clamp01((Mathf.Abs(a) - 5f) / 5f)); return p;
             }));

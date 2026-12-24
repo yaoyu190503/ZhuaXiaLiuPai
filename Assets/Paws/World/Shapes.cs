@@ -42,12 +42,12 @@ namespace Paws.World
         /// <summary>侧面曲线。每个点是（离中心，高度，圆角大小），从底下往上画，外面在右边。</summary>
         public static Vector2[] Side(params Vector3[] p)
         {
-            const int Steps = 5; var o = new List<Vector2>();
+            var o = new List<Vector2>();
             for (int i = 0; i < p.Length; i++)
             {
                 Vector2 v = p[i]; if (i == 0 || i == p.Length - 1 || p[i].z <= 0) { o.Add(v); continue; }
-                Vector2 a = p[i - 1], b = p[i + 1]; a = v + Vector2.ClampMagnitude(a - v, Mathf.Min(p[i].z, (a - v).magnitude * .49f)); b = v + Vector2.ClampMagnitude(b - v, Mathf.Min(p[i].z, (b - v).magnitude * .49f));
-                for (int s = 0; s <= Steps; s++) { float t = (float)s / Steps; o.Add(Vector2.Lerp(Vector2.Lerp(a, v, t), Vector2.Lerp(v, b, t), t)); }
+                int steps = p[i].z < .005f ? 2 : p[i].z < .015f ? 3 : 5; Vector2 a = p[i - 1], b = p[i + 1]; a = v + Vector2.ClampMagnitude(a - v, Mathf.Min(p[i].z, (a - v).magnitude * .49f)); b = v + Vector2.ClampMagnitude(b - v, Mathf.Min(p[i].z, (b - v).magnitude * .49f));
+                for (int s = 0; s <= steps; s++) { float t = (float)s / steps; o.Add(Vector2.Lerp(Vector2.Lerp(a, v, t), Vector2.Lerp(v, b, t), t)); }
             }
             return o.ToArray();
         }
@@ -90,7 +90,7 @@ namespace Paws.World
 
         /// <summary>圆角方块，底面在 y=0。</summary>
         public static Mesh Block(float w, float h, float d, float corner, float bevel) => Cached($"Block{w:F3},{h:F3},{d:F3},{corner:F3},{bevel:F3}", () =>
-            Loft(RoundRect(w, d, corner), Side(new Vector3(corner - bevel, 0), new Vector3(corner, 0, bevel), new Vector3(corner, h, bevel), new Vector3(corner - bevel, h))));
+            Loft(RoundRect(w, d, corner, corner < .025f ? 2 : corner < .06f ? 4 : 6), Side(new Vector3(corner - bevel, 0), new Vector3(corner, 0, bevel), new Vector3(corner, h, bevel), new Vector3(corner - bevel, h))));
 
         /// <summary>回转体，按圆形转出来。</summary>
         public static Mesh Turned(string key, int seg, bool capBottom, bool capTop, params Vector3[] side) => Cached("Turned" + key, () => Loft(Circle(seg), Side(side), capBottom, capTop));

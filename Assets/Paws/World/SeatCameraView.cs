@@ -43,13 +43,12 @@ namespace Paws.World
         public Camera Camera { get; private set; }
         public bool InputBlocked { get; set; }
         public LookAngles Look { get; } = new LookAngles(WorldTuning.RestPitch(GameSettings.Current.FieldOfView));
-        ICharacterRig rig;
+        ICharacterRig rig; Light reading;
 
         public static ISeatCamera Create(ICharacterRig rig)
         {
             var go = new GameObject("Seat Camera") { tag = "MainCamera" }; var v = go.AddComponent<SeatCameraView>(); var c = v.Camera = go.AddComponent<Camera>(); go.AddComponent<AudioListener>();
             c.nearClipPlane = .03f; c.farClipPlane = 30f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = WorldTuning.Ink;
-            PendantLamp.Point("ReadingLight", go.transform, new Vector3(0, .10f, -.02f), WorldTuning.ReadingRange, WorldTuning.ReadingPower, WorldTuning.ReadingColor);
             v.UseSettings(); v.SitAt(rig); return v;
         }
 
@@ -58,7 +57,13 @@ namespace Paws.World
         /// <summary>读设置里的视野角。镜头速度和减少晃动是用到时直接读的。</summary>
         public void UseSettings() { if (Camera == null) return; Camera.fieldOfView = GameSettings.Current.FieldOfView; Look.SetRest(WorldTuning.RestPitch(Camera.fieldOfView)); if (rig != null) Place(); }
 
-        public void SitAt(ICharacterRig r) { rig = r; transform.SetParent(r.Root, false); Look.Snap(); Place(); foreach (var t in FindObjectsByType<TurnToViewer>(FindObjectsSortMode.None)) t.Face(r.Anchor(RigAnchor.Eye).position); }
+        public void SitAt(ICharacterRig r)
+        {
+            rig = r; transform.SetParent(r.Root, false); Look.Snap(); Place();
+            if (reading == null) reading = PendantLamp.Spot("ReadingLight", r.Root, WorldTuning.ReadingFrom, SeatMetrics.Fan - WorldTuning.ReadingFrom, WorldTuning.ReadingInner, WorldTuning.ReadingOuter, WorldTuning.ReadingRange, WorldTuning.ReadingPower, WorldTuning.ReadingColor);
+            else reading.transform.SetParent(r.Root, false);   // 灯跟着座位，不跟着镜头转
+            foreach (var t in FindObjectsByType<TurnToViewer>(FindObjectsSortMode.None)) t.Face(r.Anchor(RigAnchor.Eye).position);
+        }
         /// <summary>平滑回正；打开“减少晃动”时直接切回去，不做缓动。</summary>
         public void Recenter() { if (GameSettings.Current.ReduceShake) Look.Snap(); else Look.Home(); }
 

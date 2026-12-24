@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using Paws.App.Shots;
 using Paws.Core;
@@ -48,6 +49,12 @@ namespace Paws.World.Editor
             var s = Sit(count); var rig = s.Camera; rig.gameObject.SetActive(false); var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = at; c.transform.LookAt(to, Mathf.Abs((to - at).normalized.y) > .98f ? Vector3.forward : Vector3.up); c.fieldOfView = fov; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = WorldTuning.Ink; return c;
         }
 
+        /// <summary>打印环境零件里最费三角形的几项，减面时看。</summary>
+        [PawsShot("world_zz_budget", Width = 64, Height = 36)] static Camera Budget()
+        {
+            var c = Sit(6).Camera; var all = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Where(f => f.sharedMesh != null && !f.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Rig_"))).Select(f => (name: f.sharedMesh.name, tris: (int)f.sharedMesh.GetIndexCount(0) / 3)).ToList();
+            Debug.Log("PAWS world tris " + all.Sum(x => x.tris) + " in " + all.Count + " : " + string.Join(" ", all.GroupBy(x => x.name).Select(g => (g.Key, n: g.Count(), t: g.Sum(x => x.tris))).OrderByDescending(x => x.t).Take(14).Select(x => x.Key + "×" + x.n + "=" + x.t))); return c;
+        }
         [PawsShot("world_fp_4")] static Camera Fp4() => Sit(4).Camera;
         [PawsShot("world_fp_5")] static Camera Fp5() => Sit(5).Camera;
         [PawsShot("world_fp_6")] static Camera Fp6() => Sit(6).Camera;
