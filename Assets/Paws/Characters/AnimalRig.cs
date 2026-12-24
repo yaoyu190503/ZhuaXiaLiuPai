@@ -69,11 +69,12 @@ namespace Paws.Characters
             r.Fingers = new Transform[5];
             for (int i = 0; i < 4; i++)
             {
-                float k = i - 1.5f; bool outer = Mathf.Abs(k) > 1; var b = Prim.Node("FingerBase" + i, r.Palm, new Vector3(k * BodyShapes.FingerGap, 0, BodyShapes.FingerRootZ - (outer ? .005f : 0)), Quaternion.Euler(0, k * 7f, 0));
+                float k = i - 1.5f; bool outer = Mathf.Abs(k) > 1; var b = Prim.Node("FingerBase" + i, r.Palm, new Vector3(k * BodyShapes.FingerGap, BodyShapes.KnuckleLift, BodyShapes.FingerRootZ - (outer ? .005f : 0)), Quaternion.Euler(0, k * 7f, 0));
                 r.Fingers[i] = Prim.Node("Finger" + i, b); Part("Mesh", r.Fingers[i], outer ? "hand_finger_outer" : "hand_finger_inner", () => BodyShapes.BuildFinger(BodyShapes.FingerLength * (outer ? .90f : 1), BodyShapes.FingerRadius));
             }
-            var dir = new Vector3(-s * .80f, -.16f, .60f); var thumb = Prim.Node("ThumbBase", r.Palm, new Vector3(-s * .036f, -.008f, -.004f), Quaternion.LookRotation(dir, new Vector3(-s * .55f, .80f, -.2f)));
-            r.Fingers[4] = Prim.Node("Thumb", thumb); Part("Mesh", r.Fingers[4], "hand_thumb", () => BodyShapes.BuildFinger(BodyShapes.FingerLength * .86f, BodyShapes.FingerRadius * 1.06f));
+            // 拇指的转轴在掌心里（像真手的大鱼际），握拢时从掌下绕过来和四指对捏；也因此它的 X 不会排到食指、中指前面
+            var dir = new Vector3(-s * .80f, -.14f, .60f); var thumb = Prim.Node("ThumbBase", r.Palm, new Vector3(-s * .010f, -.006f, -.022f), Quaternion.LookRotation(dir, new Vector3(-s * .55f, .80f, -.2f)));
+            r.Fingers[4] = Prim.Node("Thumb", thumb); Part("Mesh", r.Fingers[4], "hand_thumb", () => BodyShapes.BuildFinger(BodyShapes.ThumbLength, BodyShapes.FingerRadius * 1.08f));
             r.CardGrip = Prim.Node("CardGrip", r.Palm, new Vector3(0, -.03f, .07f), Quaternion.Euler(90, 0, 0));
             r.CigaretteGrip = Prim.Node("CigaretteGrip", r.Palm, new Vector3(.012f * s, .005f, .085f), Quaternion.Euler(0, 90 * -s, 0)); return r;
         }

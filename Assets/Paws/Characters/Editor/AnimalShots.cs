@@ -45,7 +45,7 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_fox_hand_grip")] static Camera Grip()
         {
             var r = Sit("fox", new Vector3(.21f, 1.0f, .5f)); var arm = r.Arm(HandSide.Right); arm.Shoulder.localRotation = Quaternion.Euler(20, 12, 0); arm.Elbow.localRotation = Quaternion.Euler(-75, 0, 0);
-            for (int i = 0; i < 5; i++) arm.Fingers[i].localRotation = Quaternion.Euler(i < 4 ? 26 : 12, 0, 0);
+            for (int i = 0; i < 5; i++) arm.Fingers[i].localRotation = Quaternion.Euler(26, 0, 0);
             Prim.Make(PrimitiveType.Cube, "Card", arm.CardGrip, Vector3.zero, new Vector3(SeatMetrics.CardWidth, SeatMetrics.CardHeight, SeatMetrics.CardThickness), PawsMat.Lit("#DCE6F2")); var p = arm.Palm.position; Lamp(p + new Vector3(.7f, .6f, .9f), p, new Color(1, .95f, .88f), 1.6f, 60); return Cam(p + new Vector3(.36f, .12f, .32f), p + new Vector3(0, .02f, 0), 32);
         }
         /// <summary>本人视角：头壳和围巾藏起来，看得到自己的围裙、双臂和手。</summary>
@@ -59,9 +59,9 @@ namespace Paws.Characters.Editor
         [PawsShot("animal_lineup", Width = 1920, Height = 1080)] static Camera Lineup()
         {
             Studio(new Vector3(0, 1.1f, 0)); foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) { l.type = LightType.Directional; l.intensity *= .11f; l.shadows = LightShadows.None; }
-            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .52f, i < 10 ? .78f : 0, 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
-            for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .78f + .60f, .24f), new Vector3(6, .28f, .6f), PawsMat.Lit("#3A3440"));
-            var c = Cam(new Vector3(0, 1.5f, 6.5f), new Vector3(0, 1.45f, 0), 23.5f); return c;
+            for (int i = 0; i < 20; i++) { var seat = new GameObject("Seat").transform; seat.position = new Vector3((4.5f - i % 10) * .60f, i < 10 ? .76f : 0, i < 10 ? -.6f : 0); PawsFactories.Characters.Create(AnimalCatalog.All[i].Id, seat, 0); }
+            for (int i = 0; i < 2; i++) Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, i * .76f + .36f, .30f - i * .6f), new Vector3(8, .72f, .2f), PawsMat.Lit("#3A3440"));
+            return Cam(new Vector3(0, 1.75f, 9f), new Vector3(0, 1.44f, 0), 21.5f);
         }
 
         /// <summary>坐在 0 号位看对面两只，用占位桌。</summary>

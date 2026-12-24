@@ -40,7 +40,8 @@ namespace Paws.Tests.Characters
             {
                 var a = r.Arm(s); var b = stub.Arm(s); Assert.AreEqual(SeatMetrics.UpperArm, Vector3.Distance(a.Shoulder.position, a.Elbow.position), 1e-4f); Assert.AreEqual(SeatMetrics.ForeArm, Vector3.Distance(a.Elbow.position, a.Wrist.position), 1e-4f);
                 foreach (var (x, y) in new[] { (a.Shoulder, b.Shoulder), (a.Elbow, b.Elbow), (a.Wrist, b.Wrist), (a.Palm, b.Palm), (a.CardGrip, b.CardGrip), (a.CigaretteGrip, b.CigaretteGrip) }) { Assert.Less((x.position - y.position).magnitude, 1e-4f, x.name); Assert.Less(Quaternion.Angle(x.rotation, y.rotation), .1f, x.name); }
-                Assert.AreEqual(5, a.Fingers.Length);
+                Assert.AreEqual(5, a.Fingers.Length); float m = s == HandSide.Right ? 1 : -1;
+                var order = a.Fingers.OrderBy(f => a.Palm.InverseTransformPoint(f.position).x * m).Select(f => f.name).ToList(); Assert.Greater(order.IndexOf("Thumb"), 1, "动作组按 X 找食指和中指，拇指不能插队"); foreach (var f in a.Fingers) Assert.Less(Quaternion.Angle(f.localRotation, Quaternion.identity), .01f);
                 foreach (var f in a.Fingers) { var tip = f.TransformPoint(Vector3.forward * .05f); f.localRotation = Quaternion.Euler(60, 0, 0); Assert.Less(a.Palm.InverseTransformPoint(f.TransformPoint(Vector3.forward * .05f)).y, a.Palm.InverseTransformPoint(tip).y - .01f, "正转应当往掌心弯 " + f.name); }
             }
             if (id == "fox" || id == "otter") Debug.Log("PAWS tris " + id + " " + Triangles(r.Root) + " = " + string.Join(" ", r.Root.GetComponentsInChildren<MeshFilter>(true).GroupBy(f => f.sharedMesh.name).Select(g => g.Key + ":" + g.Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3))));

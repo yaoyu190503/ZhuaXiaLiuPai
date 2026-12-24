@@ -14,7 +14,7 @@ namespace Paws.Characters
         const float ApronLift = .005f;
         public const float ClawLength = .0115f;
         /// <summary>四指的根骨在手掌里的位置，和占位身体一样间隔 26 毫米。</summary>
-        public const float FingerGap = .027f, FingerRootZ = .035f, FingerLength = .047f, FingerRadius = .0152f;
+        public const float FingerGap = .027f, FingerRootZ = .035f, KnuckleLift = .003f, FingerLength = .047f, ThumbLength = .073f, FingerRadius = .0152f;
 
         /// <summary>躯干的距离场，座位坐标系。头和锚点也会用到。</summary>
         public static readonly Sdf Torso = new Sdf()
@@ -39,12 +39,12 @@ namespace Paws.Characters
             // 肩带：胸前和背后各一小段，上头塞进围巾里
             foreach (float z in new[] { .2f, -.2f })
             {
-                var strap = Shape.Tube(Ink.Apron, new[] { new Vector3(BibHalf - .0145f, BibTop - .022f, z), new Vector3(BibHalf - .012f, .960f, z), new Vector3(BibHalf - .010f, 1.006f, z) }.Select(q => Torso.Snap(q, .003f)).ToArray(), t => .0140f, 6, 4, .36f, Vector3.forward);
+                var strap = Shape.Tube(Ink.Apron, new[] { new Vector3(BibHalf - .0145f, BibTop - .022f, z), new Vector3(BibHalf - .012f, .960f, z), new Vector3(BibHalf - .010f, 1.008f, z) }.Select(q => { var h = Torso.Hit(q, Vector3.back * z); return h + Torso.Normal(h) * .003f; }).ToArray(), t => .0140f, 6, 4, .36f, Vector3.forward);
                 s.Add(strap).Add(strap.Mirrored());
             }
             // 腿和脚平时在桌子下面，只求不缺
             var leg = Shape.Tube(Ink.Apron, new[] { new Vector3(.090f, .535f, -.02f), new Vector3(.108f, .53f, .18f), new Vector3(.120f, .51f, .345f) }, t => .088f * Mathf.Min(1, Mathf.Sqrt(Mathf.Max(0, 1 - t)) * 2) * Mathf.Lerp(1, .82f, t), 8, 4).Paint(Ink.Trousers, p => .53f - p.y);
-            leg.Add(Shape.Tube(Ink.Trousers, new[] { new Vector3(.120f, .56f, .30f), new Vector3(.122f, .30f, .33f), new Vector3(.124f, .08f, .32f) }, t => Mathf.Lerp(.062f, .050f, t), 7, 3));
+            leg.Add(Shape.Tube(Ink.Trousers, new[] { new Vector3(.120f, .56f, .30f), new Vector3(.122f, .30f, .33f), new Vector3(.124f, .08f, .32f) }, t => Mathf.Lerp(.062f, .050f, t), 7, 3, 1, Vector3.forward));
             leg.Add(Shape.Ball(Ink.Paw, new Vector3(.126f, .045f, .365f), new Vector3(.055f, .045f, .085f), 8, 4)); s.Add(leg).Add(leg.Mirrored());
             // 胸前大口袋：前片离开身体，上口敞开，牌从 ChestPocket 锚点插进去
             float Front(float x, float y) => Torso.Hit(new Vector3(x, y, .5f), Vector3.back).z;
@@ -127,7 +127,7 @@ namespace Paws.Characters
         public static Shape BuildPalm(float s)
         {
             float th = -s; var d = new Sdf()
-                .Ball(new Vector3(0, .000f, -.002f), new Vector3(.051f, .0205f, .045f), 0)
+                .Ball(new Vector3(0, .000f, -.006f), new Vector3(.051f, .0205f, .046f), 0)
                 .Cone(new Vector3(-.036f, -.002f, .024f), new Vector3(.036f, -.002f, .024f), .0115f, .0115f, .018f)
                 .Cone(new Vector3(0, .000f, -.047f), new Vector3(0, .000f, -.012f), .0365f, .036f, .034f, false, new Vector3(1, .86f, 1))
                 .Ball(new Vector3(th * .034f, -.008f, -.010f), new Vector3(.022f, .015f, .026f), .016f)
@@ -153,7 +153,7 @@ namespace Paws.Characters
             }
             float z0 = -Root, z1 = length + radius * .55f;
             var f = Shape.Sheet(Ink.Paw, 12, 9, true, (u, v) => { float a = u * Mathf.PI * 2, e = v < .5f ? v : 1 - Mathf.Pow(1 - v, 1.35f) * 1.2746f, z = Mathf.Lerp(z0, z1, e), r = R(z); return C(z) + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * .93f, 0); });
-            float Pad(Vector3 p) => p.y > C(p.z).y - radius * .15f ? -.01f : radius * .74f - new Vector2(p.x, (p.z - length * .86f) * .80f).magnitude;
+            float Pad(Vector3 p) => p.y > C(p.z).y - radius * .15f ? -.01f : radius * .74f - new Vector2(p.x, (p.z - length + .0066f) * .80f).magnitude;
             f.Paint(Ink.Pad, Pad).Puff(Ink.Pad, p => .0030f * Mathf.Sqrt(Mathf.Clamp01(Pad(p) / .006f)));
             var b = C(length) + new Vector3(0, radius * .22f, radius * .10f);
             f.Add(Shape.Tube(Ink.Claw, new[] { b, b + new Vector3(0, .0012f, ClawLength * .62f), b + new Vector3(0, -.0040f, ClawLength * 1.18f) }, t => Mathf.Lerp(.0062f, .0010f, t * t), 6, 3, .85f)); return f;
