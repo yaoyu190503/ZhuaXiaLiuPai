@@ -7,22 +7,20 @@ using Paws.Core;
 
 namespace Paws.Flow
 {
-    /// <summary>选动物。左边大图的位置留给动物组的 3D 预览，右边是卡片，每页 10 张。</summary>
+    /// <summary>选动物。左边是 3D 预览，右边是卡片，每页 10 张。</summary>
     public sealed class AnimalPage : Page
     {
         const int PerPage = 10, Columns = 5;
         readonly IReadOnlyList<AnimalRecord> list; readonly string confirm; readonly Action<string> done; readonly Action back;
         string picked; int page; RectTransform grid; Text name, trait, pageText; PawsButton prev, next, ok;
-        /// <summary>3D 预览放这里：清空它的子物体，放一张 RawImage 就行。</summary>
-        public RectTransform PreviewSlot { get; private set; }
 
         public AnimalPage(IReadOnlyList<AnimalRecord> all, string current, string confirmText, Action<string> onDone, Action onBack) { list = all; picked = current; confirm = confirmText; done = onDone; back = onBack; }
 
         public override void Build()
         {
             Scene(FlowStyle.Plum, 900, 112, -15, 1.05f, 742); Header("挑一只动物", "换装");
-            var big = Ui.Card(Root, 60, 150, 430, 584, FlowStyle.Green, "Preview"); PreviewSlot = Ui.Box(big, "PreviewSlot", 24, 24, 358, 358); Ui.Rect(big, 0, 400, 406, 160, FlowStyle.Wood, 5, 6);
-            name = Ui.Label(big, "", 28, 410, 350, 62, 42, FlowStyle.Cream); trait = Ui.Para(big, "", 28, 476, 350, 70, 24, FlowStyle.CreamDim);
+            var big = Ui.Card(Root, 60, 150, 430, 584, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(big, 3, 3, 400, 398, FlowStyle.Green); Ui.Rect(big, 0, 400, 406, 160, FlowStyle.Wood, 5, 6);
+            name = Ui.Label(big, "", 28, 410, 210, 62, 42, FlowStyle.Cream); Ui.Label(big, "拖动可以转身", 236, 424, 146, 36, 18, FlowStyle.CreamDim, TextAnchor.MiddleRight, false); trait = Ui.Para(big, "", 28, 476, 350, 70, 24, FlowStyle.CreamDim);
             grid = Ui.Box(Root, "Grid", 526, 150, 1024, 584);
             prev = Ui.Button(Root, "上一页", 526, 762, 140, 62, Look.Night, () => Turn(-1), 24); pageText = Ui.Label(Root, "", 676, 762, 150, 62, 24, FlowStyle.Cream, TextAnchor.MiddleCenter); next = Ui.Button(Root, "下一页", 836, 762, 140, 62, Look.Night, () => Turn(1), 24);
             Ui.Button(Root, "随机", 1016, 762, 140, 62, Look.Cream, Random, 25); ok = Ui.Button(Root, confirm, 1186, 750, 360, 80, Look.Lamp, () => done(picked), 32, "Ok"); First = ok;
@@ -45,7 +43,7 @@ namespace Paws.Flow
                 Ui.Badge(b.Body, a.Number.ToString(), 14, 14, 40, a.Number % 2 == 1, 19); Ui.Label(b.Body, a.DisplayName, 8, 200, w - 16, 40, 27, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(b.Body, a.ModelReady ? a.Trait : "还在做", 8, 238, w - 16, 32, 18, new Color(.32f, .24f, .28f), TextAnchor.MiddleCenter, false);
             }
             pageText.text = (page + 1) + " / " + Pages; prev.interactable = page > 0; next.interactable = page < Pages - 1; prev.Repaint(); next.Repaint();
-            var p = list.First(a => a.Id == picked); name.text = p.DisplayName; trait.text = p.Trait; Ui.Clear(PreviewSlot); AnimalPortrait.Draw(PreviewSlot, p, 16, 16, 326);
+            var p = list.First(a => a.Id == picked); name.text = p.DisplayName; trait.text = p.Trait; if (Preview.AnimalId != p.Id) Preview.Show(p);
         }
         static Color Tint(int k) { switch (k % 4) { case 0: return FlowStyle.Night; case 1: return FlowStyle.Green; case 2: return FlowStyle.Dusk; default: return FlowStyle.BackBlue; } }
         public override void GoBack() => back();
@@ -61,7 +59,7 @@ namespace Paws.Flow
         {
             draftName ??= App.Me.Name; draftAnimal ??= App.Me.AnimalId; var a = AnimalCatalog.Find(draftAnimal);
             Scene(FlowStyle.Dusk, 860, 128, -18, 1.1f, 760); Header("个人资料", "常客");
-            var card = Ui.Card(Root, 150, 170, 440, 600, FlowStyle.Green, "Preview"); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30); AnimalPortrait.Draw(card, a, 56, 84, 306); Ui.Rect(card, 0, 430, 416, 146, FlowStyle.Wood, 5, 6); Ui.Label(card, a.DisplayName, 30, 442, 350, 58, 40, FlowStyle.Cream); Ui.Para(card, a.Trait, 30, 504, 350, 54, 23, FlowStyle.CreamDim);
+            var card = Ui.Card(Root, 150, 170, 440, 600, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(card, 3, 3, 410, 428, FlowStyle.Green); Preview.Show(a); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30); Ui.Rect(card, 0, 430, 416, 146, FlowStyle.Wood, 5, 6); Ui.Label(card, a.DisplayName, 30, 442, 350, 58, 40, FlowStyle.Cream); Ui.Para(card, a.Trait, 30, 504, 350, 54, 23, FlowStyle.CreamDim);
             var form = Ui.Card(Root, 660, 170, 790, 440, FlowStyle.NightDeep, "Form"); Ui.Label(form, "昵称", 44, 24, 300, 42, 27, FlowStyle.Cream); name = new NameField(form, draftName, 44, 74, 678, Save); First = name.Field; name.Field.onValueChanged.AddListener(v => draftName = v);
             Ui.Label(form, "动物", 44, 216, 300, 42, 27, FlowStyle.Cream); Ui.Button(form, "换一只", 44, 266, 330, 74, Look.Cream, Swap, 28); Ui.Button(form, "随机一只", 392, 266, 330, 74, Look.Cream, Random, 28);
             Ui.Label(form, inRoom ? "正在候场，改好后要重新点准备。" : "名字和动物只存在这台电脑上。", 44, 354, 678, 40, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);

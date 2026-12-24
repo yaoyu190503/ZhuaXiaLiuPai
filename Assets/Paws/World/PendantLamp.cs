@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using Paws.Core;
 using Paws.Shared;
 
 namespace Paws.World
@@ -43,6 +44,18 @@ namespace Paws.World
             var bounce = Spot("Bounce", root, new Vector3(0, SeatMetrics.TableTop - .02f - WorldTuning.LampRim, 0), Vector3.up, 150, 178, 2.6f, WorldTuning.BouncePower, WorldTuning.BounceColor); bounce.cullingMask = NotLamp & ~(1 << CentreLayer);   // 离账盘和桌铃太近，会照得发白
             Spot("Up", root, new Vector3(0, .40f, 0), Vector3.up, 60, 172, 4f, WorldTuning.UpPower, WorldTuning.LampColor).cullingMask = NotLamp;
             foreach (var t in root.Find("Body").GetComponentsInChildren<Transform>()) t.gameObject.layer = LampLayer;
+        }
+
+        /// <summary>画质“低”时省掉的：影子不再柔化，关掉吧台和天花板两盏小灯。影子不能全关，不然灯光会穿过桌面，把垂到桌下的手照亮。</summary>
+        internal sealed class ByQuality : MonoBehaviour
+        {
+            void OnEnable() { GameSettings.Changed += Apply; Apply(); }
+            void OnDisable() => GameSettings.Changed -= Apply;
+            void Apply()
+            {
+                bool low = GameSettings.Current.Quality == 0;
+                foreach (var l in GetComponentsInChildren<Light>(true)) if (l.name == "Key") l.shadows = low ? LightShadows.Hard : LightShadows.Soft; else if (l.name == "Up" || l.name == "BarGlow") l.enabled = !low;
+            }
         }
 
         public static Light Spot(string name, Transform parent, Vector3 pos, Vector3 dir, float inner, float outer, float range, float power, Color c)
