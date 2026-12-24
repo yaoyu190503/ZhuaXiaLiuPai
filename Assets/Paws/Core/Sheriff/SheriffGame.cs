@@ -44,8 +44,8 @@ namespace Paws.Core
         public SheriffVerdict Verdict { get; private set; }
         /// <summary>还要等多久才能再吹哨。</summary>
         public float Cooldown { get; private set; }
-        /// <summary>抓对以后警徽交给被抓的人。计划书是这样写的；练习时先关着，好让人连着练。</summary>
-        public bool PassBadge;
+        /// <summary>抓对以后警徽交给被抓的人，制作人 2026-12-24 定的。指错和没指人都不换。</summary>
+        public bool PassBadge = true;
         /// <summary>这一步还剩多少，1 到 0。</summary>
         public float Left => Phase == SheriffPhase.Watching ? 1 : Math.Max(0, 1 - clock / Length(Phase));
         /// <summary>进入这一步多久了。</summary>

@@ -74,7 +74,7 @@ namespace Paws.App
             if (Game.Phase == SheriffPhase.Watching && k != null)
             {
                 if (k.spaceKey.wasPressedThisFrame && !Game.Blow(me) && !mine) View.Nudge("只有警长能吹哨抓人");
-                if (k.f2Key.wasPressedThisFrame && (Application.isEditor || Debug.isDebugBuild)) { var seats = Game.Seats.ToList(); Appoint(seats[(seats.IndexOf(Game.Sheriff) + 1) % seats.Count]); }
+                if (k.f2Key.wasPressedThisFrame && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
             }
             else if (Game.Phase == SheriffPhase.Pointing && mine)
             {

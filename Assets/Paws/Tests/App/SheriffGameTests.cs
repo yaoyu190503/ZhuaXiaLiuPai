@@ -11,7 +11,7 @@ namespace Paws.Tests.App
         const HandSide L = HandSide.Left, R = HandSide.Right; const float Dt = 1f / 60;
         Dictionary<int, HandsModel> hands; SheriffGame g;
 
-        [SetUp] public void Up() { var deck = CardCatalog.BuildDeck(); hands = Enumerable.Range(0, 4).ToDictionary(i => i, i => new HandsModel(deck.GetRange(i * 7, 7))); g = new SheriffGame(hands, 0); }
+        [SetUp] public void Up() { var deck = CardCatalog.BuildDeck(); hands = Enumerable.Range(0, 4).ToDictionary(i => i, i => new HandsModel(deck.GetRange(i * 7, 7))); g = new SheriffGame(hands, 0) { PassBadge = false }; }
         void Run(float s) { for (int i = 0; i < (int)System.Math.Round(s / Dt); i++) { g.Step(Dt); foreach (var h in hands.Values) h.Step(h.Now + Dt); } }
         static void Carry(HandsModel m, HandSide side, HandAction a) { Assert.IsTrue(m.BeginTouch(m.Hand[2].Id, side, m.Now)); m.EndTouch(false, m.Now); Assert.IsTrue(m.Press(side, a, true, m.Now)); }
         void ToPointing() { Run(SheriffTiming.ShoutSeconds + .05f); Assert.AreEqual(SheriffPhase.Pointing, g.Phase); }
@@ -65,12 +65,12 @@ namespace Paws.Tests.App
         [Test] public void OldEvidence_DoesNotLeakIntoTheNextWhistle() { Carry(hands[2], R, HandAction.TouchNape); Run(1); Judge(2); Run(4); Assert.AreEqual(SheriffVerdict.Wrong, Judge(2)); }
 
         /// <summary>陪练当警长，和一桌陪练玩 20 分钟：会抓对也会抓错，从不卡住，也不会指自己。</summary>
-        [Test] public void BotSheriff_PlaysOn()
+        [Test] public void BotSheriff_PlaysOn([Values(false, true)] bool pass)
         {
-            g.Appoint(1); var bot = new SheriffBot(g, 5); var cast = hands.Values.Select((h, i) => new HandsPerformer(h, i * 7919 + 17)).ToList(); int right = 0, wrong = 0, blown = 0; float since = 0, longest = 0;
+            g.PassBadge = pass; var held = new HashSet<int>(); g.Appoint(1); var bot = new SheriffBot(g, 5); var cast = hands.Values.Select((h, i) => new HandsPerformer(h, i * 7919 + 17)).ToList(); int right = 0, wrong = 0, blown = 0; float since = 0, longest = 0;
             g.Changed += p => { if (p == SheriffPhase.Shout) { blown++; longest = System.Math.Max(longest, since); since = 0; } if (p == SheriffPhase.Verdict) { Assert.AreNotEqual(g.Sheriff, g.Target); Assert.AreNotEqual(SheriffVerdict.NoOne, g.Verdict); if (g.Verdict == SheriffVerdict.Right) right++; else wrong++; } };
-            const float dt = 1f / 30; for (int i = 0; i < 20 * 60 * 30; i++) { bot.Tick(dt); g.Step(dt); since += dt; foreach (var c in cast) { var m = hands[cast.IndexOf(c)]; c.Tick(m.Now + dt); Assert.AreEqual(7, m.Hand.Count + m.Hidden.Count + m.Played.Count); } }
-            UnityEngine.Debug.Log($"PAWS 陪练警长 20 分钟：吹哨 {blown} 次，对 {right} 错 {wrong}，最长隔 {longest:F0} 秒"); Assert.Greater(right, 10); Assert.Greater(wrong, 5); Assert.Less(longest, 90);
+            const float dt = 1f / 30; for (int i = 0; i < 20 * 60 * 30; i++) { bot.Tick(dt); g.Step(dt); since += dt; held.Add(g.Sheriff); foreach (var c in cast) { var m = hands[cast.IndexOf(c)]; c.Tick(m.Now + dt); Assert.AreEqual(7, m.Hand.Count + m.Hidden.Count + m.Played.Count); } }
+            UnityEngine.Debug.Log($"PAWS 陪练警长 20 分钟：吹哨 {blown} 次，对 {right} 错 {wrong}，最长隔 {longest:F0} 秒"); Assert.Greater(right, 10); Assert.Greater(wrong, 5); Assert.Less(longest, 90); Assert.AreEqual(pass ? 4 : 1, held.Count, "警徽转过几个人");
         }
     }
 }

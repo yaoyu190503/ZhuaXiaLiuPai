@@ -19,8 +19,8 @@ namespace Paws.Core
         public List<SeatPlayer> Players = new List<SeatPlayer>();
         /// <summary>谁先当警长，-1 是本人。</summary>
         public int SheriffSeat = -1;
-        /// <summary>抓对以后警徽交给被抓的人。练习时先关着，好让人连着练。</summary>
-        public bool PassBadge;
+        /// <summary>抓对以后警徽交给被抓的人。</summary>
+        public bool PassBadge = true;
 
         public static TableSession Current;   // 流程组在进入牌桌前赋值
         /// <summary>牌桌结束一局时触发，流程组接住后切到结算页。</summary>
