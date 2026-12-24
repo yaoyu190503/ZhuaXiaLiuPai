@@ -54,7 +54,7 @@ namespace Paws.App
         TableScene T; RoundGame G => T.Round.Game; int Me => T.Round.Me; HandsModel M(int seat) => ((HandsController)T.Hands.First(h => h.Setup.Seat == seat)).Model; HandsController Mine => (HandsController)T.Hands.First(h => h.Setup.IsLocal);
         bool MyChance { get { var m = M(Me); return G.Phase == RoundPhase.Play && G.Turn == Me && !T.Round.Paused && !m.Frozen && m.Touch == null && m.Flight == null && !m.Carrying.HasValue; } }
         /// <summary>不用鼠标，直接打一张能打的，没有就摸。走的是和鼠标一样的操作，一样会发给房主。</summary>
-        void PlayQuick() { if (!MyChance) return; var m = M(Me); if (!G.CanPlay(Me)) { G.Draw(Me); return; } var c = m.Hand.First(x => G.Fits(x.Face.Number)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } }
+        void PlayQuick() { if (!MyChance) return; var m = M(Me); if (!G.CanPlay(Me)) { G.Draw(Me); return; } var c = m.Hand.First(x => G.Fits(Me, x)); if (m.BeginTouch(c.Id, HandSide.Right, m.Now)) { m.BeginDrag(m.Now); m.EndTouch(true, m.Now); } }
         /// <summary>平时有人打响铃牌，替自己拍一下，不耽误别的检查。专门查抢铃时关掉。</summary>
         bool autoSlap = true; void LateUpdate() { if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
         /// <summary>等到轮到真人、没人在抢铃：接下来十几秒没人出牌，手不会忽然被定住。</summary>
@@ -96,7 +96,7 @@ namespace Paws.App
             for (float t = 0; t < 40 && !(MyChance && G.CanPlay(Me)); t += Time.unscaledDeltaTime) { if (MyChance) PlayQuick(); yield return null; }
             if (MyChance)
             {
-                int before = G.Table.Count; var m = M(Me); var c = m.Hand.Last(x => G.Fits(x.Face.Number)); yield return Aim(() => { var p = Mine.Fan.PoseOf(c); return p.position + p.rotation * new Vector3(-.030f, .045f, 0); }); yield return Point(at, true); var to = new Vector2(Screen.width * .5f, Screen.height * .6f); for (int i = 1; i <= 14; i++) yield return Point(Vector2.Lerp(at, to, .25f), true); yield return Wait(.5f); yield return Shot("拖着一张牌"); yield return Point(at, false); yield return Wait(.8f); Expect("拖出去打成了", m.Played.Contains(c) || G.Table.Contains(c)); yield return Shot("打出去以后");
+                int before = G.Table.Count; var m = M(Me); var c = m.Hand.Last(x => G.Fits(Me, x)); yield return Aim(() => { var p = Mine.Fan.PoseOf(c); return p.position + p.rotation * new Vector3(-.030f, .045f, 0); }); yield return Point(at, true); var to = new Vector2(Screen.width * .5f, Screen.height * .6f); for (int i = 1; i <= 14; i++) yield return Point(Vector2.Lerp(at, to, .25f), true); yield return Wait(.5f); yield return Shot("拖着一张牌"); yield return Point(at, false); yield return Wait(.8f); Expect("拖出去打成了", m.Played.Contains(c) || G.Table.Contains(c)); yield return Shot("打出去以后");
             }
 
             // 抢铃：手里有接得上的响铃牌就先打它。客人快、房主慢，两边看到的名次要一样

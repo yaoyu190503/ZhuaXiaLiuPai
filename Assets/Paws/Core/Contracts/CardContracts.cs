@@ -26,6 +26,8 @@ namespace Paws.Core
         public CardItem(int id, CardFace face) { Id = id; Face = face; }
         /// <summary>联机时，别人手里的牌只有编号，不知道是哪一张。</summary>
         public bool Known => Face.Number > 0;
+        /// <summary>私账盖过章：平民也能当普通牌打。离开这双手就不算了。</summary>
+        public bool Stamped { get; internal set; }
         /// <summary>房主告诉我这是哪一张了。只能说一次，之后不会变。</summary>
         public void Learn(CardFace face) { if (!Known) Face = face; }
     }
@@ -42,6 +44,16 @@ namespace Paws.Core
             {
                 case CardKind.Normal: return "常规"; case CardKind.Ledger: return "私账"; case CardKind.Bell: return "响铃";
                 case CardKind.Extra: return "加单"; default: return "抽牌";
+            }
+        }
+
+        /// <summary>这种牌有什么特别，一句话说给玩家听。普通牌是空的。</summary>
+        public static string Effect(CardKind k)
+        {
+            switch (k)
+            {
+                case CardKind.Ledger: return "只有警长能打，别人只能藏掉"; case CardKind.Bell: return "大家抢按空格，最慢的多摸 1 张";
+                case CardKind.Extra: return "其他人每人摸 1 张"; case CardKind.Draw: return "选一个人，让他从你手里抽走 1 张"; default: return "";
             }
         }
 

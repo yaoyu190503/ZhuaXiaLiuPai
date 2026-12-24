@@ -83,7 +83,7 @@ namespace Paws.Core
 
         public static WireWriter Ids(this WireWriter w, IReadOnlyList<CardItem> cards, bool faces)
         {
-            w.Byte(cards.Count); foreach (var c in cards) { w.Byte(c.Id); if (faces) w.Byte(FaceByte(c.Face)); } return w;
+            w.Byte(cards.Count); foreach (var c in cards) { w.Byte(c.Id); if (faces) w.Byte(FaceByte(c.Face) | (c.Stamped ? 128 : 0)); } return w;
         }
     }
 
@@ -98,6 +98,6 @@ namespace Paws.Core
         /// <summary>弃牌重洗时编号换过了，以前记住的都不算。</summary>
         public void Forget(int id) => cards.Remove(id);
         public CardItem Learn(int id, int face) { var c = Get(id); if (!c.Known) c.Learn(WireThings.FaceFrom(face)); return c; }
-        public void Read(WireReader r, bool faces, List<CardItem> into) { into.Clear(); int n = r.Byte(); for (int i = 0; i < n; i++) { int id = r.Byte(); into.Add(faces ? Learn(id, r.Byte()) : Get(id)); } }
+        public void Read(WireReader r, bool faces, List<CardItem> into) { into.Clear(); int n = r.Byte(); for (int i = 0; i < n; i++) { int id = r.Byte(); if (!faces) { into.Add(Get(id)); continue; } int face = r.Byte(); var c = Learn(id, face & 127); c.Stamped = (face & 128) != 0; into.Add(c); } }
     }
 }

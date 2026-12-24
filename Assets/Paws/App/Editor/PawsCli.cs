@@ -101,13 +101,13 @@ namespace Paws.App.Editor
         sealed class Tests : ICallbacks
         {
             public int Pass, Fail, Skip; public bool Done;
-            public void RunStarted(ITestAdaptor t) { } public void TestStarted(ITestAdaptor t) { }
+            public void RunStarted(ITestAdaptor t) { } public void TestStarted(ITestAdaptor t) { if (!t.HasChildren) System.IO.File.AppendAllText("Logs/test_now.txt", System.DateTime.Now.ToString("HH:mm:ss ") + t.FullName + "\n"); }   // 万一有一项转不出来，看最后一行就知道是谁
             public void RunFinished(ITestResultAdaptor r) { Pass = r.PassCount; Fail = r.FailCount; Skip = r.SkipCount + r.InconclusiveCount; Done = true; }
             public void TestFinished(ITestResultAdaptor r) { if (!r.HasChildren && r.TestStatus == TestStatus.Failed) Debug.LogError("PAWS test FAILED " + r.FullName + "\n" + r.Message); }
         }
         static bool Test()
         {
-            var api = ScriptableObject.CreateInstance<TestRunnerApi>(); var cb = new Tests(); api.RegisterCallbacks(cb);
+            System.IO.File.Delete("Logs/test_now.txt"); var api = ScriptableObject.CreateInstance<TestRunnerApi>(); var cb = new Tests(); api.RegisterCallbacks(cb);
             api.Execute(new ExecutionSettings(new Filter { testMode = TestMode.EditMode, groupNames = Arg("-testFilter") != null ? new[] { Arg("-testFilter") } : null }) { runSynchronously = true });
             Debug.Log($"PAWS test done={cb.Done} pass={cb.Pass} fail={cb.Fail} skip={cb.Skip}"); return cb.Done && cb.Fail == 0 && cb.Pass > 0;
         }

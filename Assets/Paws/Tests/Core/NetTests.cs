@@ -31,10 +31,12 @@ namespace Paws.Tests.Core
     public sealed class Desk
     {
         public readonly SortedDictionary<int, HandsModel> Hands = new SortedDictionary<int, HandsModel>(); public readonly DrawPile Pile; public readonly RoundGame Round; public readonly SheriffGame Sheriff; public TableHost Host; public TableGuest Guest; public readonly int Me; public readonly List<string> Heard = new List<string>();
+        /// <summary>被别人抽走的自己的牌，自己当然还认得。</summary>
+        public readonly HashSet<int> Gave = new HashSet<int>();
         readonly Dictionary<int, HandsPerformer> acting = new Dictionary<int, HandsPerformer>(); readonly Dictionary<int, RoundBot> bots = new Dictionary<int, RoundBot>(); readonly HandsPerformer myself; readonly RoundBot mind; readonly SheriffBot eyes;
         public Desk(TableDeal deal, int me, ITableWire wire, IEnumerable<int> people, bool human, bool openSheriff = true)
         {
-            Me = me; foreach (var h in deal.Hands) Hands[h.Key] = new HandsModel(h.Value); Pile = new DrawPile(deal.Pile); Round = new RoundGame(Hands, Pile, 11, !wire.IsHost); Sheriff = new SheriffGame(Hands, 0, Pile, !wire.IsHost) { Closed = true };
+            Me = me; foreach (var h in deal.Hands) Hands[h.Key] = new HandsModel(h.Value); Pile = new DrawPile(deal.Pile); Round = new RoundGame(Hands, Pile, 11, !wire.IsHost); Sheriff = new SheriffGame(Hands, 0, Pile, !wire.IsHost) { Closed = true }; Round.SheriffNow = () => Sheriff.Sheriff; Round.Trick.Changed += p => { if (p == TrickPhase.Show && Round.Trick.From == Me) Gave.Add(Round.Trick.Card); };
             Round.Changed += p => { Heard.Add(p.ToString()); if (p == RoundPhase.Reveal) Sheriff.Appoint(Round.Sheriff); if (p == RoundPhase.Play) Sheriff.Closed = !openSheriff; if (p == RoundPhase.Over) Sheriff.Closed = true; };
             if (wire.IsHost) { Host = new TableHost(wire, Hands, people, Round, Sheriff); foreach (int s in Hands.Keys) if (s != me && !people.Contains(s)) Bot(s); Host.Vacated += Bot; } else Guest = new TableGuest(wire, Hands, me, Round, Sheriff, deal.Book);
             if (human) { myself = new HandsPerformer(Hands[me], 100 + me); mind = new RoundBot(Round, me, myself, 200 + me); myself.CarryOdds = .5; } eyes = new SheriffBot(Sheriff, 5);
@@ -111,7 +113,7 @@ namespace Paws.Tests.Core
             {
                 Assert.AreEqual((h.Round.Phase, h.Round.Turn, h.Round.Number, h.Round.Winner, h.Round.Turns, h.Round.Sheriff), (g.Round.Phase, g.Round.Turn, g.Round.Number, g.Round.Winner, g.Round.Turns, g.Round.Sheriff)); Assert.AreEqual(h.Sheriff.Sheriff, g.Sheriff.Sheriff, "警徽"); Assert.AreEqual(h.Pile.Count, g.Pile.Count, "牌堆"); Assert.AreEqual(Ids(h.Round.Table), Ids(g.Round.Table), "弃牌"); CollectionAssert.AreEqual(h.Round.Table.Select(c => c.Face.ArtName), g.Round.Table.Select(c => c.Face.ArtName));
                 foreach (int s in h.Hands.Keys) { Assert.AreEqual(Ids(h.Hands[s].Hand), Ids(g.Hands[s].Hand), "座位 " + s + " 的手牌，客人 " + g.Me); Assert.AreEqual(Ids(h.Hands[s].Hidden), Ids(g.Hands[s].Hidden)); Assert.AreEqual(Ids(h.Hands[s].Played), Ids(g.Hands[s].Played)); }
-                CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Face.ArtName), g.Hands[g.Me].Hand.Select(c => c.Face.ArtName), "自己的牌面"); Assert.IsTrue(g.Hands.Where(x => x.Key != g.Me).All(x => x.Value.Hand.Concat(x.Value.Hidden).All(c => !c.Known)), "别人手里的牌看不出是什么");
+                CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Face.ArtName), g.Hands[g.Me].Hand.Select(c => c.Face.ArtName), "自己的牌面"); Assert.IsTrue(g.Hands.Where(x => x.Key != g.Me).All(x => x.Value.Hand.Concat(x.Value.Hidden).All(c => !c.Known || g.Gave.Contains(c.Id))), "别人手里的牌看不出是什么"); CollectionAssert.AreEqual(h.Hands[g.Me].Hand.Select(c => c.Stamped), g.Hands[g.Me].Hand.Select(c => c.Stamped), "盖过的章");
             }
             var deck = h.Hands.Values.SelectMany(x => x.Hand.Concat(x.Hidden)).Concat(h.Round.Table).Concat(h.Pile.Cards).ToList(); Assert.AreEqual(deckSize, deck.Count, "一张不多一张不少"); Assert.AreEqual(deckSize, deck.Select(c => c.Id).Distinct().Count()); if (deckSize == 80) CollectionAssert.AreEquivalent(CardCatalog.BuildDeck().Select(c => c.Face.ArtName), deck.Select(c => c.Face.ArtName));
         }
@@ -124,7 +126,7 @@ namespace Paws.Tests.Core
         }
         [Test] public void Reshuffle_MixesTheNumbersToo()
         {
-            int shuffles = 0; for (int k = 0; k < 40 && shuffles < 6; k++) { var net = new Cable(1, 2) { Lag = .06, Jitter = .04 }; var all = Table(net, 4, pile: 2); all[0].Round.Reshuffled += () => shuffles++; Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase); net.Now += 2; net.Poll(); Same(all, 30); } Assert.GreaterOrEqual(shuffles, 6, "真的重洗过");   // 洗牌是真随机，一局洗几次说不准，所以打到够数为止
+            int shuffles = 0; for (int k = 0; k < 40 && shuffles < 6; k++) { var net = new Cable(1, 2) { Lag = .06, Jitter = .04 }; var all = Table(net, 4, pile: 10); all[0].Round.Reshuffled += () => shuffles++; Run(net, all, 600); Assert.AreEqual(RoundPhase.Over, all[0].Round.Phase); net.Now += 2; net.Poll(); Same(all, 38); } Assert.GreaterOrEqual(shuffles, 6, "真的重洗过");   // 洗牌是真随机，一局洗几次说不准，所以打到够数为止
         }
         [Test] public void Waits_UntilFriendsAreSeated()
         {
@@ -168,6 +170,27 @@ namespace Paws.Tests.Core
         {
             Cable net; Desk[] all; CardItem bell; int from; do { net = new Cable(1) { Lag = .05 }; all = Table(net, 4, false, false); Run(net, all, 25); from = all[0].Round.Turn; bell = all[0].Hands[from].Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Bell && all[0].Round.Fits(c.Face.Number)); } while (bell == null || all[0].Round.Bell.On || !all[0].Hands[from].PlayNow(bell, all[0].Hands[from].Now));
             var b = all[0].Round.Bell; Run(net, all, 5, () => { if (b.Phase == BellPhase.Slap) foreach (int s in new[] { 0, 2, 3 }) all[0].Round.SlapFor(s, 400 + s); }); Assert.AreEqual(1, b.Loser); Assert.AreEqual(1, all[1].Round.Bell.Loser); Run(net, all, 3); Assert.IsFalse(all[1].Round.Bell.On); Same(all);
+        }
+        /// <summary>1 号客人打出抽牌，选 2 号客人来抽：两位客人各在各的电脑上点，三边看到的一样，旁边的房主那台也没多知道什么。</summary>
+        [Test] public void Draw_BetweenTwoGuests([Values(0f, .12f, .28f)] float lag)
+        {
+            Cable net; Desk[] all; CardItem draw = null; do
+            {
+                net = new Cable(1, 2, 3) { Lag = lag }; all = Table(net, 4, false, false); Run(net, all, 15); var x = all;
+                // 前面几位随便打，一轮到 1 号就停下来看他有没有接得上的抽牌
+                for (int i = 0; i < 400 && !(x[1].Round.Turn == 1 && x[1].Round.Busy == null); i++) { int s = x[0].Round.Turn; if (s >= 0 && s != 1 && x[s].Round.Turn == s && x[s].Round.Busy == null) { var h = x[s].Hands[s]; var c = h.Hand.FirstOrDefault(y => y.Face.Kind == CardKind.Normal && x[s].Round.Fits(s, y)); if (c != null) h.PlayNow(c, h.Now); else x[s].Round.Draw(s); } Run(net, all, .1f); }
+                draw = x[1].Round.Turn == 1 ? x[1].Hands[1].Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Draw && x[1].Round.Fits(1, c)) : null;
+            }
+            while (draw == null || !all[1].Hands[1].PlayNow(draw, all[1].Hands[1].Now));
+            Run(net, all, lag * 2 + .6f); foreach (var d in all) { Assert.AreEqual(TrickPhase.Choose, d.Round.Trick.Phase); Assert.AreEqual(1, d.Round.Trick.From); Assert.IsTrue(d.Hands[d.Me].Frozen); } Assert.IsFalse(all[2].Round.Choose(2, 1), "只有出牌的人能选"); Assert.IsTrue(all[1].Round.Choose(1, 2)); Run(net, all, lag * 2 + .1f); foreach (var d in all) { Assert.AreEqual(TrickPhase.Pick, d.Round.Trick.Phase); Assert.AreEqual(2, d.Round.Trick.Target); }
+            var mine = all[1].Hands[1].Hand; int had = mine.Count, his = all[2].Hands[2].Hand.Count; var c3 = mine[2]; string face = c3.Face.ArtName; Assert.IsFalse(all[2].Hands[1].Hand[2].Known, "抽以前只看得到牌背"); Assert.IsTrue(all[2].Round.Pick(2, all[2].Hands[1].Hand[2].Id)); Run(net, all, lag * 2 + .1f);
+            foreach (var d in all) { Assert.AreEqual(TrickPhase.Show, d.Round.Trick.Phase); Assert.AreEqual(c3.Id, d.Round.Trick.Card); Assert.AreEqual(had - 1, d.Hands[1].Hand.Count); Assert.AreEqual(his + 1, d.Hands[2].Hand.Count); } Assert.AreEqual(face, all[2].Hands[2].Hand.Last().Face.ArtName, "抽到的人看得到是哪张"); Assert.IsFalse(all[3].Hands[2].Hand.Last().Known, "旁边的人看不到"); Run(net, all, TrickTiming.ShowSeconds + 1); foreach (var d in all) { Assert.IsFalse(d.Round.Trick.On); Assert.IsFalse(d.Hands[d.Me].Frozen); } Same(all);
+        }
+        /// <summary>盖章的私账：客人自己那边也知道盖好了，能打出去。</summary>
+        [Test] public void Stamp_ReachesTheGuest()
+        {
+            Cable net; Desk[] all; CardItem c; do { net = new Cable(1) { Lag = .06 }; all = Table(net, 4, false, false); Run(net, all, 25); c = all[0].Hands[1].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger); } while (c == null); all[0].Sheriff.Appoint(3); Run(net, all, .3f); Assert.IsFalse(all[1].Round.MayPlay(1, c), "警徽给别人了，客人自己也知道不能打");
+            var h = all[0].Hands[1]; foreach (var x in h.Hand.ToList()) if (x != c) { h.Give(x); all[0].Hands[3].Receive(x); } Run(net, all, .3f); Assert.AreEqual(1, all[1].Hands[1].Hand.Count); Run(net, all, 90, () => { if (all[1].Round.Turn == 1 && all[1].Round.NeedsStamp(1)) all[1].Round.Draw(1); }); var seen = all[1].Hands[1].Hand.Concat(all[1].Round.Table).FirstOrDefault(x => x.Id == c.Id); Assert.IsTrue(c.Stamped); Assert.IsNotNull(seen); Assert.IsTrue(seen.Stamped);
         }
         [Test] public void Guest_CannotActForOthers()
         {

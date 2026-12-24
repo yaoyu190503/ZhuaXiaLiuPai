@@ -23,7 +23,7 @@ namespace Paws.App.Editor
         /// <summary>轮到谁就替谁打一张，number 是 0 就随便。</summary>
         static bool Play(TableScene t, int number = 0, float wait = .7f)
         {
-            int s = G(t).Turn; var m = H(t, s).Model; var c = m.Hand.FirstOrDefault(x => G(t).Fits(x.Face.Number) && (number == 0 || x.Face.Number == number)); bool did = c != null && m.PlayNow(c, m.Now); if (!did) G(t).Draw(s); Run(t, wait); while (G(t).Bell.On) Run(t, .2f); return did;
+            int s = G(t).Turn; var m = H(t, s).Model; var c = m.Hand.FirstOrDefault(x => G(t).Fits(s, x) && (number == 0 || x.Face.Number == number)); bool did = c != null && m.PlayNow(c, m.Now); if (!did) G(t).Draw(s); Run(t, wait); while (G(t).Busy != null) Run(t, .2f); return did;
         }
         static Camera Cam(TableScene t) { t.Round.Refresh(0); if (t.Round.Top.Shown) t.Round.Top.Shoot(); return t.Cam.Camera; }
         /// <summary>打到响铃牌落桌。from 是谁打的，-1 随便；后面自己推进时间。</summary>
@@ -35,6 +35,21 @@ namespace Paws.App.Editor
             }
         }
         static int shift;
+        /// <summary>from 号打出这种特殊牌，已经落桌，手也收好了。</summary>
+        static TableScene Trick(int seats, int from, CardKind kind) { for (; ; ) { var t = Open(seats, from); var m = H(t, from).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == kind); if (c == null) { Object.DestroyImmediate(t.gameObject); shift++; continue; } shift = 0; m.PlayNow(c, m.Now); Run(t, .75f); return t; } }
+        [PawsShot("round_i_extra")] static Camera ExtraOther() { var t = Trick(4, 2, CardKind.Extra); Run(t, .75f); return Cam(t); }
+        [PawsShot("round_i_extra6")] static Camera ExtraMine() { var t = Trick(6, 0, CardKind.Extra); Run(t, 1.1f); return Cam(t); }
+        [PawsShot("round_i_choose")] static Camera Choose() { var t = Trick(4, 0, CardKind.Draw); t.Round.View.Trick.Hover = 2; Run(t, .5f); return Cam(t); }
+        [PawsShot("round_i_choose6")] static Camera Choose6() { var t = Trick(6, 0, CardKind.Draw); t.Round.View.Trick.Hover = 4; Run(t, .5f); return Cam(t); }
+        [PawsShot("round_i_chosen")] static Camera Chosen() { var t = Trick(5, 0, CardKind.Draw); G(t).Choose(0, 3); Run(t, .6f); return Cam(t); }
+        [PawsShot("round_i_pick")] static Camera PickOne() { var t = Trick(4, 1, CardKind.Draw); G(t).Choose(1, 0); Run(t, .4f); t.Round.View.Trick.Hover = 3; Run(t, .3f); return Cam(t); }
+        [PawsShot("round_i_took")] static Camera Took() { var t = Trick(4, 1, CardKind.Draw); G(t).Choose(1, 0); Run(t, .4f); G(t).Pick(0, H(t, 1).Model.Hand[3].Id); Run(t, .75f); return Cam(t); }
+        [PawsShot("round_i_lost")] static Camera LostOne() { var t = Trick(4, 0, CardKind.Draw); G(t).Choose(0, 1); Run(t, .4f); G(t).Pick(1, H(t, 0).Model.Hand[3].Id); Run(t, .7f); return Cam(t); }
+        [PawsShot("round_i_watch6")] static Camera Watch() { var t = Trick(6, 2, CardKind.Draw); G(t).Choose(2, 4); Run(t, .6f); return Cam(t); }
+        [PawsShot("round_j_stamp")] static Camera Stamp()
+        {
+            for (; ; shift++) { var t = Open(4, 3); var m = H(t, 0).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger); if (c == null) { Object.DestroyImmediate(t.gameObject); continue; } shift = 0; while (m.Hand.Count > 3) { var x = m.Hand.First(y => y != c); m.Give(x); H(t, 2).Model.Receive(x); } m.Stamp(c); m.BeginTouch(c.Id, HandSide.Left, m.Now); m.EndTouch(false, m.Now); Run(t, .6f); return Cam(t); }
+        }
         static void ToRing(TableScene t) { while (G(t).Bell.Phase == BellPhase.Ready) Run(t, Dt); }
         static void Slap(TableScene t, params int[] ms) { for (int i = 0; i < ms.Length; i++) if (ms[i] > 0) G(t).SlapFor(i, ms[i]); }
 

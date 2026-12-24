@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Paws.Core;
+using Paws.Shared;
 
 namespace Paws.Flow
 {
@@ -64,15 +66,23 @@ namespace Paws.Flow
         public override void Build()
         {
             Scene(FlowStyle.Night, 800, 104, -8, .95f, 806); Header("出牌规则", "规矩"); First = Ui.Button(Root, "怎么操作", 1230, 40, 230, 60, Look.Lamp, () => App.Show(new HelpPage(back)), 26, "Hands");
-            Say(0, 0, "一　先抽身份", FlowStyle.NightDeep, "几个人就有几张身份牌，\n1 张是警长，其余都是平民。\n一人抽一张，一起翻开。\n抽到警长的先出牌。");
-            Say(1, 0, "二　轮流出牌", FlowStyle.BrickDeep, "出完轮到左手边那位，顺时针转。\n数字要和桌上那张挨着，\n1 和 5 也算挨着。"); var row = Ui.Box(Root, "Row", 586, 340, 430, 80); Card(row, 0, "2"); Ui.Label(row, "后面接", 82, 10, 96, 56, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 184, "1"); Ui.Label(row, "或", 252, 10, 40, 56, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 296, "3");
-            Say(2, 0, "三　没有能接的", FlowStyle.Green, "点桌上的牌堆，或按 E，摸 1 张，\n然后轮到下一位。\n刚摸的要等下次轮到你才能打。\n每次最多想 18 秒，\n到时间自动出。");
-            Say(0, 1, "四　响铃牌，抢着拍", FlowStyle.Wood, "有人打出响铃牌，先别急，\n听到“叮”一声，马上按 空格。\n每个人都要按，出牌的也要。\n最慢的多摸 1 张。\n没响就按，要等半秒才能再按。");
-            Say(1, 1, "五　藏牌和抓人", FlowStyle.Dusk, "随时都可以偷偷藏牌。\n警长看见了，按 F 吹哨再指人。\n指对了，牌收回那个人手里，\n警徽也给他。\n指错了，警长罚摸 1 张。");
-            Say(2, 1, "六　怎么赢", FlowStyle.Plum, "第一个把手里的牌弄没的人赢。\n可以轮到自己时打出去，\n也可以趁警长没看见藏起来。\n最后一张不能藏，只能打出。");
+            Say(0, 0, "一　先抽身份", FlowStyle.NightDeep, "几个人就有几张身份牌，\n1 张警长，其余都是平民。\n一人抽一张，一起翻开。\n抽到警长的先出牌。");
+            Say(1, 0, "二　轮流出牌", FlowStyle.BrickDeep, "出完轮到左手边那位。\n数字要和桌上那张挨着，\n1 和 5 也算挨着。"); var row = Ui.Box(Root, "Row", X(1) + 22, 350, 330, 80); Card(row, 0, "2"); Ui.Label(row, "后接", 62, 10, 70, 56, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 134, "1"); Ui.Label(row, "或", 196, 10, 40, 56, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 238, "3");
+            Say(2, 0, "三　没有能接的", FlowStyle.Green, "点牌堆，或按 E，摸 1 张，\n然后轮到下一位。\n刚摸的要等下次才能打。\n每次最多想 18 秒，\n到时间自动出。");
+            Say(3, 0, "四　怎么赢", FlowStyle.Plum, "第一个把手里的牌弄没。\n可以轮到自己时打出去，\n也可以趁警长没看见，\n偷偷藏起来。\n最后一张只能打，不能藏。");
+            var wide = Ui.Card(Root, X(0), 468, W * 3 + Gap * 2, 312, FlowStyle.Wood, "Special"); Ui.Label(wide, "五　四种特殊牌", 26, 8, 420, 50, 30, FlowStyle.LampLight);
+            Kind(wide, 0, CardKind.Bell, "听到“叮”，\n大家马上\n按 空格。\n最慢的多摸\n1 张。"); Kind(wide, 1, CardKind.Extra, "除了出牌的\n那位，其他\n每人都要摸\n1 张。"); Kind(wide, 2, CardKind.Draw, "选一个人，\n让他从你手\n里抽走 1 张，\n他看不到\n牌面。"); Kind(wide, 3, CardKind.Ledger, "只有警长能\n打。别人只\n能藏掉它。\n只剩它时，\n摸 1 张盖章，\n以后就能打。");
+            Say(3, 1, "六　警长抓人", FlowStyle.Dusk, "看见谁在藏牌，按 F 吹哨，\n再指那个人。\n指对了，牌收回他手里，\n警徽也交给他。\n指错了，警长罚摸 1 张。");
+        }
+        const float W = 364, Gap = 14; static float X(int col) => 50 + col * (W + Gap);
+        /// <summary>一种特殊牌：左边牌面，右边一句话。</summary>
+        static void Kind(Transform p, int i, CardKind k, string text)
+        {
+            const float w = 116, h = w * 740 / 510; float x = 24 + i * 274; var art = CardArt.Front(new CardFace(k, CardCatalog.Numbers(k).First())); var o = Ui.Rect(p, x, 76, w, h, FlowStyle.Cream, 3, 8, "Card_" + k); if (art != null) { var img = Ui.Box(o.transform, "Art", 0, 0, w, h).gameObject.AddComponent<UnityEngine.UI.RawImage>(); img.texture = art; img.raycastTarget = false; }
+            Ui.Label(p, CardCatalog.KindName(k), x, 76 + h + 4, w, 38, 25, FlowStyle.LampLight, TextAnchor.MiddleCenter); Ui.Para(p, text, x + w + 12, 78, 142, 210, 22, FlowStyle.Cream);
         }
         static void Card(Transform p, float x, string n) { Ui.Badge(p, n, x, 6, 62, true, 35); }
-        void Say(int col, int line, string title, Color color, string text) { var c = Ui.Card(Root, 60 + col * 500, 142 + line * 326, 480, 312, color, title); Ui.Label(c, title, 26, 10, 420, 50, 31, FlowStyle.LampLight); Ui.Para(c, text, 26, 70, 424, 210, 25, FlowStyle.Cream); }
+        void Say(int col, int line, string title, Color color, string text) { var c = Ui.Card(Root, X(col), 142 + line * 326, W, 312, color, title); Ui.Label(c, title, 24, 8, W - 48, 50, 30, FlowStyle.LampLight); Ui.Para(c, text, 24, 68, W - 40, 220, 23, FlowStyle.Cream); }
         public override void GoBack() => back();
     }
 

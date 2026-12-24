@@ -19,6 +19,8 @@ namespace Paws.Core
 
         /// <summary>做动作时带着牌的机会。练习里多演几次给人看；正式开局要小得多，不然几十秒就把牌藏光了。</summary>
         public double CarryOdds = CarryChance;
+        /// <summary>要藏就先藏这些，例如平民手里打不出去的私账。没有就随便拿。</summary>
+        public Func<CardItem, bool> Unwanted;
         /// <summary>牌快没了就收回来重新表演。正式开局要关掉。</summary>
         public bool Refills = true;
         /// <summary>轮到自己时要打出的牌，由 RoundBot 给。打出去以后自己变回 null。</summary>
@@ -47,10 +49,15 @@ namespace Paws.Core
                 if (now < next[i]) continue; var side = (HandSide)i;
                 if (holding[i] != HandAction.None) { model.Release(side, holding[i], now); holding[i] = HandAction.None; next[i] = now + Range(IdleMin, IdleMax); continue; }
                 var action = Pick(); bool carry = action != HandAction.Smoke && !model.Carrying.HasValue && model.Hand.Count > 1 && random.NextDouble() < CarryOdds;
-                if (carry) { var c = model.Hand[random.Next(model.Hand.Count)]; if (model.BeginTouch(c.Id, side, now)) model.EndTouch(false, now); else carry = false; }
+                if (carry) { var c = Take(); if (model.BeginTouch(c.Id, side, now)) model.EndTouch(false, now); else carry = false; }
                 if (!model.Press(side, action, carry && model.Selected != null, now)) { next[i] = now + Range(0.2, 0.8); continue; }
                 holding[i] = action; next[i] = now + Hold(action);
             }
+        }
+
+        CardItem Take()
+        {
+            if (Unwanted != null) foreach (var c in model.Hand) if (Unwanted(c)) return c; return model.Hand[random.Next(model.Hand.Count)];
         }
 
         /// <summary>先空出手，再抽牌，停一下，甩到桌上。</summary>

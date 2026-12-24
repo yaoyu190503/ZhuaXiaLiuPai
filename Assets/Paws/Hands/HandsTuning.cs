@@ -25,7 +25,7 @@ namespace Paws.Hands
         /// <summary>牌扇最多张开多少，正好是 7 张的宽度。牌再多就排密一点，不会伸到手和手臂里去。</summary>
         public const float FanSpan = FanStep * (Paws.Core.HandTiming.StartingCards - 1);
         /// <summary>摸牌：先停多久（等指人的手放下），再用多久飞到手里；先飞到自己那一格上方多高、往自己这边让多少，再竖直滑下来。太低会穿过爪尖。</summary>
-        public const float DrawWait = 0.80f, DrawWaitTurn = 0.05f, DrawSeconds = 0.85f, DrawAbove = 0.165f, DrawNear = 0.012f;
+        public const float DrawWait = 0.80f, TakeWait = 0.25f, DrawWaitTurn = 0.05f, DrawSeconds = 0.85f, DrawAbove = 0.165f, DrawNear = 0.012f;
         /// <summary>走到几成时开始立起来（太早邻座会看到牌面）、几成时到牌扇上方并立好、几成时开始往下滑。</summary>
         public const float DrawTurnFrom = 0.30f, DrawOver = 0.70f, DrawDrop = 0.62f;
 

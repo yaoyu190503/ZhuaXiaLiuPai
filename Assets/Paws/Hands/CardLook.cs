@@ -38,6 +38,26 @@ namespace Paws.Hands
         /// <summary>这张身份牌是什么，现在才知道：换上正面。</summary>
         public static void TurnRole(Transform card, bool sheriff) { var art = CardArt.Role(sheriff); if (art == null) return; var r = card.GetComponent<MeshRenderer>(); var m = r.sharedMaterials; m[0] = PawsMat.Shining(art); r.sharedMaterials = m; }
 
+        /// <summary>给盖过章的私账贴一个红章，返回这个章。</summary>
+        public static GameObject Seal(Transform card)
+        {
+            var t = Prim.Node("Seal", card); t.localPosition = new Vector3(.006f, -.012f, -.0002f); t.localRotation = Quaternion.Euler(0, 0, 14); t.gameObject.AddComponent<MeshFilter>().sharedMesh = Square(.040f); if (sealTex == null) sealTex = PaintSeal(); if (sealMat == null) { sealMat = new Material(PawsMat.Clear(Color.white)) { name = "SealInk", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; sealMat.SetTexture("_BaseMap", sealTex); }
+            var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = sealMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; CardLabel.Ink(t); return t.gameObject;
+        }
+        static Mesh square; static Texture2D sealTex; static Material sealMat;
+        static Mesh Square(float w) { if (square != null) return square; float h = w / 2, z = -T / 2 - .0003f; return square = new Mesh { name = "Seal", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset, vertices = new[] { new Vector3(-h, -h, z), new Vector3(-h, h, z), new Vector3(h, h, z), new Vector3(h, -h, z) }, uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }, normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back }, triangles = new[] { 0, 1, 2, 0, 2, 3 } }; }
+        /// <summary>红圈，边上蹭掉一点墨，像真的章。</summary>
+        static Texture2D PaintSeal()
+        {
+            const int n = 128; var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Seal", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset, anisoLevel = 4, wrapMode = TextureWrapMode.Clamp }; var px = new Color[n * n]; var red = SealRed;
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                {
+                    float r = new Vector2(x - 63.5f, y - 63.5f).magnitude + 2.2f * (Mathf.PerlinNoise(x * .11f, y * .11f) - .5f), on = Mathf.Clamp01(r - 50) * Mathf.Clamp01(61 - r) + Mathf.Clamp01(r - 43) * Mathf.Clamp01(46.5f - r), fill = r < 52 ? .16f : 0, worn = Mathf.Clamp01((Mathf.PerlinNoise(x * .19f + 9, y * .19f + 4) - .18f) * 6); px[y * n + x] = new Color(red.r, red.g, red.b, Mathf.Max(fill, Mathf.Clamp01(on)) * Mathf.Lerp(.35f, 1, worn));
+                }
+            t.SetPixels(px); t.Apply(); return t;
+        }
+        internal static readonly Color SealRed = PawsMat.Hex("#B5261E");
+
         static Material Back() { var t = CardArt.Back(); return PawsMat.Textured(t != null ? t : backTex != null ? backTex : backTex = PaintBack()); }
 
         static Mesh Shape()
@@ -86,22 +106,24 @@ namespace Paws.Hands
     static class CardLabel
     {
         const int Px = 96; const float Lift = 0.0004f;
-        static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, CardFace> faces = new Dictionary<string, CardFace>();
-        static Material mat; static bool hooked, busy;
+        static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, CardFace?> faces = new Dictionary<string, CardFace?>();
+        static Material mat, red; static bool hooked, busy;
 
-        public static void Add(CardFace face, Transform card)
+        public static void Add(CardFace face, Transform card) => Print(face.ArtName, face, card, ref mat, PawsMat.Hex("#2A2036"));
+        /// <summary>章上的字。</summary>
+        public static void Ink(Transform seal) => Print("Seal", null, seal, ref red, CardLook.SealRed);
+        static void Print(string key, CardFace? face, Transform card, ref Material mat, Color color)
         {
             if (!hooked) { hooked = true; Font.textureRebuilt += f => { if (f != PawsFont.Bold || busy) return; busy = true; foreach (var k in new List<string>(meshes.Keys)) if (meshes[k] != null) Fill(meshes[k], faces[k]); busy = false; }; }
-            string key = face.ArtName; if (!meshes.TryGetValue(key, out var m) || m == null) { m = new Mesh { name = "Label_" + key, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; meshes[key] = m; faces[key] = face; bool was = busy; busy = true; Fill(m, face); busy = was; }
-            if (mat == null) mat = new Material(PawsMat.Clear(PawsMat.Hex("#2A2036"))) { name = "CardInk", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset };
+            if (!meshes.TryGetValue(key, out var m) || m == null) { m = new Mesh { name = "Label_" + key, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; meshes[key] = m; faces[key] = face; bool was = busy; busy = true; Fill(m, face); busy = was; }
+            if (mat == null) mat = new Material(PawsMat.Clear(color)) { name = "CardInk", hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset };
             mat.SetTexture("_BaseMap", PawsFont.Bold.material.mainTexture);
             var t = Prim.Node("Label", card); t.gameObject.AddComponent<MeshFilter>().sharedMesh = m; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        static void Fill(Mesh m, CardFace face)
+        static void Fill(Mesh m, CardFace? face)
         {
-            var font = PawsFont.Bold; string num = face.Number.ToString(), kind = CardCatalog.KindName(face.Kind);
-            font.RequestCharactersInTexture("常规私账响铃加单抽牌12345", Px);
+            var font = PawsFont.Bold; font.RequestCharactersInTexture("常规私账响铃加单抽牌12345准", Px);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); const float W = SeatMetrics.CardWidth, H = SeatMetrics.CardHeight, z = -SeatMetrics.CardThickness / 2 - Lift;
             void Put(string s, float cx, float cy, float size)   // 以 (cx,cy) 为中心写一行，size 是字高
             {
@@ -113,10 +135,10 @@ namespace Paws.Hands
                     uv.Add(i.uvBottomLeft); uv.Add(i.uvTopLeft); uv.Add(i.uvTopRight); uv.Add(i.uvBottomRight); tri.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 }); x += i.advance * k;
                 }
             }
-            Put(num, -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(kind, .004f, .002f, .027f);
+            if (face is CardFace f) { Put(f.Number.ToString(), -W / 2 + .0145f, H / 2 - .0165f, .026f); Put(CardCatalog.KindName(f.Kind), .004f, .002f, .027f); } else Put("准", 0, .0004f, .021f);
             var no = new Vector3[v.Count]; for (int i = 0; i < no.Length; i++) no[i] = Vector3.back;
             m.Clear(); m.SetVertices(v); m.SetNormals(no); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateBounds();
-            if (mat != null) mat.SetTexture("_BaseMap", font.material.mainTexture);
+            foreach (var ink in new[] { mat, red }) if (ink != null) ink.SetTexture("_BaseMap", font.material.mainTexture);
         }
     }
 }

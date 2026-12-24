@@ -16,6 +16,6 @@ namespace Paws.Core
         public static readonly CardItem Blank = new CardItem(0, default);
         public void Resize(int count) { while (cards.Count > count) cards.RemoveAt(cards.Count - 1); while (cards.Count < count) cards.Add(Blank); }
         /// <summary>还回来的牌塞到最底下。</summary>
-        public void Return(CardItem c) => cards.Insert(0, c);
+        public void Return(CardItem c) { c.Stamped = false; cards.Insert(0, c); }
     }
 }

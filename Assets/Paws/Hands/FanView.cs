@@ -8,11 +8,11 @@ namespace Paws.Hands
     /// <summary>一位玩家全部牌的位置：牌扇、夹在手里、飞行中、桌上。每张牌从头到尾是同一个物体。</summary>
     public sealed class FanView
     {
-        sealed class Item { public CardItem Card; public Transform T; public float Angle, Lift; public bool Placed; public Pose From, Pile; public float Fly = -1, Wait, Come = 1, Dim, Flash = 99; public Renderer Skin; public Material[] Own, Public; public GameObject Label; }
+        sealed class Item { public CardItem Card; public Transform T; public float Angle, Lift; public bool Placed; public Pose From, Pile; public float Fly = -1, Wait, Come = 1, Dim, Flash = 99; public Renderer Skin; public Material[] Own, Public; public GameObject Label, Seal; }
 
         readonly HandsModel model; readonly ICharacterRig rig; readonly Transform pile, deck, root; readonly bool local;
         readonly Dictionary<int, Item> items = new Dictionary<int, Item>();
-        int generation; Item raised; Vector3 raisedPos;
+        int generation, revision = -1; readonly Dictionary<int, Pose> coming = new Dictionary<int, Pose>(); Item raised; Vector3 raisedPos;
         /// <summary>鼠标指着的牌，0 表示没有。</summary>
         public int Hover;
         public Transform Root => root;
@@ -46,7 +46,18 @@ namespace Paws.Hands
         Item Of(CardItem c) { if (items.TryGetValue(c.Id, out var i)) { if (i.Card == c) return i; Toss(c.Id); } return Add(c); }
         void Toss(int id) { var t = items[id].T; t.gameObject.SetActive(false); t.SetParent(null, false); Kill(t.gameObject); items.Remove(id); }
         /// <summary>手里多了一张新摸的牌：先停在牌堆上，再飞过来。</summary>
-        void Welcome(CardItem c) { var i = Add(c); i.Come = 0; i.Wait = model.Rule != null && !model.Frozen ? HandsTuning.DrawWaitTurn : HandsTuning.DrawWait; i.From = new Pose(deck.position, Quaternion.LookRotation(Vector3.up, deck.forward)); }
+        void Welcome(CardItem c) { var i = Add(c); i.Come = 0; i.Wait = model.Rule != null && !model.Frozen ? HandsTuning.DrawWaitTurn : HandsTuning.DrawWait; i.From = new Pose(deck.position, Quaternion.LookRotation(Vector3.up, deck.forward)); if (coming.TryGetValue(c.Id, out var from)) { coming.Remove(c.Id); i.From = from; i.Wait = HandsTuning.TakeWait; } }
+        /// <summary>这张牌在哪里。没见过就当在牌扇中间。</summary>
+        public Pose WhereIs(int id) => items.TryGetValue(id, out var i) ? new Pose(i.T.position, i.T.rotation) : new Pose(root.position, root.rotation);
+        /// <summary>抽牌：这张从别人手里飞过来，不是从牌堆来。</summary>
+        public void Expect(int id, Pose from) { if (items.TryGetValue(id, out var i) && i.Fly < 0 && i.Come < 1) { i.Come = 0; i.From = from; i.Wait = HandsTuning.TakeWait; } else coming[id] = from; }
+        /// <summary>被别人抽走的牌，不再归自己。</summary>
+        void Part()
+        {
+            if (revision == model.Revision) return; revision = model.Revision; List<int> gone = null; foreach (var i in items.Values) if (i.Fly < 0 && !model.Has(i.Card)) (gone ??= new List<int>()).Add(i.Card.Id); if (gone != null) foreach (int id in gone) Toss(id);
+        }
+        /// <summary>盖过章的私账，牌面上看得到章。</summary>
+        static void Stamp(Item i) { if (i.Seal == null) { if (i.Card.Stamped) i.Seal = CardLook.Seal(i.T); } else if (i.Seal.activeSelf != i.Card.Stamped) i.Seal.SetActive(i.Card.Stamped); }
         /// <summary>开局先不发牌。</summary>
         public void HoldBack() { Undealt = true; foreach (var i in items.Values) i.Come = 0; }
         /// <summary>发牌：第 n 张等 first + n × each 秒，从牌堆飞过来。</summary>
@@ -73,7 +84,7 @@ namespace Paws.Hands
         {
             if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Come = 1; i.Placed = false; } Forget(); }
             foreach (var c in model.Hand) if (items.TryGetValue(c.Id, out var back) && back.Card == c && back.Fly >= 0) { back.T.SetParent(root, false); back.Fly = -1; back.Come = 1; back.Placed = false; }   // 联机：以为打出去了，房主说没打成，牌回到手里
-            Drop(); foreach (var c in model.Hand) if (!items.TryGetValue(c.Id, out var known) || known.Card != c) { if (known != null) Toss(c.Id); Welcome(c); }
+            Drop(); Part(); foreach (var c in model.Hand) if (!items.TryGetValue(c.Id, out var known) || known.Card != c) { if (known != null) Toss(c.Id); Welcome(c); }
             float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
             root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean - rig.Root.forward * TuckIn, pocket.position, p) + rig.Root.TransformDirection(0, -.02f, .05f) * (4 * p * (1 - p)); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
             var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, Mathf.Max(p, Ease(Gather))), R = HandsTuning.FanRadius, open = Mathf.Min(HandsTuning.FanStep, HandsTuning.FanSpan / Mathf.Max(1, hand.Count - 1)), tight = open / HandsTuning.FanStep;
@@ -83,7 +94,7 @@ namespace Paws.Hands
                 var i = items[hand[n].Id]; float angle = (n - (hand.Count - 1) / 2f) * open, lift = !local ? 0 : model.Selected == i.Card ? HandsTuning.SelectLift : (Hover == i.Card.Id ? HandsTuning.HoverLift : 0) + (Fits != null && Fits(i.Card) ? HandsTuning.FitLift : 0);
                 if (!i.Placed) { i.Angle = angle; i.Lift = lift; i.Placed = true; }
                 i.Angle = To(i.Angle, angle, HandsTuning.FanStep * dt / .16f); i.Lift = To(i.Lift, lift, HandsTuning.SelectLift * dt / HandsTuning.LiftSeconds);
-                i.T.gameObject.SetActive(!Undealt); if (local) Shade(i, Fits != null && !Fits(i.Card) ? 1 : 0, dt); Place(i, (n - (hand.Count - 1) / 2f) * tight * Mathf.Lerp(1, HandsTuning.PocketGap, p), spread, R, i.Lift); if (i.Come < 1 && !Undealt) Fetch(i, dt); if (i.Flash < HandsTuning.FlashSeconds) Rise(i, dt);
+                i.T.gameObject.SetActive(!Undealt); if (local) Stamp(i); if (local) Shade(i, Fits != null && !Fits(i.Card) ? 1 : 0, dt); Place(i, (n - (hand.Count - 1) / 2f) * tight * Mathf.Lerp(1, HandsTuning.PocketGap, p), spread, R, i.Lift); if (i.Come < 1 && !Undealt) Fetch(i, dt); if (i.Flash < HandsTuning.FlashSeconds) Rise(i, dt);
                 if (model.Selected == i.Card) { raised = i; raisedPos = i.T.localPosition; }
             }
             if (model.Selected == null) raised = null;
@@ -129,6 +140,7 @@ namespace Paws.Hands
         }
         void Land(Item i, float dt)
         {
+            Stamp(i);
             i.Fly = Mathf.Min(1, i.Fly + dt / HandsTuning.FlySeconds); float t = Mathf.Pow(i.Fly, HandsTuning.SlamPower), thick = Mathf.Min(HandsTuning.PileStep, HandsTuning.PileMax / Mathf.Max(1, pile.childCount));   // 越落越快，像甩到桌上；弃牌多了就压实一点，不会堆得太高
             i.T.SetPositionAndRotation(Vector3.Lerp(i.From.position, i.Pile.position + Vector3.up * (thick * (i.T.GetSiblingIndex() + 1)), t) + Vector3.up * (.10f * 4 * t * (1 - t)), Quaternion.Slerp(i.From.rotation, i.Pile.rotation, Ease(i.Fly * 1.15f)));
         }
@@ -151,7 +163,7 @@ namespace Paws.Hands
         /// </summary>
         public void ShowPublic(bool on)
         {
-            foreach (var i in items.Values) { bool cover = on && i.Fly < 0; i.Skin.sharedMaterials = cover ? i.Public : i.Own; if (i.Label != null) i.Label.SetActive(!cover); }
+            foreach (var i in items.Values) { bool cover = on && i.Fly < 0; i.Skin.sharedMaterials = cover ? i.Public : i.Own; if (i.Label != null) i.Label.SetActive(!cover); if (i.Seal != null) i.Seal.SetActive(!cover && i.Card.Stamped); }
             if (raised == null || raised.Fly >= 0 || model.Carrying.HasValue || model.Dragging || model.Flight != null) return;
             raised.T.localPosition = on ? raisedPos - raised.T.localRotation * Vector3.up * raised.Lift : raisedPos;
         }

@@ -91,11 +91,15 @@ namespace Paws.App
             }
         }
 
+        /// <summary>抓人以外的指人，例如打出抽牌的人在选谁。给座位号，返回指着几号座位，没有是 -1。</summary>
+        public System.Func<int, int> AlsoPoint;
+        Vector3 Chest(int seat) => RootOf(seat).TransformPoint(new Vector3(0, 1.10f, .06f));
+
         public void Advance(float dt)
         {
             if (blocked && !online) return; if (hands[Game.Sheriff].Performer != null) bot.Tick(dt); Game.Step(dt);
             bool down = Game.Phase == SheriffPhase.Verdict && (Game.Left * SheriffTiming.VerdictSeconds < .30f || (Game.Fined > 0 && Game.Clock > SheriffTiming.WrongHandDown));   // 恢复行动之前先把手放下；罚摸时早点放下，两手接牌
-            foreach (var h in hands) h.Value.PointAt = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? RootOf(Game.Aim).TransformPoint(new Vector3(0, 1.10f, .06f)) : (Vector3?)null;
+            foreach (var h in hands) { int at = h.Key == Game.Sheriff && Game.Aim >= 0 && !down ? Game.Aim : Game.Phase == SheriffPhase.Watching && AlsoPoint != null ? AlsoPoint(h.Key) : -1; h.Value.PointAt = at >= 0 ? Chest(at) : (Vector3?)null; }
         }
     }
 }

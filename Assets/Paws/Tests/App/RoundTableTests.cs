@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
 using Paws.App;
 using Paws.Core;
 using Paws.Hands;
@@ -57,16 +58,16 @@ namespace Paws.Tests.App
 
         [Test] public void DragCards_RightAndWrong()
         {
-            Sit(4); Open(0); Wait(1); var m = H(0).Model; var first = m.Hand.First(c => c.Face.Number == m.Hand[3].Face.Number); int slaps = d.Slaps; Drag(first); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(1, G.Turn, "轮到左手边那位"); Assert.AreEqual(1, t.Sheriff.Others[0]); Assert.AreEqual(first.Face.Number, G.Number); Wait(.6f); Assert.AreEqual(slaps + 1, d.Slaps, "落桌有一声");
+            Sit(4); Open(0); Wait(1); var m = H(0).Model; var first = m.Hand.First(c => c.Face.Kind == CardKind.Normal); int slaps = d.Slaps; Drag(first); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(1, G.Turn, "轮到左手边那位"); Assert.AreEqual(1, t.Sheriff.Others[0]); Assert.AreEqual(first.Face.Number, G.Number); Wait(.6f); Assert.AreEqual(slaps + 1, d.Slaps, "落桌有一声");
             Assert.AreSame(t.Table.PlayPile, CardOf(0, first).parent); Assert.AreSame(t.Table.SeatRoot(1), t.GetComponentsInChildren<Transform>().First(x => x.name == "TurnGlow").parent);
             Drag(m.Hand[0]); Assert.AreEqual(1, m.Played.Count, "没轮到，拖上去也退回来"); Assert.AreEqual(6, m.Hand.Count); Wait(1);
-            for (int i = 0; i < 60 && !(d.MyTurn && G.CanPlay(0) && G.Number > 0 && m.Hand.Any(c => !G.Fits(c.Face.Number))); i++) Auto(); Assert.IsTrue(d.MyTurn); Wait(1.5f); var bad = m.Hand.First(c => !G.Fits(c.Face.Number)); var good = m.Hand.First(c => G.Fits(c.Face.Number));
+            for (int i = 0; i < 60 && !(d.MyTurn && G.CanPlay(0) && G.Number > 0 && m.Hand.Any(c => !G.Fits(c.Face.Number)) && m.Hand.Any(c => c.Face.Kind == CardKind.Normal && G.Fits(0, c))); i++) Auto(); Assert.IsTrue(d.MyTurn); Wait(1.5f); var bad = m.Hand.First(c => !G.Fits(c.Face.Number) && G.MayPlay(0, c)); var good = m.Hand.First(c => c.Face.Kind == CardKind.Normal && G.Fits(0, c));
             Color Tint(CardItem c) { var b = new MaterialPropertyBlock(); H(0).Fan.Root.GetComponentsInChildren<MeshRenderer>().First(r => Vector3.Distance(r.transform.position, H(0).Fan.PoseOf(c).position) < 1e-4f).GetPropertyBlock(b); return b.isEmpty ? Color.white : b.GetColor("_BaseColor"); }
             Assert.Less(Tint(bad).r, .6f, "不能出的压暗"); Assert.AreEqual(1, Tint(good).r, .01f); int left = m.Hand.Count; Drag(bad); Assert.AreEqual(left, m.Hand.Count, "数字不挨着，退回手里"); StringAssert.Contains("只能接", m.TopText()); Assert.IsTrue(d.MyTurn); Wait(.6f); Tap(Key.E); Assert.AreEqual(left, m.Hand.Count, "有能出的不能摸"); Assert.IsTrue(Seen("Ask"));
             Drag(good); Assert.AreEqual(left - 1, m.Hand.Count); Assert.AreEqual(1, G.Turn);
         }
         /// <summary>轮到谁就替谁打一张或摸一张。</summary>
-        void Auto() { int s = G.Turn; var m = H(s).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null && m.Hand.Count > 1) m.PlayNow(c, m.Now); else if (c == null) G.Draw(s); Wait(.45f); for (int i = 0; i < 200 && G.Bell.On; i++) Wait(.1f); }
+        void Auto() { int s = G.Turn; var m = H(s).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(s, x)); if (c != null && m.Hand.Count > 1) m.PlayNow(c, m.Now); else if (c == null) G.Draw(s); Wait(.45f); for (int i = 0; i < 300 && G.Busy != null; i++) Wait(.1f); }
 
         [Test] public void NoMatch_ClickThePile([Values(0, 2)] int me)
         {
@@ -89,6 +90,39 @@ namespace Paws.Tests.App
                 Wait(BellTiming.ResultSeconds); Assert.IsFalse(Seen("BellBoard")); Assert.AreEqual(2, G.Turn); return;
             }
         }
+        /// <summary>开好一桌，from 号手里有这种牌，已经打出来了。</summary>
+        CardItem Trick(CardKind kind, int from, int me, int seats = 4)
+        {
+            for (int seed = 1; ; seed++) { Sit(seats, me, seed); Open(from); var m = H(from).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == kind); if (c == null) { Object.DestroyImmediate(t.gameObject); continue; } Wait(.5f); Assert.IsTrue(m.PlayNow(c, m.Now)); Wait(TrickTiming.Settle + .2f); return c; }
+        }
+        Text TextOf(string box) => d.GetComponentsInChildren<Transform>(true).First(q => q.name == box).GetComponentsInChildren<Text>(true).Last(x => x.text != "");
+        [Test] public void Extra_CardsFlyOutOneByOne()
+        {
+            Trick(CardKind.Extra, 1, 0); Assert.IsTrue(Seen("Trick")); Assert.IsFalse(Seen("TrickPeople")); Assert.IsFalse(Seen("Turn")); int mine = H(0).Model.Hand.Count; Wait(TrickTiming.ExtraFirst + TrickTiming.ExtraEach * 2 - .5f); Assert.AreEqual(mine + 1, H(0).Model.Hand.Count); Wait(1.4f); Assert.IsFalse(Seen("Trick")); Assert.AreEqual(2, G.Turn); Assert.IsTrue(Seen("Turn"));
+        }
+        [Test] public void Draw_ChooseWithTheMouse([Values(0, 2)] int me)
+        {
+            Trick(CardKind.Draw, me, me); Assert.IsTrue(d.View.Trick.Choosing); Assert.IsTrue(Seen("Trick")); Assert.IsTrue(Seen("TrickPeople")); Assert.IsFalse(Seen("TrickCards")); int who = t.Sheriff.Others[1]; Assert.IsTrue(t.Sheriff.View.OnScreen(who, out var mid, out _)); Vector2 at = t.Cam.Camera.ViewportToScreenPoint(mid);
+            Move(at, false); Assert.AreEqual(who, d.View.Trick.Hover); Wait(.4f); Assert.IsTrue(Seen("TrickRing")); Assert.IsTrue(H(me).PointAt.HasValue, "手也伸出去指着"); Assert.AreEqual(-1, G.Trick.Target); Move(at, true); Assert.AreEqual(who, G.Trick.Target); Move(at, false); Assert.IsFalse(Seen("TrickPeople"));
+            var c = H(me).Model.Hand[1]; var from = H(me).Fan.PoseOf(c).position; Assert.IsTrue(G.Pick(who, c.Id)); Frame(); Frame(); Assert.Less(Vector3.Distance(from, H(who).Fan.PoseOf(c).position), .03f, "从给牌的人手里起飞"); Assert.IsFalse(H(me).Fan.Root.GetComponentsInChildren<Transform>(true).Any(x => x.name == "Card_" + c.Face.ArtName && x.gameObject.activeInHierarchy && Vector3.Distance(x.position, from) < .02f && !H(me).Model.Hand.Any(y => y.Face.ArtName == c.Face.ArtName)), "自己牌扇里没有了");
+            StringAssert.Contains(c.Face.DisplayName, TextOf("Trick").text); Wait(1.4f); Assert.Less(Vector3.Distance(H(who).Fan.PoseOf(c).position, H(who).Fan.Root.position), .22f, "飞进他手里"); Wait(TrickTiming.ShowSeconds - 1.2f); Assert.IsFalse(Seen("Trick")); Assert.AreEqual(G.After(me), G.Turn);
+        }
+        [Test] public void Draw_PickFromTheRow([Values(false, true)] bool byKey)
+        {
+            Trick(CardKind.Draw, 1, 0); Assert.IsFalse(d.View.Trick.Choosing); Assert.IsFalse(Seen("TrickPeople"), "不是我出的，不用我选"); Assert.IsTrue(G.Choose(1, 0)); Wait(.3f); Assert.IsTrue(d.View.Trick.Picking); Assert.IsTrue(Seen("TrickCards")); var his = H(1).Model.Hand; var backs = d.GetComponentsInChildren<Transform>().Where(x => x.name.StartsWith("PickCard")).ToList(); Assert.AreEqual(his.Count, backs.Count); int had = H(0).Model.Hand.Count; var c = his[2];
+            if (byKey) Tap(Key.Digit3); else { Canvas.ForceUpdateCanvases(); var r = (RectTransform)backs[2]; var p = On(r.TransformPoint(r.rect.center)); Move(p, false); Assert.AreEqual(2, d.View.Trick.Hover); Move(p, true); Move(p, false); }
+            Assert.AreEqual(had + 1, H(0).Model.Hand.Count); Assert.AreSame(c, H(0).Model.Hand.Last()); Assert.IsFalse(Seen("TrickCards")); StringAssert.Contains(c.Face.DisplayName, TextOf("Trick").text); Wait(1.4f); Assert.Less(Vector3.Distance(H(0).Fan.PoseOf(c).position, H(0).Fan.Root.position), .22f);
+        }
+        /// <summary>平民的私账：压暗、拖不出去；只剩它时摸一张，牌面上多一个红章，就能打了。</summary>
+        [Test] public void Ledger_DimThenStamped()
+        {
+            for (int seed = 1; ; seed++)
+            {
+                Sit(4, 0, seed); Open(3); var m = H(0).Model; var c = m.Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Ledger); var open = H(3).Model.Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Normal && c != null && RoundGame.Beside(x.Face.Number, c.Face.Number)); if (open == null) { Object.DestroyImmediate(t.gameObject); continue; }
+                Assert.IsTrue(H(3).Model.PlayNow(open, H(3).Model.Now)); Wait(1.6f); Assert.IsTrue(d.MyTurn); int n = m.Hand.Count; Drag(c); Assert.AreEqual(n, m.Hand.Count); StringAssert.Contains("只有警长", m.TopText()); foreach (var x in m.Hand.ToList()) if (x != c) { m.Give(x); H(2).Model.Receive(x); } Wait(.4f);
+                StringAssert.Contains("盖章", TextOf("Ask").text); Tap(Key.E); Assert.IsTrue(c.Stamped); Wait(1.2f); Assert.IsTrue(CardOf(0, c).Find("Seal").gameObject.activeSelf); return;
+            }
+        }
         /// <summary>右上角的小画面：打出去的牌正着、占满大半，看得清是哪张。</summary>
         [Test] public void TopView_ShowsTheNewestCard([Values(0, 1, 2, 3)] int me)
         {
@@ -98,7 +132,7 @@ namespace Paws.Tests.App
         /// <summary>牌还在半空警长就吹哨：小画面收着的那几秒不算拍过，再出来还会把落好的牌拍清楚，拍够就停。</summary>
         [Test] public void TopView_FinishesFilmingAfterTheWhistle()
         {
-            Sit(4); Open(2); Wait(.3f); for (int i = 0; i < 8 && G.Table.Count < 2; i++) Auto(); Wait(2.5f); Assert.IsFalse(d.Top.Filming, "拍够就停，不多费电脑"); int n = G.Table.Count; for (int i = 0; i < 40 && G.Table.Count == n; i++) { int s = G.Turn; var c = H(s).Model.Hand.FirstOrDefault(x => G.Fits(x.Face.Number) && x.Face.Kind != CardKind.Bell); if (c != null) H(s).Model.PlayNow(c, H(s).Model.Now); else G.Draw(s); Wait(.05f); } Assert.Greater(G.Table.Count, n);
+            Sit(4); Open(2); Wait(.3f); for (int i = 0; i < 8 && G.Table.Count < 2; i++) Auto(); Wait(2.5f); Assert.IsFalse(d.Top.Filming, "拍够就停，不多费电脑"); int n = G.Table.Count; for (int i = 0; i < 40 && G.Table.Count == n; i++) { int s = G.Turn; var c = H(s).Model.Hand.FirstOrDefault(x => G.Fits(s, x) && x.Face.Kind == CardKind.Normal); if (c != null) H(s).Model.PlayNow(c, H(s).Model.Now); else G.Draw(s); Wait(.05f); } Assert.Greater(G.Table.Count, n);
             Assert.IsTrue(d.Top.Filming); Assert.IsTrue(t.Sheriff.Game.Blow(2)); Wait(.1f); Assert.IsFalse(d.Top.Filming); Wait(2.4f); t.Sheriff.Game.Accuse(1); Wait(SheriffTiming.VerdictSeconds + .2f); Assert.IsTrue(Seen("TopView")); Assert.IsTrue(d.Top.Filming, "接着拍"); Wait(2.2f); Assert.IsFalse(d.Top.Filming);
         }
 
@@ -117,7 +151,7 @@ namespace Paws.Tests.App
         /// <summary>全桌都是陪练在打，本人用规则代出，从头打到有人赢，再到结算。</summary>
         [Test] public void WholeGame_ToTheResult([Values(4, 6)] int seats)
         {
-            Sit(seats, 0, 11, true); int guard = 0; var backs = new HashSet<string>(); while (G.Phase != RoundPhase.Over && guard++ < 60 * 60 * 12) { if (G.Phase == RoundPhase.Roles && G.SlotOf(0) < 0) G.TakeAnyRole(0); if (d.MyTurn && G.Clock > .8f && !d.Paused) { var m = H(0).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(x.Face.Number)); if (c != null) m.PlayNow(c, m.Now); else G.Draw(0); } Frame(); }
+            Sit(seats, 0, 11, true); int guard = 0; var backs = new HashSet<string>(); while (G.Phase != RoundPhase.Over && guard++ < 60 * 60 * 12) { if (G.Phase == RoundPhase.Roles && G.SlotOf(0) < 0) G.TakeAnyRole(0); if (d.MyTurn && G.Clock > .8f && !d.Paused) { var m = H(0).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(0, x)); if (c != null) m.PlayNow(c, m.Now); else G.Draw(0); } if (d.View.Trick.Choosing) G.Choose(0, 1); if (d.View.Trick.Picking) G.Pick(0, G.Hands(G.Trick.From).Hand[0].Id); Frame(); }
             Assert.AreEqual(RoundPhase.Over, G.Phase); int all = t.Pile.Count + t.Hands.Sum(h => ((HandsController)h).Model.Total); Assert.AreEqual(80, all); Wait(.6f); Assert.IsTrue(Seen("Ribbon")); Assert.AreEqual(G.Table.Count, t.Table.PlayPile.childCount, "打出的牌都在桌上"); Assert.IsNull(result); foreach (Transform c in t.Table.PlayPile) Assert.Less(c.position.y, SeatMetrics.TableTop + .045f, "弃牌堆不会太高");
             Wait(1); Tap(Key.Space); Assert.IsNotNull(result, "按一下就去结算"); Assert.AreEqual(G.Winner == 0, result.Won); Assert.IsNotEmpty(result.Winner);
         }

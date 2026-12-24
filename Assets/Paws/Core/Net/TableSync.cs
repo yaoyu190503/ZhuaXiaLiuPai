@@ -82,6 +82,8 @@ namespace Paws.Core
                 case (int)RoundGame.Wish.Take: if (begun) round?.TakeRole(seat, arg); break;
                 case (int)RoundGame.Wish.Draw: if (sheriff.Phase == SheriffPhase.Watching && m.Touch == null && !m.Carrying.HasValue) round?.Draw(seat); break;
                 case (int)RoundGame.Wish.Slap: round?.Bell.Report(seat, arg); break;
+                case (int)RoundGame.Wish.Choose: round?.Choose(seat, arg); break;
+                case (int)RoundGame.Wish.Pick: round?.Pick(seat, arg); break;
                 case (int)SheriffGame.Wish.Blow: sheriff.Blow(seat, TableTiming.LateMost); break;
                 case (int)SheriffGame.Wish.Aim: if (seat == sheriff.Sheriff) sheriff.AimAt(arg); break;
                 case (int)SheriffGame.Wish.Accuse: if (seat == sheriff.Sheriff) sheriff.Accuse(arg); break;

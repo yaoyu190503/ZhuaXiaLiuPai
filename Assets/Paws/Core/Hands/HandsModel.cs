@@ -63,14 +63,14 @@ namespace Paws.Core
         readonly List<CardItem> hand = new List<CardItem>(), hidden = new List<CardItem>(), played = new List<CardItem>();
         readonly HandState[] hands = { new HandState(HandSide.Left), new HandState(HandSide.Right) };
         string notice = ""; double noticeUntil;
-        int smokes, emptyActs, returned;
+        int smokes, emptyActs, returned, given;
 
         public double Now { get; private set; }
         /// <summary>还属于自己的牌，包括正夹在手里做动作的那一张。</summary>
         public IReadOnlyList<CardItem> Hand => hand;
         public IReadOnlyList<CardItem> Hidden => hidden;
         public IReadOnlyList<CardItem> Played => played;
-        public int Total => dealt.Length + drawn.Count - returned;
+        public int Total => dealt.Length + drawn.Count - returned - given;
         /// <summary>选中的牌，只有本人知道。</summary>
         public CardItem Selected { get; private set; }
         /// <summary>哪只手正夹着牌。没有是 null。</summary>
@@ -131,12 +131,21 @@ namespace Paws.Core
             foreach (var c in drawn) source.Return(c); drawn.Clear();   // 摸来的还给牌堆，不然牌会越来越多
             hand.Clear(); hand.AddRange(dealt); hidden.Clear(); played.Clear();
             foreach (var h in hands) h.Clear(); Revision++; LastHiding = double.MinValue;
-            Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = returned = 0; Generation++;
+            Selected = Touch = Flight = null; Dragging = DropReady = false; Carrying = null; Pocket = 0; smokes = emptyActs = returned = given = 0; Generation++;
             Notify("点击手牌选中，拖到桌面出牌。按住 Shift 加动作键带牌", FirstNoticeSeconds);
         }
 
         /// <summary>从牌堆摸一张，放在牌扇最右边。被警长叫停时也能摸。牌堆空了返回 null。</summary>
         public CardItem Draw(DrawPile pile) { var c = pile.Take(); if (c == null) return null; source = pile; drawn.Add(c); hand.Add(c); Revision++; return c; }
+
+        /// <summary>这张牌还归这双手：在手里、藏好了，或者自己打在桌上的。</summary>
+        public bool Has(CardItem c) => hand.Contains(c) || hidden.Contains(c) || played.Contains(c);
+        /// <summary>抽牌：手里这张被别人抽走。盖过的章不带走。</summary>
+        public bool Give(CardItem c) { if (!hand.Remove(c)) return false; if (!drawn.Remove(c)) given++; if (Selected == c) Selected = null; c.Stamped = false; Revision++; return true; }
+        /// <summary>抽牌：从别人手里抽来一张，放在牌扇最右边。</summary>
+        public void Receive(CardItem c) { drawn.Add(c); hand.Add(c); Revision++; }
+        /// <summary>给手里这张私账盖章。</summary>
+        public void Stamp(CardItem c) { c.Stamped = true; Revision++; }
 
         /// <summary>桌上的弃牌收回去重洗时，把自己打出的那张交出去。</summary>
         public bool GiveBack(CardItem c) { if (!played.Remove(c)) return false; returned++; Revision++; return true; }
@@ -326,7 +335,7 @@ namespace Paws.Core
         public void Write(WireWriter w, bool owner)
         {
             w.Double(Now).Byte((Frozen ? 1 : 0) | (Dragging ? 2 : 0) | (FlightPlay ? 4 : 0) | (int)TouchSide << 3 | (int)FlightSide << 4).Byte(Carrying.HasValue ? (int)Carrying.Value + 1 : 0).Double(DragStart).Double(FlightStart);
-            w.Ids(hand, owner).Ids(hidden, owner).Ids(played, true).Ids(drawn, false).Short(smokes).Short(emptyActs).Short(returned).Byte(IdOf(Touch)).Byte(IdOf(Flight)).Byte(owner ? IdOf(Selected) : 0);
+            w.Ids(hand, owner).Ids(hidden, owner).Ids(played, true).Ids(drawn, false).Short(smokes).Short(emptyActs).Short(returned).Short(given).Byte(IdOf(Touch)).Byte(IdOf(Flight)).Byte(owner ? IdOf(Selected) : 0);
             foreach (var h in hands) { w.Byte((int)h.Action | (h.Playing ? 8 : 0) | (h.Carry ? 16 : 0) | (h.Hides ? 32 : 0) | (h.Settled ? 64 : 0) | (h.Stop.HasValue ? 128 : 0)).Byte(IdOf(h.Card)).Double(h.Start).Float(h.From); if (h.Stop.HasValue) w.Double(h.Stop.Value); }
         }
 
@@ -338,7 +347,7 @@ namespace Paws.Core
         {
             CardItem Card() { int id = r.Byte(); return id == 0 ? null : book.Get(id); }
             double at = r.Double(), shift = owner ? 0 : Now - at; if (owner) Now = at; int b = r.Byte(), c = r.Pick(2); Frozen = (b & 1) != 0; Dragging = (b & 2) != 0; FlightPlay = (b & 4) != 0; TouchSide = (HandSide)(b >> 3 & 1); FlightSide = (HandSide)(b >> 4 & 1); Carrying = c == 0 ? (HandSide?)null : (HandSide)(c - 1);
-            DragStart = r.Double() + shift; FlightStart = r.Double() + shift; book.Read(r, owner, hand); book.Read(r, owner, hidden); book.Read(r, true, played); book.Read(r, false, drawn); smokes = r.Short(); emptyActs = r.Short(); returned = r.Short(); Touch = Card(); Flight = Card(); Selected = Card();
+            DragStart = r.Double() + shift; FlightStart = r.Double() + shift; book.Read(r, owner, hand); book.Read(r, owner, hidden); book.Read(r, true, played); book.Read(r, false, drawn); smokes = r.Short(); emptyActs = r.Short(); returned = r.Short(); given = r.Short(); Touch = Card(); Flight = Card(); Selected = Card();
             foreach (var h in hands)
             {
                 int f = r.Byte(); if ((f & 7) > (int)HandAction.TouchNape) throw new WireException("没有这个动作"); h.Action = (HandAction)(f & 7); h.Playing = (f & 8) != 0; h.Carry = (f & 16) != 0; h.Hides = (f & 32) != 0; h.Settled = (f & 64) != 0;
@@ -400,7 +409,7 @@ namespace Paws.Core
             if (Now < noticeUntil) return notice;
             if (hand.Count == 0) return Rule != null ? "你的牌出完了" : "练习结束，按 R 重置";
             if (IsBusy(HandSide.Left) || IsBusy(HandSide.Right)) return "左手 " + PhaseText(HandSide.Left) + "　/　右手 " + PhaseText(HandSide.Right);
-            if (Selected != null) return "已选 " + Selected.Face.DisplayName + "　·　拖到桌面出牌，按住 Shift 加动作键带牌";
+            if (Selected != null) { string what = Selected.Stamped ? "盖过章了，能当普通牌打" : CardCatalog.Effect(Selected.Face.Kind); return "已选 " + Selected.Face.DisplayName + "　·　" + (what != "" ? what : "拖到桌面出牌，按住 Shift 加动作键带牌"); }
             return "点击一张牌选中，或直接向上拖动出牌";
         }
 

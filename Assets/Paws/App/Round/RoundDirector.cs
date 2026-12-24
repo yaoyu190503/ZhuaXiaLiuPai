@@ -36,7 +36,7 @@ namespace Paws.App
         /// <summary>陪练要不要自己打。截图时关掉。</summary>
         public bool AutoPlay = true;
         public int Me { get; private set; }
-        public bool MyTurn => Game.Phase == RoundPhase.Play && !Game.Bell.On && Game.Turn == Me;
+        public bool MyTurn => Game.Phase == RoundPhase.Play && Game.Busy == null && Game.Turn == Me;
         /// <summary>联机：房主还在等人摆好牌桌，先别开始。</summary>
         public Func<bool> Hold; public bool Waiting => Hold != null ? Hold() : Game.Held;
         /// <summary>警长正在吹哨、指人或判定，回合停住。</summary>
@@ -61,11 +61,11 @@ namespace Paws.App
         void Init(ITableView t, TableSession s, IEnumerable<HandsController> all, ISeatCamera cam, DrawPile stock, DrawPileView p, SheriffDirector sheriff, Action done)
         {
             table = t; pile = p; Sheriff = sheriff; finish = done; Me = s.LocalSeat; Cam = cam.Camera; foreach (var h in all) { hands[h.Setup.Seat] = h; h.Fan.HoldBack(); }
-            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
+            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); Game.SheriffNow = () => sheriff.Game.Sheriff; sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
             foreach (int seat in hands.Keys) AddBot(seat);
             speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide"); ding = Resources.Load<AudioClip>("Paws/TableBell"); slap = Resources.Load<AudioClip>("Paws/PawSlap");
             Roles = new RoleCards(Game, t, Me, Cam.transform); View = new RoundView(this); sheriff.View.DockTag();
-            Top = new TopView(Game, t, hands[Me].Setup.Rig.Seat(), View.Canvas); Game.Bell.Changed += Rang; Game.Bell.Slapped += Slapped; Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
+            Top = new TopView(Game, t, hands[Me].Setup.Rig.Seat(), View.Canvas); Game.Trick.Changed += Tricked; Sheriff.AlsoPoint = Beckon; Game.Bell.Changed += Rang; Game.Bell.Slapped += Slapped; Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
             foreach (var h in hands.Values) h.Advance(0); View.Changed(Game.Phase); Refresh(0);
         }
 
@@ -90,6 +90,22 @@ namespace Paws.App
         /// <summary>本人按了空格。没到时候就提醒一句。</summary>
         public bool Slap() { if (Game.Slap(Me) > 0) return true; if (Game.Bell.TimeOf(Me) < 0) View.Bell.Scold(); return false; }
 
+        // ---- 加单、抽牌 ----
+        void Tricked(TrickPhase p)
+        {
+            View.Trick.Changed(p); var t = Game.Trick; if (p == TrickPhase.Extra || p == TrickPhase.Choose) MusicPlayer.Duck(.55f, 1.2f); if (p == TrickPhase.Pick) Sound(false, 0, .6f); if (p != TrickPhase.Show || t.Card == 0) return;
+            hands[t.Target].Fan.Expect(t.Card, hands[t.From].Fan.WhereIs(t.Card)); Sound(false, .05f); Sound(false, HandsTuning.TakeWait + HandsTuning.DrawSeconds * .8f, .7f);   // 牌从他手里飞到另一位手里
+        }
+        /// <summary>选人时伸手指着谁：本人指着鼠标下的那位，选定以后一直指到牌被抽走。没有是 -1。</summary>
+        int Beckon(int seat) { var t = Game.Trick; if (seat != t.From) return -1; return t.Phase == TrickPhase.Pick ? t.Target : View.Trick.Choosing && seat == Me ? View.Trick.Hover : -1; }
+        void ReadTrick(Keyboard k, Mouse m, bool click)
+        {
+            var v = View.Trick; if (!v.Choosing && !v.Picking) return; int digit = -1; if (k != null) for (int i = 0; i < 9; i++) if (k[Key.Digit1 + i].wasPressedThisFrame || k[Key.Numpad1 + i].wasPressedThisFrame) digit = i;
+            if (m != null) v.Hover = v.At(m.position.ReadValue());
+            if (v.Choosing) { int who = digit >= 0 && digit < Sheriff.Others.Count ? Sheriff.Others[digit] : click ? v.Hover : -1; if (who >= 0) Game.Choose(Me, who); }
+            else { int card = v.CardAt(digit >= 0 ? digit : click ? v.Hover : -1); if (card > 0) Game.Pick(Me, card); }
+        }
+
         void OnDestroy() => Top?.Dispose();
         void Update() { Read(Keyboard.current, Mouse.current); Advance(Mathf.Min(Time.deltaTime, .1f)); }
         void LateUpdate() => Refresh(Time.deltaTime);
@@ -105,6 +121,7 @@ namespace Paws.App
                 if (k != null) for (int i = 0; i < Game.RoleCount; i++) if (k[Key.Digit1 + i].wasPressedThisFrame || k[Key.Numpad1 + i].wasPressedThisFrame) { Game.TakeRole(Me, i); return; }
             }
             else if (Game.Phase == RoundPhase.Play && Game.Bell.On) { if (k != null && k.spaceKey.wasPressedThisFrame) Slap(); }
+            else if (Game.Phase == RoundPhase.Play && Game.Trick.On && Game.Trick.Phase != TrickPhase.Extra) ReadTrick(k, m, click);
             else if (Game.Phase == RoundPhase.Play && !Paused)
             {
                 bool draw = k != null && k.eKey.wasPressedThisFrame; if (!draw && click) draw = OnPile(RayAt(m.position.ReadValue()));
@@ -126,7 +143,7 @@ namespace Paws.App
         }
         public void Refresh(float dt)
         {
-            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(c.Face.Number) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt); Top.Refresh(dt, Paused);
+            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(Me, c) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt); Top.Refresh(dt, Paused);
         }
         void Cues(AudioClip clip, float after, float volume, float pitch = 1) => cues.Add(new Cue { At = clock + after, Clip = clip, Volume = volume, Pitch = pitch });
         void Sound(bool isDown, float after, float volume = 1) => cues.Add(new Cue { At = clock + after, Down = isDown, Volume = volume, Pitch = .94f + .12f * (float)random.NextDouble() });
