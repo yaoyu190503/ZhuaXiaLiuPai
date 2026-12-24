@@ -4,12 +4,16 @@ using UnityEngine;
 
 namespace Paws.Characters
 {
+    /// <summary>会动的零件绑在哪几根骨头上。每个点怎么绑只看它在哪里，所以皮和毛会一起动。</summary>
+    public interface IBones { Matrix4x4[] Binds { get; } BoneWeight Of(Vector3 p); }
+
     /// <summary>
     /// 一只耳朵里的三节骨头。耳朵的网格按离耳根多远（0 到 1）绑到骨头上，毛按毛根的位置绑，所以毛跟着皮肤走。
     /// 骨头：0 是焊在头上的耳根，1 从耳根转，2 和 3 在中间和靠尖的地方转。
     /// </summary>
-    public sealed class EarBones
+    public sealed class EarBones : IBones
     {
+        public BoneWeight Of(Vector3 p) => Weigh(Along(p));
         public const float MidAt = .38f, EndAt = .70f; // 后两节从耳长的哪里开始
         /// <summary>两个转轴和耳尖，耳朵自己的坐标。</summary>
         public Vector3 Mid, End, Tip; public Func<Vector3, float> Along;
@@ -94,7 +98,7 @@ namespace Paws.Characters
             e.WasAt = at; e.WasTurn = turn; Bend(e, da * Sway, db * Sway);
         }
         /// <summary>弹簧把 x 拉向 goal。阻力只看相对快慢，所以匀速走时不会一直歪着。</summary>
-        static void Pull(ref Vector3 x, ref Vector3 v, Vector3 goal, ref Vector3 was, float k, float c, float h) { var g = (goal - was) / h; was = goal; v += ((goal - x) * k - (v - g) * c) * h; x += v * h; }
+        internal static void Pull(ref Vector3 x, ref Vector3 v, Vector3 goal, ref Vector3 was, float k, float c, float h) { var g = (goal - was) / h; was = goal; v += ((goal - x) * k - (v - g) * c) * h; x += v * h; }
         /// <summary>把 from 这根杆子的尖推开 d，要转多少。越推越硬，不超过 most 度。</summary>
         static Quaternion Lean(Vector3 from, Vector3 d, float most)
         {

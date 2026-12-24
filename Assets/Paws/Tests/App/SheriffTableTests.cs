@@ -71,7 +71,7 @@ namespace Paws.Tests.App
         }
         [Test] public void DrawPile_StandsClear([Values(4, 5, 6)] int seats)
         {
-            Sit(seats); var mine = t.PileView.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }); Assert.That(mine.min.y, Is.InRange(.7199f, .7215f), "落在桌面上"); Assert.Less(mine.size.y, .035f);
+            Sit(seats); var mine = t.PileView.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }); Assert.That(mine.min.y, Is.InRange(.7215f, .7245f), "落在圆垫上"); Assert.Less(mine.size.y, .035f);
             for (int i = 0; i < seats; i++) foreach (var r in t.Table.SeatRoot(i).GetComponentsInChildren<Renderer>().Where(r => r.transform.IsChildOf(t.Table.SeatRoot(i).Find("NamePlate")) || r.name.StartsWith("Star") || r.name == "Rim")) Assert.IsFalse(r.bounds.Intersects(mine), "挡住了铭牌：" + r.name);
         }
 

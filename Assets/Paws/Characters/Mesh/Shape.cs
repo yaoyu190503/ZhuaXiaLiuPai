@@ -21,8 +21,8 @@ namespace Paws.Characters
     {
         static readonly int Inks = Enum.GetValues(typeof(Ink)).Length;
         public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
-        /// <summary>会动的零件才有，见 EarBones。</summary>
-        public EarBones Bones;
+        /// <summary>会动的零件才有，见 EarBones 和 NoseBones。</summary>
+        public IBones Bones;
         /// <summary>另外几个姿势：每个点挪到哪。点的顺序和 V 一样，见 MouthLife。</summary>
         public List<Vector3[]> Poses;
         readonly List<int>[] tris = new List<int>[Inks];
@@ -218,6 +218,15 @@ namespace Paws.Characters
             N.Clear(); foreach (var v in V) N.Add(sum.TryGetValue(Q(v), out var n) && n != Vector3.zero ? n.normalized : Vector3.up);
         }
 
+        /// <summary>把会跟着 b 动的那一块切出来，剩下的还是死的。切口上的点一点都不动，所以看不出缝。</summary>
+        public Shape Cut(IBones b)
+        {
+            var part = new Shape { Bones = b }; var map = new int[V.Count]; var on = new bool[V.Count]; for (int i = 0; i < map.Length; i++) { map[i] = -1; on[i] = b.Of(V[i]).weight1 > 0; }
+            int At(int i) { if (map[i] < 0) { map[i] = part.V.Count; part.V.Add(V[i]); part.N.Add(N[i]); } return map[i]; }
+            for (int c = 0; c < Inks; c++) { var t = tris[c]; var keep = new List<int>(t.Count); for (int i = 0; i < t.Count; i += 3) if (on[t[i]] || on[t[i + 1]] || on[t[i + 2]]) for (int k = 0; k < 3; k++) part.tris[c].Add(At(t[i + k])); else for (int k = 0; k < 3; k++) keep.Add(t[i + k]); tris[c] = keep; }
+            return part;
+        }
+
         /// <summary>变成 Mesh。inks 按子网格顺序列出用到的颜色。</summary>
         public Mesh ToMesh(string name, out Ink[] inks)
         {
@@ -229,7 +238,7 @@ namespace Paws.Characters
                 for (int i = 0; i < t.Length; i++) { int k = t[i]; if (map[k] < 0) { map[k] = v.Count; v.Add(V[k]); n.Add(N[k]); } t[i] = map[k]; }
             }
             var m = new Mesh { name = name, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.SetVertices(v); m.SetNormals(n); m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateBounds(); if (Bones != null) { m.boneWeights = v.ConvertAll(p => EarBones.Weigh(Bones.Along(p))).ToArray(); m.bindposes = Bones.Binds; }
+            m.SetVertices(v); m.SetNormals(n); m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i); m.RecalculateBounds(); if (Bones != null) { m.boneWeights = v.ConvertAll(p => Bones.Of(p)).ToArray(); m.bindposes = Bones.Binds; }
             if (Poses != null) for (int p = 0; p < Poses.Count; p++) { var d = new Vector3[v.Count]; for (int i = 0; i < map.Length; i++) if (map[i] >= 0) d[map[i]] = Poses[p][i] - V[i]; m.AddBlendShapeFrame("pose" + p, 100, d, null, null); } inks = used.ToArray(); return m;
         }
     }

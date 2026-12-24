@@ -37,7 +37,7 @@ namespace Paws.App
         {
             if (s != null) session = s;
             Table = PawsFactories.Table(transform, session.SeatCount);
-            var deal = session.Deal; var deck = deal == null ? Shuffled(session.Seed) : null;   // 联机时牌已经由房主发好了
+            PileStand.Create(Table, session.LocalSeat); var deal = session.Deal; var deck = deal == null ? Shuffled(session.Seed) : null;   // 联机时牌已经由房主发好了
             if (Application.isPlaying) foreach (var p in session.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 几只一起在后台算，比一只一只等快得多
             foreach (var p in session.Players.OrderBy(x => x.Seat))
             {

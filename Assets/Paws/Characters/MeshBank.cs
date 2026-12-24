@@ -12,7 +12,7 @@ namespace Paws.Characters
     /// </summary>
     public static class MeshBank
     {
-        const int Spare = 20; // 没人用的定制网格最多留几份（头、头上的毛、两只耳朵和耳朵的毛、眼镜、换了衣服的身子和身上的毛各算一份）
+        const int Spare = 26; // 没人用的定制网格最多留几份（头、鼻头、头上的毛、两只耳朵和耳朵的毛、眼镜、换了衣服的身子和身上的毛各算一份）
         sealed class Entry { public Mesh Mesh; public Ink[] Inks = new Ink[0]; public bool Keep, Bald; public int Users, Stamp; }
         static readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>(); static readonly Dictionary<string, Task<object>> brewing = new Dictionary<string, Task<object>>(); static int clock;
 

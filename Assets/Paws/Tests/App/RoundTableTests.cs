@@ -123,23 +123,23 @@ namespace Paws.Tests.App
                 StringAssert.Contains("盖章", TextOf("Ask").text); Tap(Key.E); Assert.IsTrue(c.Stamped); Wait(1.2f); Assert.IsTrue(CardOf(0, c).Find("Seal").gameObject.activeSelf); return;
             }
         }
-        /// <summary>右上角的小画面：打出去的牌正着、占满大半，看得清是哪张。</summary>
-        [Test] public void TopView_ShowsTheNewestCard([Values(0, 1, 2, 3)] int me)
+        /// <summary>打出的牌立在自己右前方的牌架上：不管坐哪里，最上面那张都正着、够大、没歪到看不清，也不挡别人的手和自己的牌。</summary>
+        [Test] public void Stand_ShowsTheNewestCardToMe([Values(4, 5, 6)] int seats, [Values(0, 2)] int me)
         {
-            Sit(4, me); Open(2); Wait(.3f); Assert.IsFalse(Seen("TopView"), "桌上还没牌，不用看"); for (int i = 0; i < 6; i++) { int played = G.Table.Count; Auto(); if (G.Table.Count == played) continue; Assert.IsTrue(Seen("TopView")); Assert.AreSame(G.Table.Last(), d.Top.Card); var card = t.Table.PlayPile.GetChild(t.Table.PlayPile.childCount - 1); var c = d.Top.Lens; var mid = c.WorldToViewportPoint(card.position); Assert.That(mid.x, Is.InRange(.35f, .65f)); Assert.That(mid.y, Is.InRange(.35f, .65f)); var up = c.WorldToViewportPoint(card.position + card.up * SeatMetrics.CardHeight / 2) - mid; Assert.Greater(up.y, .3f, "牌是正着的"); Assert.Less(Mathf.Abs(up.x), .03f); Assert.Greater(Vector3.Angle(c.transform.forward, Vector3.up), 179, "从正上方往下看"); }
-            Assert.IsTrue(t.Sheriff.Game.Blow(2)); Wait(.1f); Assert.IsFalse(Seen("TopView"), "抓人时收起来，别挡住人"); t.Sheriff.Game.Step(2); t.Sheriff.Game.Accuse(1); Wait(SheriffTiming.VerdictSeconds + .2f); Assert.IsTrue(Seen("TopView"), "判完再出来");
+            Sit(seats, me); Open(1); Wait(.3f); var cam = t.Cam.Camera; Vector2 V(Vector3 w) => cam.WorldToViewportPoint(w); int seen = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                int played = G.Table.Count; Auto(); if (G.Table.Count == played) continue; seen++; Wait(.3f); var top = t.Table.PlayPile.GetChild(t.Table.PlayPile.childCount - 1); Assert.AreEqual("Card_" + G.Table.Last().Face.ArtName, top.name); Vector3 X = new Vector3(SeatMetrics.CardWidth / 2, 0, 0), Y = new Vector3(0, SeatMetrics.CardHeight / 2, 0);
+                var mid = V(top.position); var right = V(top.TransformPoint(X)); var up = V(top.TransformPoint(Y)); Assert.Greater(right.x - mid.x, .045f, "够大，字是正着的"); Assert.Greater(up.y - mid.y, .09f); Assert.Less(Mathf.Abs(up.x - mid.x), .03f, "没歪"); Assert.Less(Vector3.Angle(top.forward, top.position - cam.transform.position), 32, "基本朝着我");
+                foreach (var sx in new[] { -1, 1 }) foreach (var sy in new[] { -1, 1 }) { var p = V(top.TransformPoint(X * sx + Y * sy)); Assert.That(p.x, Is.InRange(.02f, .98f)); Assert.That(p.y, Is.InRange(.02f, .98f)); }
+                var box = Rect.MinMaxRect(mid.x - (right.x - mid.x), mid.y - (up.y - mid.y), right.x, up.y); foreach (int s in G.Seats) if (s != me) Assert.IsFalse(box.Contains(V(H(s).Fan.Root.position)), "挡住座位 " + s + " 的手了"); foreach (var c in H(me).Model.Hand) Assert.IsFalse(box.Contains(V(H(me).Fan.PoseOf(c).position)), "和自己的牌叠在一起了");
+            }
+            Assert.Greater(seen, 3);
         }
-        /// <summary>牌还在半空警长就吹哨：小画面收着的那几秒不算拍过，再出来还会把落好的牌拍清楚，拍够就停。</summary>
-        [Test] public void TopView_FinishesFilmingAfterTheWhistle()
-        {
-            Sit(4); Open(2); Wait(.3f); for (int i = 0; i < 8 && G.Table.Count < 2; i++) Auto(); Wait(2.5f); Assert.IsFalse(d.Top.Filming, "拍够就停，不多费电脑"); int n = G.Table.Count; for (int i = 0; i < 40 && G.Table.Count == n; i++) { int s = G.Turn; var c = H(s).Model.Hand.FirstOrDefault(x => G.Fits(s, x) && x.Face.Kind == CardKind.Normal); if (c != null) H(s).Model.PlayNow(c, H(s).Model.Now); else G.Draw(s); Wait(.05f); } Assert.Greater(G.Table.Count, n);
-            Assert.IsTrue(d.Top.Filming); Assert.IsTrue(t.Sheriff.Game.Blow(2)); Wait(.1f); Assert.IsFalse(d.Top.Filming); Wait(2.4f); t.Sheriff.Game.Accuse(1); Wait(SheriffTiming.VerdictSeconds + .2f); Assert.IsTrue(Seen("TopView")); Assert.IsTrue(d.Top.Filming, "接着拍"); Wait(2.2f); Assert.IsFalse(d.Top.Filming);
-        }
-
         [Test] public void OthersCards_StayHidden_UntilPlayed()
         {
             Sit(4); Open(2); Wait(.5f); var c = H(2).Model.Hand[2]; Assert.IsFalse(H(2).Fan.Root.GetComponentsInChildren<Transform>().Any(x => x.name.StartsWith("Card_")), "没打出来的连名字都不带牌面"); Assert.IsTrue(H(2).Model.PlayNow(c, H(2).Model.Now)); Wait(.6f);
-            var shown = t.Table.PlayPile.GetChild(t.Table.PlayPile.childCount - 1); Assert.AreEqual("Card_" + c.Face.ArtName, shown.name); Assert.AreSame(CardArt.Front(c.Face), shown.GetComponent<MeshRenderer>().sharedMaterials[0].GetTexture("_BaseMap")); Assert.Less(Vector3.Angle(shown.forward, Vector3.down), 1, "正面朝上");
+            var shown = t.Table.PlayPile.GetChild(t.Table.PlayPile.childCount - 1); Assert.AreEqual("Card_" + c.Face.ArtName, shown.name); Assert.AreSame(CardArt.Front(c.Face), shown.GetComponent<MeshRenderer>().sharedMaterials[0].GetTexture("_BaseMap")); Assert.Less(Vector3.Angle(shown.forward, -t.Table.PlayPile.up), 1, "正面朝外");
         }
 
         [Test] public void Menu_And_Whistle_StopTheClock()
@@ -152,7 +152,7 @@ namespace Paws.Tests.App
         [Test] public void WholeGame_ToTheResult([Values(4, 6)] int seats)
         {
             Sit(seats, 0, 11, true); int guard = 0; var backs = new HashSet<string>(); while (G.Phase != RoundPhase.Over && guard++ < 60 * 60 * 12) { if (G.Phase == RoundPhase.Roles && G.SlotOf(0) < 0) G.TakeAnyRole(0); if (d.MyTurn && G.Clock > .8f && !d.Paused) { var m = H(0).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(0, x)); if (c != null) m.PlayNow(c, m.Now); else G.Draw(0); } if (d.View.Trick.Choosing) G.Choose(0, 1); if (d.View.Trick.Picking) G.Pick(0, G.Hands(G.Trick.From).Hand[0].Id); Frame(); }
-            Assert.AreEqual(RoundPhase.Over, G.Phase); int all = t.Pile.Count + t.Hands.Sum(h => ((HandsController)h).Model.Total); Assert.AreEqual(80, all); Wait(.6f); Assert.IsTrue(Seen("Ribbon")); Assert.AreEqual(G.Table.Count, t.Table.PlayPile.childCount, "打出的牌都在桌上"); Assert.IsNull(result); foreach (Transform c in t.Table.PlayPile) Assert.Less(c.position.y, SeatMetrics.TableTop + .045f, "弃牌堆不会太高");
+            Assert.AreEqual(RoundPhase.Over, G.Phase); int all = t.Pile.Count + t.Hands.Sum(h => ((HandsController)h).Model.Total); Assert.AreEqual(80, all); Wait(.6f); Assert.IsTrue(Seen("Ribbon")); Assert.AreEqual(G.Table.Count, t.Table.PlayPile.childCount, "打出的牌都在桌上"); Assert.IsNull(result); foreach (Transform c in t.Table.PlayPile) Assert.Less(c.localPosition.y * t.Table.PlayPile.localScale.y, .045f, "弃牌堆不会太厚");
             Wait(1); Tap(Key.Space); Assert.IsNotNull(result, "按一下就去结算"); Assert.AreEqual(G.Winner == 0, result.Won); Assert.IsNotEmpty(result.Winner);
         }
     }

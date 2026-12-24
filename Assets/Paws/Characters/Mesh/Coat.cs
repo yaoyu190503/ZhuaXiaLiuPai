@@ -151,10 +151,20 @@ namespace Paws.Characters
         static ulong Half(Vector4 a) => Mathf.FloatToHalf(a.x) | (ulong)Mathf.FloatToHalf(a.y) << 16 | (ulong)Mathf.FloatToHalf(a.z) << 32 | (ulong)Mathf.FloatToHalf(a.w) << 48;
 
         // 会动的零件上的毛：每根毛整根跟着毛根走。后台就算好，做网格时不用再等
-        EarBones bones; BoneWeight[] tied;
-        public Coat Tie(EarBones b)
+        IBones bones; BoneWeight[] tied;
+        public Coat Tie(IBones b)
         {
-            bones = b; tied = new BoneWeight[v.Count]; var known = new Dictionary<Vector3, BoneWeight>(); for (int i = 0; i < tied.Length; i++) { Vector3 p = root[i]; if (!known.TryGetValue(p, out var w)) known[p] = w = EarBones.Weigh(b.Along(p)); tied[i] = w; } return this;
+            bones = b; tied = new BoneWeight[v.Count]; var known = new Dictionary<Vector3, BoneWeight>(); for (int i = 0; i < tied.Length; i++) { Vector3 p = root[i]; if (!known.TryGetValue(p, out var w)) known[p] = w = b.Of(p); tied[i] = w; } return this;
+        }
+
+        /// <summary>把毛根长在会动的那一块上的毛切出来，剩下的重新排紧。几乎不动的那一圈不算，省一点电脑。</summary>
+        public Coat Cut(IBones b)
+        {
+            var part = new Coat(0); var on = new bool[v.Count]; var known = new Dictionary<Vector3, bool>(); for (int i = 0; i < on.Length; i++) { Vector3 p = root[i]; if (!known.TryGetValue(p, out var yes)) known[p] = yes = b.Of(p).weight1 > .05f; on[i] = yes; }
+            var rest = new Coat(0); int[] a = new int[on.Length], z = new int[on.Length]; for (int i = 0; i < a.Length; i++) a[i] = z[i] = -1;
+            int Move(Coat to, int[] map, int i) { if (map[i] < 0) { map[i] = to.v.Count; to.v.Add(v[i]); to.n.Add(n[i]); to.tan.Add(tan[i]); to.root.Add(root[i]); to.info.Add(info[i]); } return map[i]; }
+            for (int c = 0; c < Inks; c++) { var t = tris[c]; for (int i = 0; i < t.Count; i += 3) { bool mine = on[t[i]] || on[t[i + 1]] || on[t[i + 2]]; for (int k = 0; k < 3; k++) (mine ? part : rest).tris[c].Add(Move(mine ? part : rest, mine ? a : z, t[i + k])); } }
+            void Take<T>(List<T> to, List<T> from) { to.Clear(); to.AddRange(from); to.TrimExcess(); } Take(v, rest.v); Take(n, rest.n); Take(tan, rest.tan); Take(root, rest.root); Take(info, rest.info); for (int c = 0; c < Inks; c++) tris[c] = rest.tris[c]; return part.Tie(b);
         }
 
         public Mesh ToMesh(string name, out Ink[] inks)

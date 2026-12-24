@@ -48,9 +48,14 @@ namespace Paws.Characters
         }
         Vector3 Face(float x, float y) => Field.Hit(new Vector3(x, y, .6f), Vector3.back);
 
-        public Shape Build() { lock (this) return Sculpt(); }
+        public Shape Build() { lock (this) { var s = Sculpt(); snout = s.Cut(Nose); return s; } }
+        /// <summary>鼻头和周围一圈，能自己晃，见 NoseLife。做头的时候顺便切下来的，切过一次就拿走。</summary>
+        public Shape BuildSnout() { lock (this) { var s = snout ?? Sculpt().Cut(Nose); snout = null; return s; } }
+        public Coat BuildSnoutCoat(int quality = 2) { lock (this) { var c = snoutFur != null && snoutQuality == quality ? snoutFur : Grow(quality).Cut(Nose); snoutFur = null; return c; } }
+        Shape snout; Coat snoutFur; int snoutQuality; NoseBones nose;
+        public NoseBones Nose { get { if (nose != null) return nose; var m = Plan.Muzzle; var at = Face(0, m.NoseY); float size = Mathf.Clamp(m.Nose.x > 0 ? m.Nose.x : .034f * Plan.NoseScale, .017f, .048f); return nose = new NoseBones { Tip = at, Pivot = at + Vector3.back * size * .8f, Size = size, Far = Mathf.Min(size + .050f, .082f) }; } }
         /// <summary>整个头的毛。眼睛、鼻子、嘴和眉毛周围的毛短，表情不会被盖住；从鼻尖往后倒，两颊的往下垂。</summary>
-        public Coat BuildCoat(int quality = 2) { lock (this) return Grow(quality); }
+        public Coat BuildCoat(int quality = 2) { lock (this) { var c = Grow(quality); snoutFur = c.Cut(Nose); snoutQuality = quality; return c; } }
 
         Shape Sculpt()
         {
@@ -134,7 +139,7 @@ namespace Paws.Characters
         {
             if (Plan.Muzzle.Mouth == null) return null; lock (this)
             {
-                var shut = Gape(.02f, 0); var wide = Gape(1, 0); var round = Gape(1, 1); wide.Poses = new List<Vector3[]> { wide.V.ToArray(), round.V.ToArray() }; for (int i = 0; i < wide.V.Count; i++) wide.V[i] = shut.V[i]; return wide;
+                var shut = Gape(.02f, 0); var wide = Gape(1, 0); wide.Bones = Nose; var round = Gape(1, 1); wide.Poses = new List<Vector3[]> { wide.V.ToArray(), round.V.ToArray() }; for (int i = 0; i < wide.V.Count; i++) wide.V[i] = shut.V[i]; return wide;
             }
         }
         /// <summary>open 0 到 1 是张多大，round 1 是嘴收圆。不管填什么，点的个数和顺序都一样，才能互相变过去。</summary>
@@ -175,7 +180,7 @@ namespace Paws.Characters
         /// <summary>耳朵的皮。带着骨头，网格会按离耳根多远绑好。</summary>
         public Shape BuildEar(int side)
         {
-            var e = EarOf(side); var s = Ear(e, out var along); if (side < 0) s = s.Mirrored(); var at = s.V.ToArray(); s.Bones = EarJoints(side); s.Bones.Along = Nearest; return s;
+            var e = EarOf(side); var s = Ear(e, out var along); if (side < 0) s = s.Mirrored(); var at = s.V.ToArray(); var b = EarJoints(side); b.Along = Nearest; s.Bones = b; return s;
             float Nearest(Vector3 p) { float best = 1e9f, got = 0; for (int i = 0; i < at.Length; i++) { float x = at[i].x - p.x, y = at[i].y - p.y, z = at[i].z - p.z, d = x * x + y * y + z * z; if (d < best) { best = d; got = along[i]; } } return got; }
         }
         /// <summary>耳朵的毛：背面一层短绒，有的耳朵里和耳尖有一绺长毛。</summary>

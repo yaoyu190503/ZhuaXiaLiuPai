@@ -28,7 +28,7 @@ namespace Paws.App
         public RoleCards(RoundGame g, ITableView t, int seat, Transform viewer)
         {
             game = g; table = t; me = seat; eye = viewer; root = Prim.Node("RoleCards", t.Root);
-            for (int i = 0; i < g.RoleCount; i++) cards.Add(new Card { T = CardLook.MakeRole(!g.Follows && g.IsSheriffCard(i), root), Pos = t.PlayPile.position + Vector3.up * .01f, Size = .2f }); Refresh(0);
+            for (int i = 0; i < g.RoleCount; i++) cards.Add(new Card { T = CardLook.MakeRole(!g.Follows && g.IsSheriffCard(i), root), Pos = t.Root.TransformPoint(SeatMetrics.DrawPile) + Vector3.up * .01f, Size = .2f }); Refresh(0);
         }
 
         /// <summary>第 slot 张排在哪里。眼睛的位置取座位的标准位置，鼠标转头时牌不跟着晃。</summary>
@@ -41,7 +41,7 @@ namespace Paws.App
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i]; int who = game.TakenBy(i); if (who < 0 && clock < i * Stagger) continue; c.Hover = Mathf.MoveTowards(c.Hover, who < 0 && Hover == i ? 1 : 0, dt / .10f);
-                Vector3 to = leave ? table.PlayPile.position : who < 0 ? Home(i) + Vector3.up * (HoverLift * c.Hover) : table.SeatRoot(who).TransformPoint(who == me ? Mine : Theirs); float size = leave ? 0 : who < 0 ? Mathf.Lerp(1, HoverScale, c.Hover) : who == me ? MineScale : TheirScale;
+                Vector3 to = leave ? table.Root.TransformPoint(SeatMetrics.DrawPile) : who < 0 ? Home(i) + Vector3.up * (HoverLift * c.Hover) : table.SeatRoot(who).TransformPoint(who == me ? Mine : Theirs); float size = leave ? 0 : who < 0 ? Mathf.Lerp(1, HoverScale, c.Hover) : who == me ? MineScale : TheirScale;
                 c.Pos = Vector3.Lerp(c.Pos, to, k); c.Size = Mathf.Lerp(c.Size, size, leave ? k * 1.4f : k); c.Flip = Mathf.MoveTowards(c.Flip, open ? 1 : 0, dt / FlipSeconds);
                 float turn = c.Flip * c.Flip * (3 - 2 * c.Flip); var look = Quaternion.LookRotation(c.Pos - eye.position); c.T.SetPositionAndRotation(c.Pos + Vector3.up * (.03f * Mathf.Sin(turn * Mathf.PI)), look * Quaternion.Euler(0, 180 * (1 - turn), 0)); c.T.localScale = Vector3.one * Mathf.Max(.001f, c.Size);
             }

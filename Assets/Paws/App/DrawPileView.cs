@@ -5,12 +5,12 @@ using Paws.Shared;
 
 namespace Paws.App
 {
-    /// <summary>桌上的牌堆：一叠背面朝上的牌，摸走一张就矮一点。放在桌铃旁边的空位。</summary>
+    /// <summary>桌上的牌堆：一叠背面朝上的牌，摸走一张就矮一点。放在桌子正中的圆垫上。</summary>
     public sealed class DrawPileView : MonoBehaviour
     {
         // ---- 可调 ----
         /// <summary>斜着放多少度。位置在 SeatMetrics.DrawPile。</summary>
-        const float Turn = 14f;
+        const float Turn = 5f;
         /// <summary>每张看上去多厚；几张算一沓，沓和沓之间稍微错开。</summary>
         const float PerCard = .0006f; const int Bunch = 9;
 

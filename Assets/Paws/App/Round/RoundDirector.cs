@@ -28,8 +28,6 @@ namespace Paws.App
         public RoundGame Game { get; private set; }
         public RoundView View { get; private set; }
         public RoleCards Roles { get; private set; }
-        /// <summary>右上角从正上方看桌面的小画面。</summary>
-        public TopView Top { get; private set; }
         public Transform TableRoot => table.Root;
         public SheriffDirector Sheriff { get; private set; }
         public Camera Cam { get; private set; }
@@ -65,7 +63,7 @@ namespace Paws.App
             foreach (int seat in hands.Keys) AddBot(seat);
             speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide"); ding = Resources.Load<AudioClip>("Paws/TableBell"); slap = Resources.Load<AudioClip>("Paws/PawSlap");
             Roles = new RoleCards(Game, t, Me, Cam.transform); View = new RoundView(this); sheriff.View.DockTag();
-            Top = new TopView(Game, t, hands[Me].Setup.Rig.Seat(), View.Canvas); Game.Trick.Changed += Tricked; Sheriff.AlsoPoint = Beckon; Game.Bell.Changed += Rang; Game.Bell.Slapped += Slapped; Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
+            Game.Trick.Changed += Tricked; Sheriff.AlsoPoint = Beckon; Game.Bell.Changed += Rang; Game.Bell.Slapped += Slapped; Game.Changed += Changed; Game.RoleTaken += (_, __) => Sound(false, .02f, .8f); Game.TurnBegan += seat => { table.SetTurn(seat); View.TurnBegan(seat); }; Game.Played += (_, __) => Sound(true, HandsTuning.FlySeconds * .9f); Game.Drew += (_, c) => { if (c != null) Sound(false, HandsTuning.DrawWaitTurn); }; Game.Reshuffled += () => { for (int i = 0; i < 4; i++) Sound(false, .10f * i, .8f); };
             foreach (var h in hands.Values) h.Advance(0); View.Changed(Game.Phase); Refresh(0);
         }
 
@@ -106,7 +104,6 @@ namespace Paws.App
             else { int card = v.CardAt(digit >= 0 ? digit : click ? v.Hover : -1); if (card > 0) Game.Pick(Me, card); }
         }
 
-        void OnDestroy() => Top?.Dispose();
         void Update() { Read(Keyboard.current, Mouse.current); Advance(Mathf.Min(Time.deltaTime, .1f)); }
         void LateUpdate() => Refresh(Time.deltaTime);
 
@@ -143,7 +140,7 @@ namespace Paws.App
         }
         public void Refresh(float dt)
         {
-            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(Me, c) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt); Top.Refresh(dt, Paused);
+            var fan = hands[Me].Fan; bool mine = MyTurn; if (mine != (fan.Fits != null)) fan.Fits = mine ? c => Game.Fits(Me, c) : (Func<CardItem, bool>)null; if (!blocked || online) Roles.Refresh(dt); View.Refresh(dt);
         }
         void Cues(AudioClip clip, float after, float volume, float pitch = 1) => cues.Add(new Cue { At = clock + after, Clip = clip, Volume = volume, Pitch = pitch });
         void Sound(bool isDown, float after, float volume = 1) => cues.Add(new Cue { At = clock + after, Down = isDown, Volume = volume, Pitch = .94f + .12f * (float)random.NextDouble() });

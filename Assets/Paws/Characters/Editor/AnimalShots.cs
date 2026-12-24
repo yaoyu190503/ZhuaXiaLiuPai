@@ -167,6 +167,20 @@ namespace Paws.Characters.Editor
         [PawsShot("ears_a", Width = 1920, Height = 1380)] static Camera EarsA() => EarRow("fox", "rabbit", "goat", "pig");
         [PawsShot("ears_b", Width = 1920, Height = 1380)] static Camera EarsB() => EarRow("lynx", "cat", "bear", "wolf");
 
+        /// <summary>同一只的鼻子：平常、头刚从左边甩过来、刚从右边甩过来、点头、嗅一下。</summary>
+        static Camera NoseRow(params string[] ids)
+        {
+            var o = new Vector3(0, 1.2f, 0); Lamp(o + new Vector3(1.6f, 1.8f, 3.4f), o, new Color(1, .94f, .86f), 22, 80).range = 14; Lamp(o + new Vector3(-2.6f, .6f, 3f), o, new Color(.72f, .82f, 1f), 8, 80, false).range = 14;
+            for (int row = 0; row < ids.Length; row++) for (int i = 0; i < 5; i++)
+            {
+                var seat = new GameObject("Seat").transform; seat.position = new Vector3((2 - i) * .42f, (ids.Length - 1 - row) * .40f, 0); var r = PawsFactories.Characters.Create(ids[row], seat, 0, new AnimalLook { Neck = "bare" }); var e = r.Root.GetComponentInChildren<NoseLife>(); foreach (var m in r.Root.GetComponentsInChildren<Renderer>()) if (!m.transform.IsChildOf(r.Head)) m.enabled = false;
+                var face = Quaternion.Euler(0, 24, 0); var from = i == 1 ? new Vector3(0, -60, 0) : i == 2 ? new Vector3(0, 60, 0) : i == 3 ? new Vector3(-38, 0, 0) : Vector3.zero; r.Head.localRotation = face * Quaternion.Euler(from); for (int k = 0; k < 10; k++) e.Advance(1 / 60f, false); if (i == 4) e.Sniff(); for (int k = 1; k <= (i == 4 ? 5 : 12); k++) { r.Head.localRotation = face * Quaternion.Euler(from * (1 - Mathf.Clamp01(k / 11f))); e.Advance(1 / 60f, i == 4); }
+            }
+            float mid = 1.22f + (ids.Length - 1) * .20f; return Cam(new Vector3(0, mid, 9f), new Vector3(0, mid, 0), ids.Length * 2.6f);
+        }
+        [PawsShot("nose_a", Width = 1920, Height = 1380)] static Camera NoseA() => NoseRow("fox", "bear", "pig", "otter");
+        [PawsShot("nose_b", Width = 1920, Height = 1380)] static Camera NoseB() => NoseRow("cat", "frog", "capybara", "hedgehog");
+
         /// <summary>同一只的嘴：闭着、小声、大声、收圆、侧面看大声。</summary>
         static Camera MouthRow(params string[] ids)
         {

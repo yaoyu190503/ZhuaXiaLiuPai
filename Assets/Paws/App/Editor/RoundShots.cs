@@ -25,7 +25,7 @@ namespace Paws.App.Editor
         {
             int s = G(t).Turn; var m = H(t, s).Model; var c = m.Hand.FirstOrDefault(x => G(t).Fits(s, x) && (number == 0 || x.Face.Number == number)); bool did = c != null && m.PlayNow(c, m.Now); if (!did) G(t).Draw(s); Run(t, wait); while (G(t).Busy != null) Run(t, .2f); return did;
         }
-        static Camera Cam(TableScene t) { t.Round.Refresh(0); if (t.Round.Top.Shown) t.Round.Top.Shoot(); return t.Cam.Camera; }
+        static Camera Cam(TableScene t) { t.Round.Refresh(0); return t.Cam.Camera; }
         /// <summary>打到响铃牌落桌。from 是谁打的，-1 随便；后面自己推进时间。</summary>
         static TableScene Rung(int seats, int from, int me = 0)
         {

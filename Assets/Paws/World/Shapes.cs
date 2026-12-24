@@ -9,7 +9,7 @@ namespace Paws.World
     /// 生成圆润的白模网格：沿一圈轮廓，把一条侧面曲线转出来。轮廓是圆就得到圆盘、灯罩、瓶子，是圆角矩形就得到方盘、椅垫、柜子。
     /// 同名网格只生成一次，反复换人数不会越积越多。
     /// </summary>
-    static class Shapes
+    public static class Shapes
     {
         /// <summary>轮廓上的一点：中心加上朝外的方向，再乘以侧面曲线给的距离。</summary>
         public struct Rim { public Vector2 C, N; }

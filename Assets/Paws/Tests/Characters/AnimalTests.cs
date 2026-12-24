@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -73,7 +74,7 @@ namespace Paws.Tests.Characters
         /// <summary>头壳加两只耳朵，头部坐标。</summary>
         static Mesh Skull(ICharacterRig r)
         {
-            var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, hideFlags = HideFlags.HideAndDontSave }; var all = r.Head.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Shell" || f.name == "Ear").SelectMany(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Select(i => new CombineInstance { mesh = f.sharedMesh, subMeshIndex = i, transform = r.Head.worldToLocalMatrix * f.transform.localToWorldMatrix })).ToArray(); m.CombineMeshes(all); return m;
+            var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, hideFlags = HideFlags.HideAndDontSave }; var all = r.Head.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Shell" || f.name == "Snout" || f.name == "Ear").SelectMany(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Select(i => new CombineInstance { mesh = f.sharedMesh, subMeshIndex = i, transform = r.Head.worldToLocalMatrix * f.transform.localToWorldMatrix })).ToArray(); m.CombineMeshes(all); return m;
         }
         /// <summary>手摸后颈时牌在头后面露出多少：从 4–6 人桌的每个别人眼睛往牌上打 35 条线，数没被头挡住的。取所有人的平均。</summary>
         static float NapeCardSeen(ICharacterRig r, HandSide side)
@@ -126,7 +127,7 @@ namespace Paws.Tests.Characters
         }
         [Test] public void CustomHeads_AreFreed()
         {
-            for (int i = 0; i < 14; i++) { var r = Dressed("fox", new AnimalLook { Eyes = .8f + i % 10 * .05f, Nose = i < 10 ? 1 : 1.2f, Glasses = "round" }); UnityEngine.Object.DestroyImmediate(r.Root.gameObject); } Assert.Less(MeshBank.CustomCount, 32, "来回拖滑条不能越攒越多");
+            for (int i = 0; i < 14; i++) { var r = Dressed("fox", new AnimalLook { Eyes = .8f + i % 10 * .05f, Nose = i < 10 ? 1 : 1.2f, Glasses = "round" }); UnityEngine.Object.DestroyImmediate(r.Root.gameObject); } Assert.Less(MeshBank.CustomCount, 40, "来回拖滑条不能越攒越多");
         }
         /// <summary>每只动物轮着穿三件，九件都有人穿：手和胳膊一样长、身子不变胖、口袋前面没有毛盖住牌、袖子里不长毛。</summary>
         [Test] public void Outfits_FitEveryAnimal([ValueSource(nameof(Ids))] string id)
@@ -156,6 +157,23 @@ namespace Paws.Tests.Characters
             var rig = Make(id); Assert.AreEqual(2, rig.Root.GetComponentInChildren<EarLife>().Count); float a = Shake(60, out float still, out float after, out int swings), slow = Shake(30, out _, out _, out _), fast = Shake(144, out _, out _, out _);
             Debug.Log($"PAWS ears {id} 甩头歪 {a:F1} 度（30 帧 {slow:F1}，144 帧 {fast:F1}），停下后又晃 {swings} 下"); Assert.Less(still, .1f, "不动时要停在原位"); Assert.Greater(a, 5, "看不出在晃"); Assert.Less(a, 62, "甩得太过"); Assert.GreaterOrEqual(swings, 1, "停下后要再晃一下"); Assert.Less(after, 1.2f, "两秒后要停下"); Assert.Less(Mathf.Abs(slow - fast), a * .25f, "画面快慢不该影响");
         }
+        /// <summary>鼻头和耳朵一样：头一转先落在后面，再弹回来晃几下，两秒后停住；快慢不看帧数；切口两边对得上，不会裂开。</summary>
+        [Test] public void Nose_WobblesWhenHeadTurns([ValueSource(nameof(Ids))] string id)
+        {
+            float Shake(float fps, out float still, out float after, out int swings)
+            {
+                var r = Make(id); var e = r.Root.GetComponentInChildren<NoseLife>(); float dt = 1 / fps, most = 0, was = 0, rise = 0; after = 0; swings = 0; for (float t = 0; t < .5f; t += dt) e.Advance(dt, false); still = e.Off;
+                for (float t = 0; t < 2.6f; t += dt) { r.Head.localRotation = Quaternion.Euler(0, 55 * Mathf.SmoothStep(0, 1, t / .22f), 0); e.Advance(dt, false); float b = e.Off; most = Mathf.Max(most, b); if (t > .24f && b < was && rise > 0 && was > .0008f) swings++; rise = b - was; was = b; if (t > 2.3f) after = Mathf.Max(after, b); }
+                UnityEngine.Object.DestroyImmediate(r.Root.gameObject); return most;
+            }
+            float a = Shake(60, out float still, out float after, out int swings), slow = Shake(30, out _, out _, out _), fast = Shake(144, out _, out _, out _); var rig = Make(id); var nose = rig.Root.GetComponentInChildren<NoseLife>(); float size = nose.Size;
+            Debug.Log($"PAWS nose {id} 甩头偏 {a * 1000:F1} 毫米（鼻子半宽 {size * 1000:F0}），停下后又晃 {swings} 下"); Assert.Less(still, .0002f); Assert.Greater(a, size * .35f, "看不出在晃"); Assert.Less(a, size * .7f, "甩得太过"); Assert.GreaterOrEqual(swings, 2); Assert.Less(after, size * .1f, "两秒后要停下"); Assert.Less(Mathf.Abs(slow - fast), a * .25f);
+            // 自己会嗅，一分钟好几次，嗅完回原位
+            int sniffs = 0; bool up = false; for (int i = 0; i < 3600; i++) { nose.Advance(1 / 60f); bool now = nose.Off > size * .12f; if (now && !up) sniffs++; up = now; } Assert.That(sniffs, Is.InRange(8, 90)); 
+            // 骨头：鼻头整块动，外圈的点一点不动，而且每个外圈的点在头壳上都有同一个点
+            var skins = rig.Head.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.name == "Snout" || x.transform.parent.name == "Snout").ToList(); Assert.IsTrue(skins.Any(x => x.name == "Snout")); int points = 0; foreach (var f in skins) { var m = f.sharedMesh; points += m.vertexCount; Assert.AreEqual(2, m.bindposes.Length); Assert.AreEqual(m.vertexCount, m.boneWeights.Length); Assert.IsTrue(m.boneWeights.Any(w => w.weight1 > .95f)); } Debug.Log("PAWS nose " + id + " 跟着晃的点 " + points); Assert.Less(points, 40000, "太多了会拖慢电脑");
+            var skin = skins.First(x => x.name == "Snout").sharedMesh; var shell = new HashSet<Vector3Int>(rig.Head.Find("Shell").GetComponent<MeshFilter>().sharedMesh.vertices.Select(p => Vector3Int.RoundToInt(p * 20000))); var v = skin.vertices; var b4 = skin.boneWeights; int rim = Enumerable.Range(0, v.Length).Count(i => shell.Contains(Vector3Int.RoundToInt(v[i] * 20000))); Assert.Greater(rim, 12); Assert.IsTrue(Enumerable.Range(0, v.Length).Where(i => shell.Contains(Vector3Int.RoundToInt(v[i] * 20000))).All(i => b4[i].weight1 == 0), "接缝要焊住");
+        }
         /// <summary>闭着时完全不显示；有声音就张开，越响越大，停了就合上；快慢不看帧数；张开的地方在脸外面，不会被埋住。</summary>
         [Test] public void Mouth_OpensWithTheVoice([ValueSource(nameof(Ids))] string id)
         {
@@ -172,7 +190,7 @@ namespace Paws.Tests.Characters
             for (int i = 0; i < frames; i++) { e.Advance(1 / 60f); bool l = e.Bent(0) > 3, x = e.Bent(1) > 3; if (l && !was) moves++; was = l; if (l != x) alone++; most = Mathf.Max(most, e.Bent(0)); }
             Assert.Greater(moves, 5, "一分钟动几下"); Assert.Greater(alone, 60, "两只耳朵要各动各的"); Assert.Less(most, 62); r.Head.localRotation = Quaternion.identity; for (int i = 0; i < 240; i++) e.Advance(1 / 60f, false);
             seat.transform.position += Vector3.right * 3; e.Advance(1 / 60f, false); Assert.Less(e.Bent(0), 62, "换座位"); Debug.Log("PAWS ears " + id + " 一分钟动 " + moves + " 下，最多歪 " + most.ToString("F0") + " 度");
-            foreach (var f in r.Head.GetComponentsInChildren<SkinnedMeshRenderer>().Where(x => x.name != "Talk")) { var m = f.sharedMesh; Assert.AreEqual(4, m.bindposes.Length); Assert.AreEqual(m.vertexCount, m.boneWeights.Length); var w = m.boneWeights; var v = m.vertices; Assert.IsTrue(Enumerable.Range(0, v.Length).Where(i => v[i].y < -.002f && v[i].z < .012f && f.name == "Ear").All(i => w[i].boneIndex0 == 0 && w[i].weight0 > .98f), "耳根要焊住"); }
+            foreach (var f in r.Head.GetComponentsInChildren<SkinnedMeshRenderer>().Where(x => x.name == "Ear" || x.transform.parent.name == "Ear")) { var m = f.sharedMesh; Assert.AreEqual(4, m.bindposes.Length); Assert.AreEqual(m.vertexCount, m.boneWeights.Length); var w = m.boneWeights; var v = m.vertices; Assert.IsTrue(Enumerable.Range(0, v.Length).Where(i => v[i].y < -.002f && v[i].z < .012f && f.name == "Ear").All(i => w[i].boneIndex0 == 0 && w[i].weight0 > .98f), "耳根要焊住"); }
         }
         /// <summary>会眨眼、眨完一定睁开；眼珠一直在动又不翻白眼；有人要它看时多半看着那个人。</summary>
         [Test] public void Eyes_BlinkAndLookAround([ValueSource(nameof(Ids))] string id)
