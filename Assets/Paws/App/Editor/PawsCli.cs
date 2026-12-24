@@ -35,7 +35,9 @@ namespace Paws.App.Editor
             rp.supportsHDR = true; rp.msaaSampleCount = 4; rp.shadowDistance = 9; rp.maxAdditionalLightsCount = 8;
             var so = new SerializedObject(rp);
             void B(string p, bool v) { var q = so.FindProperty(p); if (q != null) q.boolValue = v; else Debug.LogWarning("PAWS 没有这个设置 " + p); }
-            B("m_AdditionalLightShadowsSupported", true); B("m_SoftShadowsSupported", true); so.ApplyModifiedProperties(); EditorUtility.SetDirty(rp);
+            B("m_AdditionalLightShadowsSupported", true); B("m_SoftShadowsSupported", true); void I(string p, int v) { var q = so.FindProperty(p); if (q != null) q.intValue = v; else Debug.LogWarning("PAWS 没有这个设置 " + p); }
+            I("m_AdditionalLightsShadowmapResolution", 4096); I("m_AdditionalLightsShadowResolutionTierHigh", 2048);   // 吊灯照出来的手影和牌影要清楚
+            so.ApplyModifiedProperties(); EditorUtility.SetDirty(rp);
             GraphicsSettings.defaultRenderPipeline = rp; QualitySettings.renderPipeline = rp;
             Material M(string n, Action<Material> f)
             {

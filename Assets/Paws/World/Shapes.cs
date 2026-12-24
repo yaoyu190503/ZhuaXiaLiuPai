@@ -42,12 +42,12 @@ namespace Paws.World
         /// <summary>侧面曲线。每个点是（离中心，高度，圆角大小），从底下往上画，外面在右边。</summary>
         public static Vector2[] Side(params Vector3[] p)
         {
-            const int Steps = 5; var o = new List<Vector2>();
+            var o = new List<Vector2>();
             for (int i = 0; i < p.Length; i++)
             {
                 Vector2 v = p[i]; if (i == 0 || i == p.Length - 1 || p[i].z <= 0) { o.Add(v); continue; }
-                Vector2 a = p[i - 1], b = p[i + 1]; a = v + Vector2.ClampMagnitude(a - v, Mathf.Min(p[i].z, (a - v).magnitude * .49f)); b = v + Vector2.ClampMagnitude(b - v, Mathf.Min(p[i].z, (b - v).magnitude * .49f));
-                for (int s = 0; s <= Steps; s++) { float t = (float)s / Steps; o.Add(Vector2.Lerp(Vector2.Lerp(a, v, t), Vector2.Lerp(v, b, t), t)); }
+                int steps = p[i].z < .005f ? 2 : p[i].z < .015f ? 3 : 5; Vector2 a = p[i - 1], b = p[i + 1]; a = v + Vector2.ClampMagnitude(a - v, Mathf.Min(p[i].z, (a - v).magnitude * .49f)); b = v + Vector2.ClampMagnitude(b - v, Mathf.Min(p[i].z, (b - v).magnitude * .49f));
+                for (int s = 0; s <= steps; s++) { float t = (float)s / steps; o.Add(Vector2.Lerp(Vector2.Lerp(a, v, t), Vector2.Lerp(v, b, t), t)); }
             }
             return o.ToArray();
         }
@@ -90,7 +90,7 @@ namespace Paws.World
 
         /// <summary>圆角方块，底面在 y=0。</summary>
         public static Mesh Block(float w, float h, float d, float corner, float bevel) => Cached($"Block{w:F3},{h:F3},{d:F3},{corner:F3},{bevel:F3}", () =>
-            Loft(RoundRect(w, d, corner), Side(new Vector3(corner - bevel, 0), new Vector3(corner, 0, bevel), new Vector3(corner, h, bevel), new Vector3(corner - bevel, h))));
+            Loft(RoundRect(w, d, corner, corner < .025f ? 2 : corner < .06f ? 4 : 6), Side(new Vector3(corner - bevel, 0), new Vector3(corner, 0, bevel), new Vector3(corner, h, bevel), new Vector3(corner - bevel, h))));
 
         /// <summary>回转体，按圆形转出来。</summary>
         public static Mesh Turned(string key, int seg, bool capBottom, bool capTop, params Vector3[] side) => Cached("Turned" + key, () => Loft(Circle(seg), Side(side), capBottom, capTop));
@@ -102,6 +102,30 @@ namespace Paws.World
             m.uv = tile > 0 ? new[] { new Vector2(-x, -z) / tile, new Vector2(-x, z) / tile, new Vector2(x, z) / tile, new Vector2(x, -z) / tile } : new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
             m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateNormals(); m.RecalculateBounds(); return m;
         });
+
+        /// <summary>
+        /// 把 root 下面不会动的零件按材质焊成几块，少很多次绘制。key 相同就共用同一份网格，所以同一个 key 的零件和顺序必须一样。
+        /// 会动的东西（雨、要转向的铭牌）先别放进来，或者焊完再加。
+        /// </summary>
+        public static void Weld(string key, Transform root)
+        {
+            var groups = new List<(Material mat, UnityEngine.Rendering.ShadowCastingMode shadow, int layer, List<MeshFilter> parts)>();
+            foreach (var f in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if (f.GetComponent<RainDrift>() != null) continue; var r = f.GetComponent<MeshRenderer>(); int i = groups.FindIndex(x => x.mat == r.sharedMaterial && x.shadow == r.shadowCastingMode && x.layer == f.gameObject.layer);
+                if (i < 0) { i = groups.Count; groups.Add((r.sharedMaterial, r.shadowCastingMode, f.gameObject.layer, new List<MeshFilter>())); } groups[i].parts.Add(f);
+            }
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var g = groups[i]; var mesh = Cached("Weld" + key + i, () =>
+                {
+                    var c = new CombineInstance[g.parts.Count]; for (int k = 0; k < c.Length; k++) c[k] = new CombineInstance { mesh = g.parts[k].sharedMesh, transform = root.worldToLocalMatrix * g.parts[k].transform.localToWorldMatrix };
+                    var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.CombineMeshes(c, true, true); m.RecalculateBounds(); return m;
+                });
+                foreach (var f in g.parts) if (f.transform.childCount == 0) UnityEngine.Object.DestroyImmediate(f.gameObject); else { UnityEngine.Object.DestroyImmediate(f.GetComponent<MeshRenderer>()); UnityEngine.Object.DestroyImmediate(f); }
+                Put("Weld" + i, root, mesh, g.mat, shadow: g.shadow == UnityEngine.Rendering.ShadowCastingMode.On).gameObject.layer = g.layer;
+            }
+        }
 
         public static Transform Put(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos = default, Quaternion? rot = null, bool shadow = true)
         {

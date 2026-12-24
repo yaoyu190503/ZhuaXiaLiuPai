@@ -33,10 +33,11 @@ namespace Paws.App
                 bool me = p.Seat == session.LocalSeat; rig.SetFirstPerson(me);
                 if (me) Cam = PawsFactories.SeatCamera != null ? PawsFactories.SeatCamera(rig) : FallbackCamera.Create(rig);
             }
+            var players = session.Players.OrderBy(x => x.Seat).ToList();   // 和 Rigs 同序；座位号可以不连续（空椅子）
             for (int i = 0; i < Rigs.Count; i++)
             {
-                var cards = deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards);
-                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = i, IsLocal = i == session.LocalSeat, Cards = cards, Camera = i == session.LocalSeat ? Cam.Camera : null }));
+                var cards = deck.GetRange(i * HandTiming.StartingCards, HandTiming.StartingCards); bool me = players[i].Seat == session.LocalSeat;
+                if (PawsFactories.Hands != null) Hands.Add(PawsFactories.Hands(new HandsSetup { Rig = Rigs[i], Table = Table, Seat = players[i].Seat, IsLocal = me, Cards = cards, Camera = me ? Cam.Camera : null }));
             }
         }
 

@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Paws.Core;
+
+namespace Paws.Flow
+{
+    /// <summary>运行时的壳：画布、键盘、换场景、分辨率和画质。换场景时不销毁。</summary>
+    public sealed class FlowRunner : MonoBehaviour
+    {
+        static FlowRunner self; FlowApp app; Camera bootCamera; bool typing, freed, restore, wasVisible; CursorLockMode wasLocked;
+
+        public static FlowApp Ensure()
+        {
+            if (self != null) return self.app;
+            var g = new GameObject("Flow"); DontDestroyOnLoad(g); self = g.AddComponent<FlowRunner>(); self.Init(); return self.app;
+        }
+
+        void Init()
+        {
+            var c = MakeCanvas(transform); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 100;
+            var s = c.gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(FlowStyle.W, FlowStyle.H); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); var ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
+            // 启动场景里没有镜头，这里放一个只负责清屏
+            bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
+            app = new FlowApp(c, new FlowStore(SaveFolder()), new LocalRoomService()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
+            SceneManager.sceneLoaded += (sc, _) => { if (bootCamera != null) bootCamera.gameObject.SetActive(sc.name == PawsScenes.Boot); };
+            bootCamera.gameObject.SetActive(SceneManager.GetActiveScene().name == PawsScenes.Boot);
+        }
+
+        /// <summary>平时存在系统给的存档目录；自动走流程时存到别处，不碰玩家的存档。</summary>
+        string SaveFolder()
+        {
+#if DEVELOPMENT_BUILD
+            string test = FlowSelfTest.Folder(); if (test != null) { gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
+#endif
+            return Application.persistentDataPath;
+        }
+
+        public static Canvas MakeCanvas(Transform parent)
+        {
+            var c = new GameObject("FlowCanvas", typeof(RectTransform)).AddComponent<Canvas>(); c.transform.SetParent(parent, false); c.gameObject.AddComponent<GraphicRaycaster>();
+            c.additionalShaderChannels = AdditionalCanvasShaderChannels.None; return c;
+        }
+
+        void Update()
+        {
+            var k = Keyboard.current; var m = Mouse.current; bool now = false; var ev = EventSystem.current;
+            if (ev != null && ev.currentSelectedGameObject != null) { var f = ev.currentSelectedGameObject.GetComponent<InputField>(); now = f != null && f.isFocused; }
+            if (k != null)
+            {
+                if (k.tabKey.wasPressedThisFrame) app.MoveFocus(k.shiftKey.isPressed ? -1 : 1);
+                else if (!now && (k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) && (app.Page != null || app.DialogOpen))
+                { PawsButton.SetKeyboardMode(true); if (ev != null && ev.currentSelectedGameObject == null) app.MoveFocus(1); }
+                // 正在打字时，Esc 只退出输入框，不离开这一页
+                if (k.escapeKey.wasPressedThisFrame) { if (now || typing) { if (ev != null) ev.SetSelectedGameObject(null); } else app.Escape(); }
+            }
+            if (m != null && (m.leftButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 9)) PawsButton.SetKeyboardMode(false);
+            typing = now; app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null);
+        }
+
+        /// <summary>菜单只画到每秒 60 帧左右，省电也安静；牌桌上不限制。</summary>
+        void Pace()
+        {
+            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.AtTable ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
+        }
+
+        /// <summary>有菜单页面时放出鼠标；从牌桌上打开的，关掉后还原成牌桌原来的样子。</summary>
+        void FreeCursor(bool free)
+        {
+            if (free == freed) return; freed = free;
+            if (free) { restore = app.AtTable; if (restore) { wasLocked = Cursor.lockState; wasVisible = Cursor.visible; } Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            else if (restore) { Cursor.lockState = wasLocked; Cursor.visible = wasVisible; }
+        }
+
+        /// <summary>让分辨率和画质生效。编辑器里不动，免得把工程设置改掉。</summary>
+        static void Apply(GameSettings s)
+        {
+            if (Application.isEditor) return;
+            var mode = s.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            if (Screen.width != s.Width || Screen.height != s.Height || Screen.fullScreenMode != mode) Screen.SetResolution(s.Width, s.Height, mode);
+            var rp = (QualitySettings.renderPipeline != null ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset; if (rp == null) return;
+            // 打包后的程序里只改内存，不会动到工程里的设置文件
+            rp.renderScale = new[] { .7f, .85f, 1f }[s.Quality]; rp.msaaSampleCount = new[] { 1, 2, 4 }[s.Quality]; rp.shadowDistance = new[] { 4f, 6f, 9f }[s.Quality];
+        }
+
+        /// <summary>可选的分辨率：常见的几档里，屏幕放得下的。</summary>
+        public static List<Vector2Int> Resolutions()
+        {
+            var all = new List<Vector2Int> { new Vector2Int(1280, 720), new Vector2Int(1280, 800), new Vector2Int(1600, 900), new Vector2Int(1680, 1050), new Vector2Int(1920, 1080), new Vector2Int(1920, 1200), new Vector2Int(2560, 1440), new Vector2Int(2560, 1600), new Vector2Int(3840, 2160) };
+            var d = Screen.currentResolution; if (d.width >= 1280 && !Application.isBatchMode) all.RemoveAll(r => r.x > d.width || r.y > d.height);
+            var cur = new Vector2Int(GameSettings.Current.Width, GameSettings.Current.Height); if (!all.Contains(cur)) all.Add(cur); all.Sort((a, b) => a.x != b.x ? a.x - b.x : a.y - b.y); return all;
+        }
+    }
+
+    /// <summary>把中文输入法接到新的输入系统上。旧输入已关闭，uGUI 默认的那套会报错。</summary>
+    public sealed class FlowInput : BaseInput
+    {
+        string composing = ""; IMECompositionMode mode = IMECompositionMode.Auto; Vector2 cursor; Keyboard bound;
+        void OnIme(IMECompositionString s) => composing = s.ToString();
+        void Update() { if (bound == Keyboard.current) return; if (bound != null) bound.onIMECompositionChange -= OnIme; bound = Keyboard.current; if (bound != null) bound.onIMECompositionChange += OnIme; }
+        protected override void OnDisable() { if (bound != null) bound.onIMECompositionChange -= OnIme; bound = null; base.OnDisable(); }
+        public override string compositionString => composing;
+        public override IMECompositionMode imeCompositionMode { get => mode; set { mode = value; if (value != IMECompositionMode.On) composing = ""; Keyboard.current?.SetIMEEnabled(value == IMECompositionMode.On); } }
+        public override Vector2 compositionCursorPos { get => cursor; set { cursor = value; Keyboard.current?.SetIMECursorPosition(value); } }
+        public override bool mousePresent => Mouse.current != null;
+        public override Vector2 mousePosition => Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+    }
+}
