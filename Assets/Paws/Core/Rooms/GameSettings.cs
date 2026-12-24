@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Paws.Core
 {
@@ -19,6 +20,14 @@ namespace Paws.Core
         public static GameSettings Current = new GameSettings();
         public static event Action Changed;
         public static void Apply(GameSettings s) { s.Clamp(); Current = s; Changed?.Invoke(); }
+
+        /// <summary>
+        /// 接上某一项的组，在自己的 Register() 里登记一次，例如 GameSettings.MarkConnected("LookSpeed")。
+        /// 名字就是上面的字段名：LookSpeed、FieldOfView、ReduceShake、Smoke。没登记的，设置页会标“稍后接入”。
+        /// </summary>
+        public static void MarkConnected(string name) => connected.Add(name);
+        public static bool IsConnected(string name) => connected.Contains(name);
+        static readonly HashSet<string> connected = new HashSet<string>();
 
         /// <summary>存档被改坏时，把离谱的数值拉回范围内。</summary>
         public void Clamp()
