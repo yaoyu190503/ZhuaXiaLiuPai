@@ -29,8 +29,8 @@ namespace Paws.Hands
         public const float TuckFrom = 0.93f;
 
         // ── 手臂 ──
-        /// <summary>另一只手离开后，留下的手往中间托多少。</summary>
-        public const float LoneSupport = 0.058f;
+        /// <summary>另一只手离开后，牌扇往托牌的手靠多少，这只手再往牌扇中间托多少。两个数相近，手几乎不动，是牌靠过来。</summary>
+        public const float FanLean = 0.060f, LoneSupport = 0.058f;
         public const float RestCurl = 8f;
         /// <summary>拇指：托牌时藏在牌后（不挡数字），做动作时绕到前面捏住。空手也一样。</summary>
         public const float ThumbRest = -4f, ThumbPinch = 27f, ThumbSmoke = 14f;
@@ -52,7 +52,7 @@ namespace Paws.Hands
         /// 本人视角里，烟在嘴边时手离镜头太近，会挡住半张桌子。所以只在自己的镜头里把手往外下方挪这么多，
         /// 别人看到的仍然是正好在嘴边。设成零就没有这个差别。
         /// </summary>
-        public static readonly Vector3 OwnSmokeShift = new Vector3(.055f, -.060f, .030f);
+        public static readonly Vector3 OwnSmokeShift = new Vector3(.105f, -.085f, .055f);
         /// <summary>举到嘴边以后循环：吸多久、拿开多久、整轮多久。</summary>
         public const float Inhale = 1.0f, SmokeLoop = 4.6f;
         /// <summary>本人吐的烟再淡一些，免得挡住对面。</summary>
@@ -61,6 +61,10 @@ namespace Paws.Hands
         public const float PuffBright = 2.6f;
         /// <summary>吐烟：每团几片、活多久、最浓时的不透明度。</summary>
         public const int PuffCount = 7; public const float PuffLife = 1.9f, PuffAlpha = 0.46f;
+
+        // ── 界面 ──
+        /// <summary>左右按键面板离屏幕底边多远（按 900 高）。现在让开流程组左下角的“本机演示”标记；标记挪走后可以改成 12。</summary>
+        public const float HudBottom = 56f;
 
         // ── 其他座位 ──
         /// <summary>头轻轻转动的幅度（度）。</summary>

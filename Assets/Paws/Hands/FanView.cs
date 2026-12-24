@@ -16,6 +16,8 @@ namespace Paws.Hands
         /// <summary>鼠标指着的牌，0 表示没有。</summary>
         public int Hover;
         public Transform Root => root;
+        /// <summary>牌扇往右（动物自己的右手）靠多少米，负数往左。</summary>
+        public float Lean;
 
         public FanView(HandsModel m, HandsSetup setup, Transform parent)
         {
@@ -35,7 +37,7 @@ namespace Paws.Hands
         {
             if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Placed = false; } }
             float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
-            root.position = Vector3.Lerp(fan.position, pocket.position, p); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
+            root.position = Vector3.Lerp(fan.position + rig.Root.right * Lean, pocket.position, p); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
             var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, p), R = HandsTuning.FanRadius;
             foreach (var i in items.Values) i.T.gameObject.SetActive(i.Fly >= 0);
             for (int n = 0; n < hand.Count; n++)

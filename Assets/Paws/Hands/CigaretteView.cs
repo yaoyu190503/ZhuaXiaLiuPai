@@ -58,7 +58,7 @@ namespace Paws.Hands
     sealed class Puffs
     {
         sealed class Bit { public Transform T; public Renderer R; public Vector3 P, V; public float Age = 99, Size, Alpha; }
-        readonly Bit[] bits; readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); readonly float strength; int next, seed = 1;
+        readonly Bit[] bits; readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); readonly float strength; float amount; int next, seed = 1;
         static Mesh quad; static Material mat; static readonly int baseColor = Shader.PropertyToID("_BaseColor");
         public int Live { get { int n = 0; foreach (var b in bits) if (b.Age < HandsTuning.PuffLife) n++; return n; } }
 
@@ -66,9 +66,11 @@ namespace Paws.Hands
         {
             strength = s; if (quad == null) Build(); bits = new Bit[HandsTuning.PuffCount * 2];
             for (int i = 0; i < bits.Length; i++) { var t = Prim.Node("Smoke", root); t.gameObject.AddComponent<MeshFilter>().sharedMesh = quad; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; t.gameObject.SetActive(false); bits[i] = new Bit { T = t, R = r }; }
-            RenderPipelineManager.beginCameraRendering += Face;
+            RenderPipelineManager.beginCameraRendering += Face; GameSettings.Changed += ReadSetting; ReadSetting();
         }
-        public void Dispose() => RenderPipelineManager.beginCameraRendering -= Face;
+        public void Dispose() { RenderPipelineManager.beginCameraRendering -= Face; GameSettings.Changed -= ReadSetting; }
+        /// <summary>设置里的“烟雾浓度”，0 就完全没有烟。</summary>
+        void ReadSetting() => amount = GameSettings.Current.Smoke;
 
         static void Build()
         {
@@ -94,7 +96,7 @@ namespace Paws.Hands
                 if (b.Age >= HandsTuning.PuffLife) { if (b.T.gameObject.activeSelf) b.T.gameObject.SetActive(false); continue; }
                 b.Age += dt; bool on = b.Age > 0 && b.Age < HandsTuning.PuffLife; b.T.gameObject.SetActive(on); if (!on) continue;
                 b.P += b.V * dt; b.V = b.V * Mathf.Exp(-1.7f * dt) + Vector3.up * (.055f * dt); float t = b.Age / HandsTuning.PuffLife;
-                b.T.position = b.P; b.T.localScale = Vector3.one * b.Size * (.6f + 3.1f * Mathf.Sqrt(t)); block.SetColor(baseColor, new Color(.93f * HandsTuning.PuffBright, .92f * HandsTuning.PuffBright, .90f * HandsTuning.PuffBright, b.Alpha * strength * Mathf.Clamp01(t * 8) * (1 - t) * (1 - t))); b.R.SetPropertyBlock(block);
+                b.T.position = b.P; b.T.localScale = Vector3.one * b.Size * (.6f + 3.1f * Mathf.Sqrt(t)); block.SetColor(baseColor, new Color(.93f * HandsTuning.PuffBright, .92f * HandsTuning.PuffBright, .90f * HandsTuning.PuffBright, b.Alpha * strength * amount * Mathf.Clamp01(t * 8) * (1 - t) * (1 - t))); b.R.SetPropertyBlock(block);
             }
         }
         void Face(ScriptableRenderContext _, Camera cam) { foreach (var b in bits) if (b.T != null && b.T.gameObject.activeSelf) b.T.rotation = Quaternion.LookRotation(cam.transform.forward, Vector3.up); }

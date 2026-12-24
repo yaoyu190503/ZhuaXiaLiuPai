@@ -36,7 +36,7 @@ namespace Paws.Hands
 
         /// <summary>托着牌扇。手在牌背那一侧，掌心朝自己。lone 是另一只手离开的程度，width 是牌扇有多宽（0–1）。</summary>
         public static HandPose Rest(in BodyPoints b, float lone, float width) =>
-            new HandPose(b.Fan + V(Mathf.Lerp(.070f, .122f, width) - HandsTuning.LoneSupport * lone, -.054f, .036f), V(-.42f + .12f * lone, .84f, .30f), V(.10f, -.42f, .90f), V(.80f, -.60f, -.12f), HandsTuning.RestCurl);
+            new HandPose(b.Fan + V(Mathf.Lerp(.070f, .122f, width) + (HandsTuning.FanLean - HandsTuning.LoneSupport) * lone, -.054f, .036f), V(-.42f + .12f * lone, .84f, .30f), V(.10f, -.42f, .90f), V(.80f, -.60f, -.12f), HandsTuning.RestCurl);
 
         /// <summary>从牌扇背后往上捏住一张牌。空手也会经过这里。</summary>
         static HandPose Pick(in BodyPoints b) => new HandPose(b.Fan + V(.055f, .040f, .040f), V(-.24f, .90f, .36f), V(.10f, -.40f, .90f), V(.80f, -.60f, -.12f), 4);
@@ -66,7 +66,7 @@ namespace Paws.Hands
                 case HandAction.TouchChin:
                     Key(.15f, Pick(b));
                     Key(.52f, new HandPose(Vector3.Lerp(Pick(b).Pos, b.Chin, .5f) + V(.055f, -.035f, .060f), V(-.38f, .90f, .12f), V(.10f, -.05f, .99f), V(.78f, -.62f, .05f), 4));
-                    Key(1f, new HandPose(b.Chin + V(.046f, -.052f, .052f), V(-.52f, .84f, -.12f), V(.12f, .18f, .97f), V(.76f, -.64f, .08f), 4));
+                    Key(1f, new HandPose(b.Chin + V(.050f, -.074f, .060f), V(-.52f, .84f, -.12f), V(.12f, .18f, .97f), V(.76f, -.64f, .08f), 4));
                     break;
                 case HandAction.Smoke:       // 去烟灰缸取烟，再从侧面举到嘴边
                     var take = b.Ashtray - V(-.035f, -.092f, .048f);

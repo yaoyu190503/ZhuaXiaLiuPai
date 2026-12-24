@@ -97,7 +97,7 @@ namespace Paws.Hands
             if (generation != Model.Generation) { generation = Model.Generation; flight = null; drag = 0; litSide = -1; foreach (var a in arms) { a.ResetFrom = a.Now; a.Reset = 1; a.Lungs = 0; } }
             if (performer != null) SwayHead();
             width = Mathf.MoveTowards(width, Mathf.Min(3f, Mathf.Max(0, (Model.Hand.Count - 1) / 2f)) / 3f, dt * 2.5f);
-            Fan.Arrange(dt); MoveDraggedCard(dt);
+            Fan.Lean = HandsTuning.FanLean * (Ease(arms[0].Out * 4) - Ease(arms[1].Out * 4)); Fan.Arrange(dt); MoveDraggedCard(dt);   // 左手离开就靠向右手
             foreach (var a in arms) { var p = PoseOf(a, arms[1 - (int)a.Side].Out, dt); if (a.Reset > 0) { a.Reset = Mathf.Max(0, a.Reset - dt / .15f); p = HandPose.Lerp(p, a.ResetFrom, Ease(a.Reset)); } a.Now = p; Apply(a); }
             foreach (var a in arms) { CarryCard(a); MoveCigarette(a, dt); }
             Cigarette.Tick(dt);

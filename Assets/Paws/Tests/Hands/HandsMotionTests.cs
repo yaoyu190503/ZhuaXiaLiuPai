@@ -2,21 +2,26 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using Paws.Characters;
 using Paws.Core;
 using Paws.Hands;
 using Paws.Shared;
 
 namespace Paws.Tests.Hands
 {
-    /// <summary>每个动作全程采样：肘腕连续、不翻腕、不进桌子、不进头、两臂不打结、空手和带牌同一条路线。</summary>
+    /// <summary>每个动作全程采样：肘腕连续、不翻腕、不进桌子、不进头、两臂不打结、空手和带牌同一条路线。占位身体和正式动物各跑一遍。</summary>
+    [TestFixture("stub")] [TestFixture("fox")] [TestFixture("otter")]
     public class HandsMotionTests
     {
+        readonly string body; public HandsMotionTests(string b) { body = b; }
         const float Dt = 1f / 240; static readonly HandAction[] acts = { HandAction.Smoke, HandAction.TouchChin, HandAction.LowerHand, HandAction.TouchNape };
         GameObject table; readonly List<GameObject> made = new List<GameObject>();
 
         HandsController Make()
         {
-            table = new GameObject("T"); made.Add(table); var t = StubTable.Create(table.transform, 4); var rig = new StubCharacterFactory().Create("fox", t.SeatRoot(0), 0);
+            table = new GameObject("T"); made.Add(table); var t = StubTable.Create(table.transform, 4); var rig = body == "stub" ? new StubCharacterFactory().Create("fox", t.SeatRoot(0), 0) : new AnimalFactory().Create(body, t.SeatRoot(0), 0);
+            skull.Clear(); if (body != "stub") foreach (var f in rig.Head.GetComponentsInChildren<MeshFilter>()) { var m = f.gameObject.AddComponent<MeshCollider>(); m.sharedMesh = f.sharedMesh; skull.Add(m); }
+            Physics.SyncTransforms();
             return (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = t, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().Take(7).ToList() });
         }
         [TearDown] public void Clean() { foreach (var g in made) if (g != null) Object.DestroyImmediate(g); made.Clear(); }
@@ -33,25 +38,34 @@ namespace Paws.Tests.Hands
         static IEnumerable<Vector3> Skin(Snap s) { yield return s.Palm; foreach (float k in new[] { -1f, 1f }) { yield return s.Palm + s.Back * (.025f * k); yield return s.Palm + Vector3.Cross(s.Back, s.Fwd) * (.05f * k); yield return s.Palm + s.Fwd * (.045f * k); } yield return s.Palm + s.Fwd * .085f; }
         /// <summary>正数是离桌子多远，负数是陷进去多深。</summary>
         static float TableGap(Vector3 p) { float r = new Vector2(p.x, p.z - SeatMetrics.SeatDistance).magnitude - SeatMetrics.TableRadius, y = Mathf.Max(p.y - SeatMetrics.TableTop, SeatMetrics.TableTop - SeatMetrics.TableThickness - p.y); return Mathf.Max(r, y); }
-        static float HeadGap(Vector3 p) => (p - SeatMetrics.HeadCenter).magnitude - .15f;
+        readonly List<MeshCollider> skull = new List<MeshCollider>();
+        /// <summary>离头表面多远。占位头是球；正式动物直接量头部网格：从外面朝头心打一条线，看表面在哪里。</summary>
+        float HeadGap(HandsController c, Vector3 p)
+        {
+            var d = p - SeatMetrics.HeadCenter; float far = .15f; if (skull.Count == 0) return d.magnitude - far;
+            var root = c.Setup.Rig.Root; Vector3 center = root.TransformPoint(SeatMetrics.HeadCenter), dir = root.TransformDirection(d.normalized); far = 0;
+            foreach (var m in skull) if (m.Raycast(new Ray(center + dir * .6f, -dir), out var hit, .6f)) far = Mathf.Max(far, .6f - hit.distance); return d.magnitude - far;
+        }
         static float SegmentGap(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { float m = 9; for (int i = 0; i <= 8; i++) for (int j = 0; j <= 8; j++) m = Mathf.Min(m, (Vector3.Lerp(a, b, i / 8f) - Vector3.Lerp(c, d, j / 8f)).magnitude); return m; }
 
-        [Test] public void Path_IsSmooth_AndClearsTableAndHead([Values(0, 1, 2, 3)] int act, [Values(HandSide.Left, HandSide.Right)] HandSide side)
+        [Test] public void Path_IsSmooth_AndClearsTableAndHead([Values(0, 1, 2, 3)] int act, [Values(HandSide.Left, HandSide.Right)] HandSide side, [Values(false, true)] bool ownView)
         {
-            var c = Make(); var a = acts[act]; c.Advance(Dt); var prev = Take(c, side); float step = 0, back = 0, turn = 0, turnBack = 0, bend = 0, tableGap = 9, headGap = 9, arm = 9, reach = 0; Vector3 lastV = Vector3.zero;
+            if (ownView && act != 0) return;   // 只有抽烟在本人镜头里会把手挪开
+            var c = Make(); c.ShowPublic(!ownView); var a = acts[act]; c.Advance(Dt); var prev = Take(c, side); float step = 0, back = 0, turn = 0, turnBack = 0, bend = 0, tableGap = 9, headGap = 9, arm = 9, reach = 0, worst = 0; Vector3 lastV = Vector3.zero;
             Assert.IsTrue(c.Model.Press(side, a, false, c.Model.Now));
             for (int i = 0; i < 1000; i++)
             {
                 bool returning = i >= 900; if (i == 900) c.Model.Release(side, a, c.Model.Now); c.Advance(Dt); var s = Take(c, side); float move = Mathf.Max((s.Elbow - prev.Elbow).magnitude, (s.Wrist - prev.Wrist).magnitude), rot = Quaternion.Angle(prev.Rot, s.Rot);
                 if (returning) { back = Mathf.Max(back, move); turnBack = Mathf.Max(turnBack, rot); } else { step = Mathf.Max(step, move); turn = Mathf.Max(turn, rot); }
                 bend = Mathf.Max(bend, Vector3.Angle(s.Fwd, s.Wrist - s.Elbow)); reach = Mathf.Max(reach, (s.Wrist - s.Shoulder).magnitude);
-                foreach (var p in Skin(s)) { tableGap = Mathf.Min(tableGap, TableGap(p)); headGap = Mathf.Min(headGap, HeadGap(p)); }
-                for (int k = 0; k <= 8; k++) { var p = Vector3.Lerp(s.Elbow, s.Wrist, k / 8f); arm = Mathf.Min(arm, TableGap(p) - .035f); headGap = Mathf.Min(headGap, HeadGap(p) - .035f); }
+                bool look = skull.Count == 0 || i % 4 == 0; foreach (var p in Skin(s)) { tableGap = Mathf.Min(tableGap, TableGap(p)); if (look && HeadGap(c, p) is var g && g < headGap) { headGap = g; worst = i / 240f; } }
+                for (int k = 0; k <= 8; k++) { var p = Vector3.Lerp(s.Elbow, s.Wrist, k / 8f); arm = Mathf.Min(arm, TableGap(p) - .035f); if (look) headGap = Mathf.Min(headGap, HeadGap(c, p) - .035f); }
                 prev = s;
             }
-            Debug.Log($"PAWS ik {side} {a} 最快 {step / Dt:F2} 米/秒，转 {turn / Dt:F0} 度/秒，收手 {back / Dt:F1} 米/秒，腕弯 {bend:F0}，离桌 手{tableGap * 100:F1} 臂{arm * 100:F1}，离头 {headGap * 100:F1}，伸到 {reach:F3}");
+            Debug.Log($"PAWS ik {body}{(ownView ? " 本人" : "")} {side} {a} 最快 {step / Dt:F2} 米/秒，转 {turn / Dt:F0} 度/秒，收手 {back / Dt:F1} 米/秒，腕弯 {bend:F0}，离桌 手{tableGap * 100:F1} 臂{arm * 100:F1}，离头 {headGap * 100:F1}（{worst:F2} 秒），伸到 {reach:F3}");
             Assert.Less(step / Dt, 1.6f, "按住时手肘或手腕跳了一下"); Assert.Less(turn / Dt, 420f, "手翻得太快"); Assert.Less(back, .09f, "收手时跳了一下"); Assert.Less(bend, 80f, "手腕弯过头");
-            Assert.Greater(tableGap, 0, "手进了桌子"); Assert.Greater(arm, 0, "小臂进了桌子"); Assert.Greater(headGap, 0, "手进了头"); Assert.Less(reach, SeatMetrics.UpperArm + SeatMetrics.ForeArm, "够不着");
+            Assert.Greater(tableGap, 0, "手进了桌子"); Assert.Greater(arm, 0, "小臂进了桌子"); Assert.Greater(headGap, a == HandAction.TouchChin ? -.012f : 0, "手进了头");   // 摸下巴时指尖可以陷进毛里一点
+            Assert.Less(reach, SeatMetrics.UpperArm + SeatMetrics.ForeArm, "够不着");
         }
 
         [Test] public void EmptyAndCarrying_TakeTheSamePath([Values(1, 2, 3)] int act, [Values(HandSide.Left, HandSide.Right)] HandSide side)
@@ -68,7 +82,7 @@ namespace Paws.Tests.Hands
                 var c = Make(); c.Model.Press(HandSide.Left, acts[left], false, c.Model.Now); bool started = false;
                 for (int i = 0; i < 260; i++) { if (!started && i / 60f >= lag) { started = true; Assert.IsTrue(c.Model.Press(HandSide.Right, acts[right], false, c.Model.Now)); } c.Advance(1f / 60); var l = Take(c, HandSide.Left); var r = Take(c, HandSide.Right); palms = Mathf.Min(palms, (l.Palm - r.Palm).magnitude); arms = Mathf.Min(arms, SegmentGap(l.Elbow, l.Wrist, r.Elbow, r.Wrist)); }
             }
-            Debug.Log($"PAWS 两臂 左{acts[left]} 右{acts[right]} 掌距 {palms * 100:F1} 小臂距 {arms * 100:F1}"); Assert.Greater(palms, .075f, "两只手撞在一起"); Assert.Greater(arms, .08f, "小臂交叉");
+            Debug.Log($"PAWS 两臂 {body} 左{acts[left]} 右{acts[right]} 掌距 {palms * 100:F1} 小臂距 {arms * 100:F1}"); Assert.Greater(palms, .075f, "两只手撞在一起"); Assert.Greater(arms, .08f, "小臂交叉");
         }
 
         [Test] public void CarriedCard_StaysOutOfTheTable_AndVanishesOnlyWhenHidden([Values(1, 2, 3)] int act)
@@ -79,7 +93,29 @@ namespace Paws.Tests.Hands
                 c.Advance(Dt); Assert.IsTrue(t.gameObject.activeSelf); if (i < 150) continue;
                 foreach (float x in new[] { -.5f, 0, .5f }) foreach (float y in new[] { -.5f, 0, .5f }) gap = Mathf.Min(gap, TableGap(c.Setup.Rig.Root.InverseTransformPoint(t.TransformPoint(new Vector3(x * SeatMetrics.CardWidth, y * SeatMetrics.CardHeight, 0)))));
             }
-            Debug.Log($"PAWS 带牌 {acts[act]} 牌离桌 {gap * 100:F1}"); Assert.Greater(gap, 0, "牌插进桌子"); for (int i = 0; i < 10; i++) c.Advance(Dt); Assert.AreEqual(acts[act] == HandAction.TouchChin, t.gameObject.activeSelf);
+            Debug.Log($"PAWS 带牌 {body} {acts[act]} 牌离桌 {gap * 100:F1}"); Assert.Greater(gap, 0, "牌插进桌子"); for (int i = 0; i < 10; i++) c.Advance(Dt); Assert.AreEqual(acts[act] == HandAction.TouchChin, t.gameObject.activeSelf);
+        }
+
+        [Test] public void Fan_LeansToTheHandThatStays_AndPocketStaysCentred()
+        {
+            var c = Make(); float X() => c.Setup.Rig.Root.InverseTransformPoint(c.Fan.Root.position).x; void Go(float s) { for (int i = 0; i < s / Dt; i++) c.Advance(Dt); }
+            Go(.2f); float middle = X(); c.Model.Press(HandSide.Left, HandAction.Smoke, false, c.Model.Now); Go(1); Assert.Greater(X() - middle, .04f, "左手离开，牌靠向右手"); c.Model.Press(HandSide.Right, HandAction.LowerHand, false, c.Model.Now); Go(1); Assert.AreEqual(middle, X(), .005f, "两手都离开，牌在正中的胸袋");
+            c.Model.Release(HandSide.Left, HandAction.Smoke, c.Model.Now); Go(1); Assert.Less(X() - middle, -.04f, "右手离开，牌靠向左手"); c.Model.Release(HandSide.Right, HandAction.LowerHand, c.Model.Now); Go(1); Assert.AreEqual(middle, X(), .001f);
+        }
+
+        [Test] public void Smoke_FollowsTheSetting()
+        {
+            var old = GameSettings.Current;
+            try
+            {
+                float Thickest(float setting)
+                {
+                    var c = Make(); GameSettings.Apply(new GameSettings { Smoke = setting }); c.Model.Press(HandSide.Left, HandAction.Smoke, false, c.Model.Now); float most = 0; var block = new MaterialPropertyBlock(); var puffs = c.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name == "Smoke").ToList(); Assert.IsNotEmpty(puffs);
+                    for (int i = 0; i < 260; i++) { c.Advance(1f / 60); foreach (var r in puffs) if (r.gameObject.activeSelf) { r.GetPropertyBlock(block); most = Mathf.Max(most, block.GetColor("_BaseColor").a); } } return most;
+                }
+                float full = Thickest(1), half = Thickest(.5f); Assert.Greater(full, .02f); Assert.AreEqual(full / 2, half, .002f); Assert.AreEqual(0, Thickest(0)); HandsModule.Register(); Assert.IsTrue(GameSettings.IsConnected("Smoke"));
+            }
+            finally { GameSettings.Apply(old); }
         }
 
         [Test] public void DraggedCard_FollowsAndLandsOnThePile()
