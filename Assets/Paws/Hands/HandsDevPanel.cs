@@ -77,7 +77,7 @@ namespace Paws.Hands
         /// <summary>画对座镜头时：自己的头要露出来，对座的头要让开，选中的牌不抬高（别人看不出来）。画完还原。</summary>
         void Before(ScriptableRenderContext _, Camera c) { if (c == other) Swap(true); }
         void After(ScriptableRenderContext _, Camera c) { if (c == other) Swap(false); }
-        void Swap(bool on) { hands.Setup.Rig.SetFirstPerson(!on); var o = Opposite(); if (o != null) o.Setup.Rig.SetFirstPerson(on); hands.Fan.ShowPublic(on); }
+        void Swap(bool on) { hands.Setup.Rig.SetFirstPerson(!on); var o = Opposite(); if (o != null) o.Setup.Rig.SetFirstPerson(on); hands.ShowPublic(on); }
 
         public void Tick() { if (other != null && other.enabled) other.transform.position = hands.Setup.Table.SeatRoot((hands.Setup.Seat + hands.Setup.Table.SeatCount / 2) % hands.Setup.Table.SeatCount).TransformPoint(SeatMetrics.Eye); }
         public void Dispose() { RenderPipelineManager.beginCameraRendering -= Before; RenderPipelineManager.endCameraRendering -= After; }

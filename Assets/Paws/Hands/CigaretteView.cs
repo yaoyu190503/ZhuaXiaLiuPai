@@ -10,11 +10,11 @@ namespace Paws.Hands
     {
         readonly Transform[] sticks = new Transform[2]; readonly Renderer[] embers = new Renderer[2]; readonly Transform root;
         readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); static readonly int emission = Shader.PropertyToID("_EmissionColor"), baseColor = Shader.PropertyToID("_BaseColor");
-        readonly Puffs puffs;
+        readonly Puffs puffs; readonly HandsSetup setup;
 
         public CigaretteView(HandsSetup s, Transform parent)
         {
-            root = Prim.Node("Smoking", parent); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
+            setup = s; root = Prim.Node("Smoking", parent); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
             bool plainTable = s.Table is StubTable;
             for (int i = 0; i < 2; i++)
             {
@@ -28,7 +28,10 @@ namespace Paws.Hands
 
         void Dish(HandSide side)
         {
-            var at = SeatMetrics.For(SeatMetrics.Ashtray, side); at.y = SeatMetrics.TableTop; Material clay = PawsMat.Lit("#5B4A57", .35f), ash = PawsMat.Lit("#2C2630");
+            // 桌上只有右手边有烟灰缸，左手够不着，所以照样子在左边再摆一个
+            var at = SeatMetrics.For(SeatMetrics.Ashtray, side); at.y = SeatMetrics.TableTop; var mate = side == HandSide.Left ? setup.Table.SeatRoot(setup.Seat).Find("Ashtray") : null;
+            if (mate != null) { var c = Object.Instantiate(mate.gameObject, root).transform; c.name = "AshtrayLeft"; c.localPosition = at; c.localRotation = Quaternion.Inverse(mate.localRotation); return; }
+            Material clay = PawsMat.Lit("#5B4A57", .35f), ash = PawsMat.Lit("#2C2630");
             Prim.Make(PrimitiveType.Cylinder, "Dish", root, at + Vector3.up * .007f, new Vector3(.088f, .007f, .088f), clay); Prim.Make(PrimitiveType.Cylinder, "Ash", root, at + Vector3.up * .0145f, new Vector3(.068f, .0008f, .068f), ash);
         }
 
@@ -43,7 +46,7 @@ namespace Paws.Hands
         public void Set(HandSide side, Pose rest, Pose inHand, float w, bool lit, float heat)
         {
             int i = (int)side; sticks[i].SetPositionAndRotation(Vector3.Lerp(rest.position, inHand.position, w), Quaternion.Slerp(rest.rotation, inHand.rotation, w));
-            var c = lit ? Color.Lerp(new Color(.55f, .10f, .03f), new Color(3.6f, 1.15f, .28f), heat) : Color.black; embers[i].GetPropertyBlock(block); block.SetColor(emission, c); block.SetColor(baseColor, lit ? new Color(1f, .42f, .17f) : new Color(.25f, .22f, .21f)); embers[i].SetPropertyBlock(block);
+            var c = lit ? Color.Lerp(new Color(.55f, .10f, .03f), new Color(2.1f, .52f, .10f), heat) : Color.black; embers[i].GetPropertyBlock(block); block.SetColor(emission, c); block.SetColor(baseColor, lit ? new Color(1f, .42f, .17f) : new Color(.25f, .22f, .21f)); embers[i].SetPropertyBlock(block);
         }
         public void Exhale(Vector3 mouth, Vector3 dir) => puffs.Blow(mouth, dir);
         public void Tick(float dt) => puffs.Tick(dt);
@@ -81,7 +84,7 @@ namespace Paws.Hands
             for (int i = 0; i < HandsTuning.PuffCount; i++)
             {
                 var b = bits[next++ % bits.Length]; b.Age = -i * .07f; b.P = mouth; b.Size = .050f + .02f * (i % 3) + R(.008f); b.Alpha = HandsTuning.PuffAlpha * (1 - i * .06f);
-                b.V = dir * (.23f + R(.03f)) + new Vector3(R(.035f), .030f + R(.02f), R(.035f));
+                b.V = dir * (.23f + R(.03f)) + new Vector3(R(.045f), .055f + R(.03f), R(.045f));
             }
         }
         public void Tick(float dt)

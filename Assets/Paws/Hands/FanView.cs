@@ -43,7 +43,7 @@ namespace Paws.Hands
                 var i = items[hand[n].Id]; float angle = (n - (hand.Count - 1) / 2f) * HandsTuning.FanStep, lift = !local ? 0 : model.Selected == i.Card ? HandsTuning.SelectLift : Hover == i.Card.Id ? HandsTuning.HoverLift : 0;
                 if (!i.Placed) { i.Angle = angle; i.Lift = lift; i.Placed = true; }
                 i.Angle = To(i.Angle, angle, HandsTuning.FanStep * dt / .16f); i.Lift = To(i.Lift, lift, HandsTuning.SelectLift * dt / HandsTuning.LiftSeconds);
-                i.T.gameObject.SetActive(true); Place(i, n - (hand.Count - 1) / 2f, spread, R, i.Lift);
+                i.T.gameObject.SetActive(true); Place(i, (n - (hand.Count - 1) / 2f) * Mathf.Lerp(1, HandsTuning.PocketGap, p), spread, R, i.Lift);
                 if (model.Selected == i.Card) { raised = i; raisedPos = i.T.localPosition; }
             }
             if (model.Selected == null) raised = null;

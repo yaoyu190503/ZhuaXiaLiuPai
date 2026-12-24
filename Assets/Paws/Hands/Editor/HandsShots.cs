@@ -34,7 +34,7 @@ namespace Paws.Hands.Editor
             /// <summary>从第 seat 个座位的眼睛看我。</summary>
             public Camera From(int seat, float fov = 30, float side = 0)
             {
-                Me.Setup.Rig.SetFirstPerson(false); All[seat].Setup.Rig.SetFirstPerson(true); Me.Fan.ShowPublic(true); if (Cam != null) Cam.enabled = false;
+                Me.Setup.Rig.SetFirstPerson(false); All[seat].Setup.Rig.SetFirstPerson(true); Me.ShowPublic(true); if (Cam != null) Cam.enabled = false;
                 var c = new GameObject("Watcher").AddComponent<Camera>(); c.transform.position = Table.SeatRoot(seat).TransformPoint(SeatMetrics.Eye); c.transform.LookAt(Table.SeatRoot(0).TransformPoint(new Vector3(side, .92f, .16f))); c.fieldOfView = fov; Look(c); return c;
             }
         }
@@ -72,6 +72,29 @@ namespace Paws.Hands.Editor
         [PawsShot("hands_op_exhale")] static Camera OpEx() => new Stage().Press(R, Smoke).Run(4.0f).From(2);
         [PawsShot("hands_op_chin")] static Camera OpChin() => new Stage().Pick(1).Press(L, Chin, true).Run(1.3f).From(2);
         [PawsShot("hands_op_pocket")] static Camera OpPocket() => Both(.7f).From(2);
+
+        [PawsShot("hands_op_view")] static Camera OpView() => new Stage(4, true).Run(3).Pick(3).Me.ShowOther(true);
+
+        // ---- 动作分解：一排同一只动物，从左到右是不同时刻。view：0 正面，1 侧面 ----
+        static Camera Strip(HandAction a, HandSide side, bool carry, float[] times, float release = 99, int view = 0)
+        {
+            HandsModule.Register(); const float gap = 1.15f; var root = new GameObject("Strip").transform;
+            for (int i = 0; i < times.Length; i++)
+            {
+                var seat = Prim.Node("Seat", root, new Vector3(-i * gap, 0, 0)); if (view == 1) seat.localRotation = Quaternion.Euler(0, 90, 0); var table = StubTable.Create(Prim.Node("T", seat, new Vector3(0, 0, SeatMetrics.SeatDistance)), 4); foreach (var l in table.Root.GetComponentsInChildren<Light>()) l.enabled = false;
+                var rig = PawsFactories.Characters.Create("fox", seat, 0); var c = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().GetRange(0, 7) });
+                c.ShowPublic(true); var m = c.Model; if (carry) { m.BeginTouch(m.Hand[3].Id, side, 0); m.EndTouch(false, 0); } m.Press(side, a, carry, 0); bool let = false;
+                for (float t = 0; t < times[i] - .001f; t += 1f / 120) { if (!let && t >= release - .001f) { let = true; m.Release(side, a, m.Now); } c.Advance(1f / 120); }
+            }
+            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.1f; sun.transform.rotation = Quaternion.Euler(40, 200, 0); sun.shadows = LightShadows.Soft;
+            var cam = new GameObject("Cam").AddComponent<Camera>(); cam.orthographic = true; cam.orthographicSize = .47f; cam.transform.position = new Vector3(-(times.Length - 1) * gap / 2, 1.35f, 4); cam.transform.rotation = Quaternion.Euler(7, 180, 0); cam.transform.position += Vector3.down * .02f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.20f, .22f, .30f); cam.nearClipPlane = view == 1 ? .1f : 3.0f - .35f; return cam;
+        }
+        static readonly float[] Steps = { 0, .2f, .4f, .7f, 1f, 1.3f, 1.6f, 1.95f };
+        [PawsShot("hands_strip_low", Width = 1800, Height = 190)] static Camera S1() => Strip(Low, R, true, Steps);
+        [PawsShot("hands_strip_nape", Width = 1800, Height = 190)] static Camera S2() => Strip(Nape, R, true, Steps);
+        [PawsShot("hands_strip_chin", Width = 1800, Height = 190)] static Camera S3() => Strip(Chin, R, true, Steps);
+        [PawsShot("hands_strip_smoke", Width = 1800, Height = 190)] static Camera S4() => Strip(Smoke, R, false, new[] { .3f, .6f, .9f, 1.3f, 1.7f, 2.4f, 3.7f, 4.4f });
+        [PawsShot("hands_strip_back", Width = 1800, Height = 190)] static Camera S5() => Strip(Nape, R, true, new[] { 1.5f, 1.517f, 1.533f, 1.55f, 1.567f, 1.583f, 1.6f, 1.63f }, 1.5f);
 
         // ---- 邻座：1 号在我左手边，3 号在我右手边 ----
         [PawsShot("hands_nb_nape_12")] static Camera NbN12() => new Stage().Pick(4).Press(R, Nape, true).Run(1.2f).From(3);
