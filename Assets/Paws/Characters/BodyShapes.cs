@@ -10,7 +10,7 @@ namespace Paws.Characters
     public static class BodyShapes
     {
         // ---------- 可调的尺寸（米） ----------
-        const float PocketHalf = .098f, PocketTop = .802f, PocketBottom = .672f, PocketGap = .042f; // 胸前口袋
+        const float PocketHalf = .108f, PocketTop = .802f, PocketBottom = .668f, PocketGap = .047f; // 胸前口袋
         const float ApronLift = .005f;
         public const float ClawLength = .0115f;
         /// <summary>四指的根骨在手掌里的位置，和占位身体一样间隔 26 毫米。</summary>
@@ -52,9 +52,9 @@ namespace Paws.Characters
             float Front(float x, float y) => Torso.Hit(new Vector3(x, y, .5f), Vector3.back).z;
             var pocket = Shape.Sheet(Ink.Pocket, 12, 8, false, (u, v) =>
             {
-                bool inner = v > .5f; float h = inner ? 2 - v * 2 : v * 2, x = (u * 2 - 1), side = 1 - Mathf.Pow(Mathf.Abs(x), 5);
+                bool inner = v > .5f; float h = inner ? 2 - v * 2 : v * 2, x = (u * 2 - 1), side = 1 - Mathf.Pow(Mathf.Abs(x), 12);
                 float w = PocketHalf * Mathf.Lerp(.86f, 1, Mathf.Pow(h, .6f)), y = Mathf.Lerp(PocketBottom + .016f * Mathf.Abs(x * x * x), PocketTop - .006f * (1 - x * x), h);
-                float gap = PocketGap * Mathf.Pow(h, .55f) * side; return new Vector3(x * w, y, Front(x * w, y) + ApronLift + .001f + gap - (inner ? .005f * side : 0));
+                float gap = PocketGap * Mathf.Pow(h, .38f) * side; return new Vector3(x * w, y, Front(x * w, y) + ApronLift + .001f + gap - (inner ? .005f * side : 0));
             });
             pocket.Paint(Ink.Trim, p => p.y - (PocketTop - .020f - .006f * (1 - p.x * p.x / (PocketHalf * PocketHalf)))); s.Add(pocket);
             return s;
@@ -107,12 +107,12 @@ namespace Paws.Characters
         public static Shape BuildFore()
         {
             float L = SeatMetrics.ForeArm; var s = new Shape();
-            // 卷到手肘的袖口
+            // 卷到手肘的袖口。靠手肘那头比上臂的肘球细一圈，弯起来藏在里面，不会互相穿花
             s.Add(Shape.Sheet(Ink.Shirt, 14, 7, true, (u, v) =>
             {
                 float a = u * Mathf.PI * 2, wob = 1 + .025f * Mathf.Sin(a * 3 + v * 7); float z, r;
-                if (v < .35f) { float k = v / .35f; z = Mathf.Lerp(-.056f, .030f, k); r = Mathf.Sqrt(Mathf.Clamp01(1 - Mathf.Pow(1 - k, 3))) * .058f; }
-                else { float b = (v - .35f) / .65f * Mathf.PI * 1.35f; z = .052f - Mathf.Cos(b) * .020f; r = .054f + Mathf.Sin(b) * .013f; } // 翻边
+                if (v < .35f) { float k = v / .35f; z = Mathf.Lerp(-.044f, .034f, k); r = Mathf.Sqrt(Mathf.Clamp01(1 - Mathf.Pow(1 - k, 3))) * .0495f; }
+                else { float b = (v - .35f) / .65f * Mathf.PI * 1.35f; z = .056f - Mathf.Cos(b) * .021f; r = .0500f + Mathf.Sin(b) * .0145f; } // 翻边
                 return new Vector3(Mathf.Cos(a) * r * wob, Mathf.Sin(a) * r * wob, z);
             }));
             float R(float z) => Mathf.Lerp(.049f, .0312f, Mathf.SmoothStep(0, 1, z / L)) + .004f * Mathf.Sin(z / L * Mathf.PI);
