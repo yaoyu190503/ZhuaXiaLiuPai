@@ -127,7 +127,7 @@ namespace Paws.Hands
             var side = a.Side; var h = Model[side]; var b = Points(side); a.OwnShift = Vector3.zero; var rest = HandPoses.Rest(b, Ease(otherOut * 4), width); HandPose p; a.Lungs = h.Action == HandAction.Smoke ? a.Lungs : 0;
             if (h.Action != HandAction.None)
             {
-                float q = Model.Progress(side), over = Model.HeldSeconds(side) - HandTiming.ActionSeconds; a.Out = q; p = HandPoses.Evaluate(h.Action, q, b, rest, a.Grip);
+                float q = Model.Progress(side), over = Model.HeldSeconds(side) - HandTiming.ActionSeconds; a.Out = q; var mate = Model[(HandSide)(1 - (int)side)].Action; float crowd = mate == HandAction.TouchChin || mate == HandAction.Smoke ? Ease(Model.Progress((HandSide)(1 - (int)side)) * 1.4f) : 0; p = HandPoses.Evaluate(h.Action, q, b, rest, a.Grip, crowd);
                 if (over > 0) Linger(h.Action, over, q, ref p);
                 if (Setup.IsLocal && h.Action == HandAction.Smoke) a.OwnShift = SeatMetrics.For(HandsTuning.OwnSmokeShift * Ease((q - .55f) / .45f), side);
                 if (Setup.IsLocal && h.Action == HandAction.TouchChin) a.OwnShift = SeatMetrics.For(HandsTuning.OwnChinShift * Ease((q - .15f) / .5f), side);
@@ -170,7 +170,10 @@ namespace Paws.Hands
             }
         }
 
-        Pose GripOf(Arm a) { var t = a.Rig.Palm; return new Pose(t.position + t.rotation * HandPoses.GripOffset, t.rotation * HandPoses.GripRotation(a.Side)); }
+        Pose GripOf(Arm a)
+        {
+            var root = Setup.Rig.Root; var t = a.Rig.Palm; var p = HandPoses.HeldCard(root.InverseTransformPoint(t.position), Quaternion.Inverse(root.rotation) * t.rotation, a.Side, Model[a.Side].Action, Model.Progress(a.Side)); return World(p.position, p.rotation);
+        }
 
         /// <summary>做动作时牌夹在指间；快到位时塞进领口后面或桌下腿边。</summary>
         void CarryCard(Arm a)
@@ -178,7 +181,7 @@ namespace Paws.Hands
             var h = Model[a.Side]; if (h.Card == null) return; float q = Model.Progress(a.Side);
             Fan.Attach(h.Card, GripOf(a), Ease((q - HandsTuning.GrabFrom) / (HandsTuning.GrabTo - HandsTuning.GrabFrom)));
             float tuck = h.Hides ? Ease((q - HandsTuning.TuckFrom) / (1 - HandsTuning.TuckFrom)) : 0; if (tuck <= 0) return;
-            if (h.Action == HandAction.LowerHand) Fan.Attach(h.Card, World(SeatMetrics.For(new Vector3(.20f, .50f, .12f), a.Side), Quaternion.LookRotation(Vector3.down, Vector3.forward)), tuck);
+            if (h.Action == HandAction.LowerHand) Fan.Attach(h.Card, World(SeatMetrics.For(new Vector3(.20f, .50f, .12f), a.Side), Quaternion.LookRotation(Vector3.up, Vector3.back)), tuck);   // 牌背朝上，塞进腿边时也不露牌面
             else { var nape = Setup.Rig.Anchor(a.Side == HandSide.Right ? RigAnchor.NapeRight : RigAnchor.NapeLeft); Fan.Attach(h.Card, new Pose(nape.position - Setup.Rig.Root.up * .085f + Setup.Rig.Root.forward * .015f, Setup.Rig.Root.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up)), tuck); }
         }
 

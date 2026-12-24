@@ -35,16 +35,18 @@ namespace Paws.Hands
         static void Key(float q, HandPose p) { at[n] = q; k[n++] = p; }
 
         /// <summary>托着牌扇。手在牌背那一侧，掌心朝自己。lone 是另一只手离开的程度，width 是牌扇有多宽（0–1）。</summary>
+        public static Vector3 TryRest, TryLone;
         public static HandPose Rest(in BodyPoints b, float lone, float width) =>
-            new HandPose(b.Fan + V(Mathf.Lerp(.070f, .122f, width) + (HandsTuning.FanLean - HandsTuning.LoneSupport) * lone, -.054f, .036f), V(-.42f + .12f * lone, .84f, .30f), V(.10f, -.42f, .90f), V(.80f, -.60f, -.12f), HandsTuning.RestCurl);
+            new HandPose(b.Fan + TryRest * (1 - lone) + TryLone * lone + V(Mathf.Lerp(.070f, .122f, width) + (HandsTuning.FanLean - HandsTuning.LoneSupport) * lone, -.054f, .036f), V(-.42f + .12f * lone, .84f, .30f), V(.10f, -.42f, .90f), V(.80f, -.60f, -.12f), HandsTuning.RestCurl);
 
         /// <summary>从牌扇背后往上捏住一张牌。空手也会经过这里。</summary>
-        static HandPose Pick(in BodyPoints b) => new HandPose(b.Fan + V(.055f, .040f, .040f), V(-.24f, .90f, .36f), V(.10f, -.40f, .90f), V(.80f, -.60f, -.12f), 4);
+        static HandPose Pick(in BodyPoints b) => new HandPose(b.Fan + V(.092f, .046f, .078f), V(-.24f, .90f, .36f), V(.10f, -.40f, .90f), V(.80f, -.60f, -.12f), 4);
 
         /// <summary>夹烟：手指间那个点（掌心坐标）和烟的朝向（掌心坐标里指向烟头）。</summary>
         public struct CigGrip { public Vector3 Point, Dir; }
 
-        public static HandPose Evaluate(HandAction action, float q, in BodyPoints b, in HandPose rest, in CigGrip cig)
+        /// <summary>crowd：另一只手也在脸前的程度（0–1），这时摸下巴的手往外让，两只手不会叠在一起。</summary>
+        public static HandPose Evaluate(HandAction action, float q, in BodyPoints b, in HandPose rest, in CigGrip cig, float crowd = 0)
         {
             n = 0; Key(0, rest);
             switch (action)
@@ -66,7 +68,7 @@ namespace Paws.Hands
                 case HandAction.TouchChin:
                     Key(.15f, Pick(b));
                     Key(.52f, new HandPose(Vector3.Lerp(Pick(b).Pos, b.Chin, .5f) + V(.055f, -.035f, .060f), V(-.38f, .90f, .12f), V(.10f, -.05f, .99f), V(.78f, -.62f, .05f), 4));
-                    Key(1f, new HandPose(b.Chin + V(.050f, -.074f, .060f), V(-.52f, .84f, -.12f), V(.12f, .18f, .97f), V(.76f, -.64f, .08f), 4));
+                    Key(1f, new HandPose(b.Chin + V(.050f, -.074f, .060f) + V(.050f, -.030f, 0) * crowd, V(-.52f + .22f * crowd, .84f, -.12f), V(.12f, .18f, .97f), V(.76f, -.64f, .08f), 4));
                     break;
                 case HandAction.Smoke:       // 去烟灰缸取烟，再从侧面举到嘴边
                     var take = b.Ashtray - V(-.035f, -.092f, .048f);
@@ -103,6 +105,18 @@ namespace Paws.Hands
         /// <summary>牌夹在掌心坐标里的位置和朝向：牌背贴着掌心，所以别人先看到爪背和牌背，看不到牌面。</summary>
         public static Vector3 GripOffset => V(0, -HandsTuning.GripUnder, HandsTuning.GripForward);
         public static Quaternion GripRotation(HandSide side) => Quaternion.LookRotation(Vector3.up, Vector3.forward) * Quaternion.Euler(0, 0, side == HandSide.Right ? HandsTuning.GripTwist : -HandsTuning.GripTwist);
+
+        /// <summary>
+        /// 做动作时夹着的牌该怎么摆（座位坐标系）。牌的长边大致跟着手指，牌背始终朝桌子那一侧：
+        /// 手绕到脑后要翻面时，是手绕着牌转，牌面不会转向别人。摸后颈时牌慢慢竖起来，从脑侧露出一角。
+        /// </summary>
+        public static Pose HeldCard(Vector3 palm, Quaternion hand, HandSide side, HandAction action, float q)
+        {
+            float s = side == HandSide.Right ? 1 : -1, nape = action == HandAction.TouchNape ? Mathf.SmoothStep(0, 1, (q - .45f) / .30f) : 0;
+            var axis = hand * GripRotation(side) * Vector3.up; axis = Vector3.Slerp(axis, V(.30f * s, .95f, 0).normalized, nape); axis.z *= .35f; axis.Normalize();
+            var back = Vector3.ProjectOnPlane(V(0, .10f, 1), axis).normalized; float pinch = Mathf.Lerp(.050f, .030f, nape);
+            return new Pose(palm + hand * V(0, -HandsTuning.GripUnder, pinch) + axis * (HandsTuning.GripForward - .050f + .020f * nape), Quaternion.LookRotation(back, axis));
+        }
 
         // ---- 平滑曲线：每个量都走三次曲线，经过点处速度连续 ----
         static HandPose Curve(float q)
