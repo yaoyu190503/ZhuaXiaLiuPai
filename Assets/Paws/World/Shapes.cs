@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Paws.Shared;
+
+namespace Paws.World
+{
+    /// <summary>
+    /// 生成圆润的白模网格：沿一圈轮廓，把一条侧面曲线转出来。轮廓是圆就得到圆盘、灯罩、瓶子，是圆角矩形就得到方盘、椅垫、柜子。
+    /// 同名网格只生成一次，反复换人数不会越积越多。
+    /// </summary>
+    static class Shapes
+    {
+        /// <summary>轮廓上的一点：中心加上朝外的方向，再乘以侧面曲线给的距离。</summary>
+        public struct Rim { public Vector2 C, N; }
+
+        static readonly Dictionary<string, Mesh> cache = new Dictionary<string, Mesh>();
+        public static Mesh Cached(string key, Func<Mesh> make)
+        {
+            if (cache.TryGetValue(key, out var m) && m != null) return m;
+            m = make(); m.name = key; m.hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset; return cache[key] = m;
+        }
+
+        public static Rim[] Circle(int n)
+        {
+            var r = new Rim[n]; for (int i = 0; i < n; i++) { float a = (i + .5f) / n * Mathf.PI * 2; r[i].N = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); } return r;
+        }
+
+        /// <summary>圆角矩形。w 沿 X，d 沿 Z；along 是长边再细分几段，要弯曲时用。</summary>
+        public static Rim[] RoundRect(float w, float d, float radius, int corner = 6, int along = 1)
+        {
+            var l = new List<Rim>(); float x = w / 2 - radius, z = d / 2 - radius;
+            Vector2[] c = { new Vector2(x, z), new Vector2(-x, z), new Vector2(-x, -z), new Vector2(x, -z) };
+            for (int q = 0; q < 4; q++)
+            {
+                for (int i = 0; i <= corner; i++) { float a = (q + (float)i / corner) * Mathf.PI / 2; l.Add(new Rim { C = c[q], N = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) }); }
+                if (q % 2 == 0) for (int i = 1; i < along; i++) l.Add(new Rim { C = Vector2.Lerp(c[q], c[q + 1], (float)i / along), N = new Vector2(0, q == 0 ? 1 : -1) });
+            }
+            return l.ToArray();
+        }
+
+        /// <summary>侧面曲线。每个点是（离中心，高度，圆角大小），从底下往上画，外面在右边。</summary>
+        public static Vector2[] Side(params Vector3[] p)
+        {
+            const int Steps = 5; var o = new List<Vector2>();
+            for (int i = 0; i < p.Length; i++)
+            {
+                Vector2 v = p[i]; if (i == 0 || i == p.Length - 1 || p[i].z <= 0) { o.Add(v); continue; }
+                Vector2 a = p[i - 1], b = p[i + 1]; a = v + Vector2.ClampMagnitude(a - v, Mathf.Min(p[i].z, (a - v).magnitude * .49f)); b = v + Vector2.ClampMagnitude(b - v, Mathf.Min(p[i].z, (b - v).magnitude * .49f));
+                for (int s = 0; s <= Steps; s++) { float t = (float)s / Steps; o.Add(Vector2.Lerp(Vector2.Lerp(a, v, t), Vector2.Lerp(v, b, t), t)); }
+            }
+            return o.ToArray();
+        }
+
+        public static Mesh Loft(Rim[] rim, Vector2[] side, bool capBottom = true, bool capTop = true, Func<Vector3, Vector3> warp = null, float uv = 1f)
+        {
+            var v = new List<Vector3>(); var tri = new List<int>(); int n = rim.Length, m = side.Length;
+            int Ring(Vector2 s) { int at = v.Count; foreach (var r in rim) { var q = r.C + r.N * s.x; v.Add(new Vector3(q.x, s.y, q.y)); } return at; }
+            Vector2 Dir(int i) => i < 0 ? Vector2.right : i >= m - 1 ? Vector2.left : (side[i + 1] - side[i]).normalized;
+            // 转角大的地方拆开顶点，保持利落的棱；转角小的地方共用，看起来圆滑
+            bool Hard(int i) => Vector2.Angle(Dir(i - 1), Dir(i)) > 42f;
+            int prev = Ring(side[0]);
+            if (capBottom) { Cap(tri, prev, n, false); if (Hard(0)) prev = Ring(side[0]); }
+            for (int k = 1; k < m; k++)
+            {
+                int cur = Ring(side[k]);
+                for (int i = 0; i < n; i++) { int j = (i + 1) % n; tri.Add(prev + i); tri.Add(cur + i); tri.Add(prev + j); tri.Add(cur + i); tri.Add(cur + j); tri.Add(prev + j); }
+                prev = cur; if (k < m - 1 ? Hard(k) : capTop && Hard(k)) prev = Ring(side[k]);
+            }
+            if (capTop) Cap(tri, prev, n, true);
+            var mesh = new Mesh(); var uvs = new List<Vector2>(v.Count); foreach (var q in v) uvs.Add(new Vector2(q.x * uv + .5f, q.z * uv + .5f));
+            if (warp != null) for (int i = 0; i < v.Count; i++) v[i] = warp(v[i]);
+            if (v.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(v); mesh.SetUVs(0, uvs); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
+        }
+
+        // 第 i 点和对称的第 n-1-i 点连成一排，弯成弧形也不会破面
+        static void Cap(List<int> t, int at, int n, bool up)
+        {
+            for (int i = 0; i < n / 2; i++)
+            {
+                int a = at + i, b = at + i + 1, c = at + n - 2 - i, d = at + n - 1 - i;
+                if (up) { if (b < c) { t.Add(a); t.Add(c); t.Add(b); } if (a < c) { t.Add(a); t.Add(d); t.Add(c); } }
+                else { if (b < c) { t.Add(a); t.Add(b); t.Add(c); } if (a < c) { t.Add(a); t.Add(c); t.Add(d); } }
+            }
+        }
+
+        /// <summary>绕 Y 轴弯成弧，圆心在 -Z 方向、距离 radius。</summary>
+        public static Func<Vector3, Vector3> Arc(float radius) => p => { float a = p.x / radius; return new Vector3(Mathf.Sin(a) * (radius + p.z), p.y, Mathf.Cos(a) * (radius + p.z)); };
+
+        /// <summary>圆角方块，底面在 y=0。</summary>
+        public static Mesh Block(float w, float h, float d, float corner, float bevel) => Cached($"Block{w:F3},{h:F3},{d:F3},{corner:F3},{bevel:F3}", () =>
+            Loft(RoundRect(w, d, corner), Side(new Vector3(corner - bevel, 0), new Vector3(corner, 0, bevel), new Vector3(corner, h, bevel), new Vector3(corner - bevel, h))));
+
+        /// <summary>回转体，按圆形转出来。</summary>
+        public static Mesh Turned(string key, int seg, bool capBottom, bool capTop, params Vector3[] side) => Cached("Turned" + key, () => Loft(Circle(seg), Side(side), capBottom, capTop));
+
+        /// <summary>朝上的一块平面，贴图每 tile 米重复一次。</summary>
+        public static Mesh Sheet(float w, float d, float tile) => Cached($"Sheet{w:F3},{d:F3},{tile:F3}", () =>
+        {
+            var m = new Mesh(); float x = w / 2, z = d / 2; m.vertices = new[] { new Vector3(-x, 0, -z), new Vector3(-x, 0, z), new Vector3(x, 0, z), new Vector3(x, 0, -z) };
+            m.uv = tile > 0 ? new[] { new Vector2(-x, -z) / tile, new Vector2(-x, z) / tile, new Vector2(x, z) / tile, new Vector2(x, -z) / tile } : new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        });
+
+        public static Transform Put(string name, Transform parent, Mesh mesh, Material mat, Vector3 pos = default, Quaternion? rot = null, bool shadow = true)
+        {
+            var t = Prim.Node(name, parent, pos, rot); t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
+            r.shadowCastingMode = shadow ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; return t;
+        }
+    }
+}
