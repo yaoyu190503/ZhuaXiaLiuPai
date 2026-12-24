@@ -88,13 +88,13 @@ namespace Paws.Hands.Editor
         [PawsShot("hands_op_view")] static Camera OpView() => new Stage(4, true).Run(3).Pick(3).Me.ShowOther(true);
 
         // ---- 动作分解：一排同一只动物，从左到右是不同时刻。view：0 正面，1 侧面 ----
-        static Camera Strip(HandAction a, HandSide side, bool carry, float[] times, float release = 99, int view = 0)
+        static Camera Strip(HandAction a, HandSide side, bool carry, float[] times, float release = 99, int view = 0, AnimalLook look = null, string animal = "fox")
         {
             HandsModule.Register(); const float gap = 1.15f; var root = new GameObject("Strip").transform;
             for (int i = 0; i < times.Length; i++)
             {
                 var seat = Prim.Node("Seat", root, new Vector3(-i * gap, 0, 0)); if (view == 1) seat.localRotation = Quaternion.Euler(0, 90, 0); var table = StubTable.Create(Prim.Node("T", seat, new Vector3(0, 0, SeatMetrics.SeatDistance)), 4); foreach (var l in table.Root.GetComponentsInChildren<Light>()) l.enabled = false;
-                var rig = PawsFactories.Characters.Create("fox", seat, 0); var c = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().GetRange(0, 7) });
+                var rig = PawsFactories.Characters.Create(animal, seat, 0, look); var c = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().GetRange(0, 7) });
                 c.ShowPublic(true); var m = c.Model; if (carry) { m.BeginTouch(m.Hand[3].Id, side, 0); m.EndTouch(false, 0); } m.Press(side, a, carry, 0); bool let = false;
                 for (float t = 0; t < times[i] - .001f; t += 1f / 120) { if (!let && t >= release - .001f) { let = true; m.Release(side, a, m.Now); } c.Advance(1f / 120); }
             }
@@ -107,6 +107,13 @@ namespace Paws.Hands.Editor
         [PawsShot("hands_strip_chin", Width = 1800, Height = 190)] static Camera S3() => Strip(Chin, R, true, Steps);
         [PawsShot("hands_strip_smoke", Width = 1800, Height = 190)] static Camera S4() => Strip(Smoke, R, false, new[] { .3f, .6f, .9f, 1.3f, 1.7f, 2.4f, 3.7f, 4.4f });
         [PawsShot("hands_strip_back", Width = 1800, Height = 190)] static Camera S5() => Strip(Nape, R, true, new[] { 1.5f, 1.517f, 1.533f, 1.55f, 1.567f, 1.583f, 1.6f, 1.63f }, 1.5f);
+
+        // 戴着最宽的帽子、耳环和眼镜做动作，看手会不会穿过去
+        static readonly AnimalLook wide = new AnimalLook { Hat = "straw", Earring = "hoop", Glasses = "round", Neck = "collar" }; static readonly float[] Few = { .4f, .8f, 1.2f, 1.6f, 1.95f };
+        [PawsShot("hands_wear_nape", Width = 1900, Height = 330)] static Camera W1() => Strip(Nape, R, true, Few, 99, 0, wide);
+        [PawsShot("hands_wear_nape_side", Width = 1900, Height = 330)] static Camera W2() => Strip(Nape, R, true, Few, 99, 1, wide, "bear");
+        [PawsShot("hands_wear_smoke", Width = 1900, Height = 330)] static Camera W3() => Strip(Smoke, R, false, new[] { .6f, .9f, 1.3f, 1.7f, 2.4f }, 99, 0, wide, "sheep");
+        [PawsShot("hands_wear_chin", Width = 1900, Height = 330)] static Camera W4() => Strip(Chin, R, true, Few, 99, 0, wide, "frog");
 
         // ---- 邻座：1 号在我左手边，3 号在我右手边 ----
         [PawsShot("hands_nb_nape_12")] static Camera NbN12() => new Stage().Pick(4).Press(R, Nape, true).Run(1.2f).From(3);
