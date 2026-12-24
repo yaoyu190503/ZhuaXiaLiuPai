@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Paws.Core;
+using Paws.Shared;
+
+namespace Paws.Hands
+{
+    /// <summary>一位玩家全部牌的位置：牌扇、夹在手里、飞行中、桌上。每张牌从头到尾是同一个物体。</summary>
+    public sealed class FanView
+    {
+        sealed class Item { public CardItem Card; public Transform T; public float Angle, Lift; public bool Placed; public Pose From, Pile; public float Fly = -1; public Renderer Skin; public Material[] Own, Public; public GameObject Label; }
+
+        readonly HandsModel model; readonly ICharacterRig rig; readonly Transform pile, root; readonly bool local;
+        readonly Dictionary<int, Item> items = new Dictionary<int, Item>();
+        int generation; Item raised; Vector3 raisedPos;
+        /// <summary>鼠标指着的牌，0 表示没有。</summary>
+        public int Hover;
+        public Transform Root => root;
+
+        public FanView(HandsModel m, HandsSetup setup, Transform parent)
+        {
+            model = m; rig = setup.Rig; local = setup.IsLocal; pile = setup.Table.PlayPile; root = Prim.Node("Fan", parent);
+            foreach (var c in setup.Cards)
+            {
+                var i = items[c.Id] = new Item { Card = c, T = CardLook.Make(c, local, root) }; i.Skin = i.T.GetComponent<Renderer>(); i.Own = i.Skin.sharedMaterials; i.Public = new[] { i.Own[1], i.Own[1], i.Own[2] }; var label = i.T.Find("Label"); i.Label = label != null ? label.gameObject : null;
+            }
+            generation = m.Generation;
+        }
+
+        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
+        static float To(float x, float y, float step) => Mathf.MoveTowards(x, y, step);
+
+        /// <summary>牌扇整体放好，再排每张牌在扇子里的位置。夹在手里的牌随后由 Attach 改到手上。</summary>
+        public void Arrange(float dt)
+        {
+            if (generation != model.Generation) { generation = model.Generation; foreach (var i in items.Values) { i.T.SetParent(root, false); i.Fly = -1; i.Placed = false; } }
+            float p = Ease(model.Pocket); Transform fan = rig.Anchor(RigAnchor.Fan), pocket = rig.Anchor(RigAnchor.ChestPocket);
+            root.position = Vector3.Lerp(fan.position, pocket.position, p); root.rotation = rig.Root.rotation * Quaternion.Euler(Mathf.Lerp(HandsTuning.FanTilt, 3f, p), 0, 0);
+            var hand = model.Hand; float spread = Mathf.Lerp(1, HandsTuning.PocketSpread, p), R = HandsTuning.FanRadius;
+            foreach (var i in items.Values) i.T.gameObject.SetActive(i.Fly >= 0);
+            for (int n = 0; n < hand.Count; n++)
+            {
+                var i = items[hand[n].Id]; float angle = (n - (hand.Count - 1) / 2f) * HandsTuning.FanStep, lift = !local ? 0 : model.Selected == i.Card ? HandsTuning.SelectLift : Hover == i.Card.Id ? HandsTuning.HoverLift : 0;
+                if (!i.Placed) { i.Angle = angle; i.Lift = lift; i.Placed = true; }
+                i.Angle = To(i.Angle, angle, HandsTuning.FanStep * dt / .16f); i.Lift = To(i.Lift, lift, HandsTuning.SelectLift * dt / HandsTuning.LiftSeconds);
+                i.T.gameObject.SetActive(true); Place(i, n - (hand.Count - 1) / 2f, spread, R, i.Lift);
+                if (model.Selected == i.Card) { raised = i; raisedPos = i.T.localPosition; }
+            }
+            if (model.Selected == null) raised = null;
+            foreach (var c in model.Played) if (items[c.Id].Fly < 0) Throw(items[c.Id]);
+            foreach (var i in items.Values) if (i.Fly >= 0) Land(i, dt);
+        }
+        static void Place(Item i, float order, float spread, float R, float lift)
+        {
+            float a = i.Angle * spread, r = R + lift; i.T.localPosition = new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r - R, -order * HandsTuning.FanGap); i.T.localRotation = Quaternion.Euler(0, 0, -a * Mathf.Rad2Deg);
+        }
+
+        public Pose PoseOf(CardItem c) { var t = items[c.Id].T; return new Pose(t.position, t.rotation); }
+        /// <summary>把一张牌从原来的位置移向 to，w=1 完全到位。</summary>
+        public void Attach(CardItem c, Pose to, float w) { var t = items[c.Id].T; t.SetPositionAndRotation(Vector3.Lerp(t.position, to.position, w), Quaternion.Slerp(t.rotation, to.rotation, w)); }
+
+        /// <summary>打出：从现在的位置飞到桌子中央，落下时翻成正面朝上。</summary>
+        void Throw(Item i)
+        {
+            var c = i.Card; int under = pile.childCount; i.T.SetParent(pile, true); i.T.gameObject.SetActive(true); i.From = new Pose(i.T.position, i.T.rotation); i.Fly = 0;
+            var fwd = Quaternion.AngleAxis((c.Id * 37 % 31) - 15, Vector3.up) * rig.Root.forward;
+            i.Pile = new Pose(pile.position + Vector3.up * (.0016f * (under + 1)) + rig.Root.right * ((c.Id * 13 % 9 - 4) * .004f), Quaternion.LookRotation(Vector3.down, fwd));
+        }
+        void Land(Item i, float dt)
+        {
+            i.Fly = Mathf.Min(1, i.Fly + dt / HandsTuning.FlySeconds); float t = Ease(i.Fly);
+            i.T.SetPositionAndRotation(Vector3.Lerp(i.From.position, i.Pile.position, t) + Vector3.up * (.10f * 4 * t * (1 - t)), Quaternion.Slerp(i.From.rotation, i.Pile.rotation, Ease(i.Fly * 1.15f)));
+        }
+
+        /// <summary>鼠标射线指着牌扇里的哪张牌。上面的牌优先。</summary>
+        public CardItem Hit(Ray ray)
+        {
+            for (int n = model.Hand.Count - 1; n >= 0; n--)
+            {
+                var t = items[model.Hand[n].Id].T; Vector3 o = t.InverseTransformPoint(ray.origin), d = t.InverseTransformDirection(ray.direction); if (Mathf.Abs(d.z) < 1e-5f) continue; float k = -o.z / d.z; if (k <= 0) continue;
+                var p = o + d * k; if (Mathf.Abs(p.x) <= SeatMetrics.CardWidth / 2 && Mathf.Abs(p.y) <= SeatMetrics.CardHeight / 2) return model.Hand[n];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 换成别人眼里的样子：没打出去的牌两面都是牌背，选中的牌也不抬高。
+        /// 联机时别人的机器上本来就没有牌面，这里只在“从对座看自己”时临时切换。
+        /// </summary>
+        public void ShowPublic(bool on)
+        {
+            foreach (var i in items.Values) { bool cover = on && i.Fly < 0; i.Skin.sharedMaterials = cover ? i.Public : i.Own; if (i.Label != null) i.Label.SetActive(!cover); }
+            if (raised == null || raised.Fly >= 0 || model.Carrying.HasValue || model.Dragging || model.Flight != null) return;
+            raised.T.localPosition = on ? raisedPos - raised.T.localRotation * Vector3.up * raised.Lift : raisedPos;
+        }
+        /// <summary>还在飞或已经在桌上的牌，换人数或离开时要一起清掉。</summary>
+        public void Clear() { foreach (var i in items.Values) if (i.T != null) Kill(i.T.gameObject); }
+        public static void Kill(Object o) { if (o == null) return; if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
+    }
+}
