@@ -64,6 +64,7 @@ namespace Paws.Hands
         public void Tick(float dt) => puffs.Tick(dt);
         public int LivePuffs => puffs.Live;
         public void Dispose() => puffs.Dispose();
+        public void HideSmoke(bool on) => puffs.Hide(on);
     }
 
     /// <summary>薄烟：几片柔边圆片，边飘边散，永远朝着正在画的那台镜头。</summary>
@@ -81,6 +82,8 @@ namespace Paws.Hands
             RenderPipelineManager.beginCameraRendering += Face; GameSettings.Changed += ReadSetting; ReadSetting();
         }
         public void Dispose() { RenderPipelineManager.beginCameraRendering -= Face; GameSettings.Changed -= ReadSetting; }
+        /// <summary>借对座的眼睛看时，先不画对座自己的烟：镜头就在它嘴边，会糊住整个画面。</summary>
+        public void Hide(bool on) { foreach (var b in bits) b.R.forceRenderingOff = on; }
         /// <summary>设置里的“烟雾浓度”，0 就完全没有烟。</summary>
         void ReadSetting() => amount = GameSettings.Current.Smoke;
 
