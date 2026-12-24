@@ -56,7 +56,7 @@ namespace Paws.Hands
         static void Sit(int seats, int seat)
         {
             seat = (seat % seats + seats) % seats; var old = TableSession.Current; var s = TableSession.Default(seats, seat);
-            if (old != null) { s.Seed = old.Seed; foreach (var p in s.Players) { var o = old.Players.Find(x => x.Seat == p.Seat); if (o != null) { p.Name = o.Name; p.AnimalId = o.AnimalId; } } }
+            if (old != null) { s.Seed = old.Seed; foreach (var p in s.Players) { var o = old.Players.Find(x => x.Seat == p.Seat); if (o != null) { p.Name = o.Name; p.AnimalId = o.AnimalId; p.Look = o.Look; } } }
             TableSession.Current = s; SceneManager.LoadScene(PawsScenes.Table);
         }
 

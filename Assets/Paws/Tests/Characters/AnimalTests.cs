@@ -15,7 +15,7 @@ namespace Paws.Tests.Characters
         [TearDown] public void Down() => UnityEngine.Object.DestroyImmediate(seat);
         static string[] Ids => AnimalCatalog.All.Select(a => a.Id).ToArray();
         ICharacterRig Make(string id) => new AnimalFactory().Create(id, seat.transform, 0);
-        static int Triangles(Component root) => root.GetComponentsInChildren<MeshFilter>(true).Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3);
+        static int Triangles(Component root, bool fur = false) => root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Fur" == fur).Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3);
 
         [Test] public void Catalog_Has20_UniqueAndComplete()
         {
@@ -45,7 +45,7 @@ namespace Paws.Tests.Characters
                 foreach (var f in a.Fingers) { var tip = f.TransformPoint(Vector3.forward * .05f); f.localRotation = Quaternion.Euler(60, 0, 0); Assert.Less(a.Palm.InverseTransformPoint(f.TransformPoint(Vector3.forward * .05f)).y, a.Palm.InverseTransformPoint(tip).y - .01f, "正转应当往掌心弯 " + f.name); }
             }
             Debug.Log("PAWS tris " + id + " " + Triangles(r.Root) + " = " + string.Join(" ", r.Root.GetComponentsInChildren<MeshFilter>(true).GroupBy(f => f.sharedMesh.name).Select(g => g.Key + ":" + g.Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3))));
-            Assert.Less(Triangles(r.Root), 18000); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>(true).SelectMany(x => x.sharedMaterials)) Assert.IsNotNull(m);
+            Assert.Less(Triangles(r.Root), 18000); int fur = Triangles(r.Root, true); Debug.Log("PAWS fur " + id + " " + string.Join(" ", r.Root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Fur").GroupBy(f => f.sharedMesh.name.Split('_')[1]).Select(g => g.Key + ":" + g.Sum(f => Enumerable.Range(0, f.sharedMesh.subMeshCount).Sum(i => (int)f.sharedMesh.GetIndexCount(i)) / 3)))); Assert.Less(fur, 400000); Assert.AreEqual(id != "frog", fur > 0, "只有蛙没有毛"); foreach (var m in r.Root.GetComponentsInChildren<MeshRenderer>(true).SelectMany(x => x.sharedMaterials)) Assert.IsNotNull(m);
         }
         /// <summary>用头壳三角面算环绕数：1 是里面，0 是外面。不依赖造型用的距离场。</summary>
         static float Winding(Mesh m, Vector3 p)
@@ -97,17 +97,43 @@ namespace Paws.Tests.Characters
             var got = Ids.ToDictionary(i => i, i => { var r = Make(i); return Mathf.Min(NapeCardSeen(r, HandSide.Left), NapeCardSeen(r, HandSide.Right)); }); Debug.Log("PAWS nape " + string.Join(" ", got.OrderBy(x => x.Value).Select(x => x.Key + ":" + x.Value.ToString("F2"))));
             float usual = got.Values.OrderBy(x => x).ElementAt(10); foreach (var g in got) { Assert.Greater(g.Value, .25f, g.Key + " 把牌全挡住了"); Assert.Greater(g.Value, usual - .25f, g.Key + " 比别的动物更能遮牌"); }
         }
+        ICharacterRig Dressed(string id, AnimalLook l) => new AnimalFactory().Create(id, seat.transform, 0, l);
+        static string[] Except(System.Collections.Generic.IEnumerable<LookItem> l) => l.Select(x => x.Id).Where(x => x != "").ToArray();
+        /// <summary>每顶帽子戴在每只动物上，耳朵调到最大也不能顶到灯；第一人称全部藏起来；锚点不许跟着变。</summary>
+        [Test] public void Looks_FitEveryAnimal([ValueSource(nameof(Ids))] string id)
+        {
+            var plain = Make(id); var hats = Except(LookCatalog.Hats); string rings = "", tall = "";
+            for (int i = 0; i < hats.Length; i++)
+            {
+                float big = i % 2 == 0 ? 1 : 0; var l = AnimalLook.Clean(new AnimalLook { Hat = hats[i], Earring = Except(LookCatalog.Earrings)[i % 4], Glasses = Except(LookCatalog.Glasses)[i % 3], Neck = Except(LookCatalog.Necks)[i % 4], Outfit = LookCatalog.Outfits[i % 4].Id, Eyes = big * 9, Nose = big * 9, Ears = big * 9 }); var r = Dressed(id, l);
+                foreach (var part in new[] { "Hat", "Earring", "Glasses", "Neck" }) Assert.IsTrue(r.Root.GetComponentsInChildren<MeshFilter>().Any(f => f.name == part && f.sharedMesh.vertexCount > 20), part + " 没戴上");
+                foreach (RigAnchor a in Enum.GetValues(typeof(RigAnchor))) { float off = (r.Anchor(a).position - plain.Anchor(a).position).magnitude; Assert.Less(off, .012f, hats[i] + " 让锚点跑了 " + a); }
+                float top = r.Root.GetComponentsInChildren<Renderer>().Max(x => x.bounds.max.y); tall += hats[i] + ":" + top.ToString("F2") + " "; Assert.Less(top, 1.50f, hats[i] + " 太高了"); foreach (var e in r.Root.GetComponentsInChildren<MeshFilter>().Where(f => f.name == "Earring")) { var p = r.Head.InverseTransformPoint(e.transform.position); if (i == 0) rings += p.ToString("F3"); Assert.Greater(Mathf.Abs(p.x), .03f); }
+                r.SetFirstPerson(true); Assert.IsFalse(r.Root.GetComponentsInChildren<Renderer>().Any(x => x.enabled && x.gameObject.activeInHierarchy && new[] { "Hat", "Earring", "Glasses", "Neck", "Shell" }.Contains(x.name)), "自己的画面里不能有帽子"); UnityEngine.Object.DestroyImmediate(r.Root.gameObject);
+            }
+            Debug.Log("PAWS look " + id + " " + tall + " ear " + rings);
+        }
+        /// <summary>打扮只管好看：换了五官和帽子，后颈藏的牌被人看见的多少几乎不变。</summary>
+        [Test] public void Looks_DoNotHelpHiding()
+        {
+            string log = ""; foreach (var id in Ids) { float Worst(ICharacterRig r) => Mathf.Min(NapeCardSeen(r, HandSide.Left), NapeCardSeen(r, HandSide.Right)); float was = Worst(Make(id)), big = Worst(Dressed(id, AnimalLook.Clean(new AnimalLook { Eyes = 9, Nose = 9, Ears = 9 }))), small = Worst(Dressed(id, AnimalLook.Clean(new AnimalLook { Eyes = .1f, Nose = .1f, Ears = .1f }))); log += id + ":" + was.ToString("F2") + "/" + big.ToString("F2") + "/" + small.ToString("F2") + " "; Assert.Less(Mathf.Abs(big - was), .10f, id); Assert.Less(Mathf.Abs(small - was), .10f, id); }
+            Debug.Log("PAWS look nape " + log);
+        }
+        [Test] public void CustomHeads_AreFreed()
+        {
+            for (int i = 0; i < 14; i++) { var r = Dressed("fox", new AnimalLook { Eyes = .8f + i % 10 * .05f, Nose = i < 10 ? 1 : 1.2f, Glasses = "round" }); UnityEngine.Object.DestroyImmediate(r.Root.gameObject); } Assert.Less(MeshBank.CustomCount, 16, "来回拖滑条不能越攒越多");
+        }
         /// <summary>开局现算六只动物的网格要多久。只打印，不设上限，换电脑会变。</summary>
         [Test] public void MeshBuildTime_IsLogged()
         {
             var w = System.Diagnostics.Stopwatch.StartNew(); foreach (var a in AnimalCatalog.All.Take(6)) HeadModel.For(a).Build(); long heads = w.ElapsedMilliseconds; w.Restart();
-            BodyShapes.BuildTorso(); BodyShapes.BuildScarf(); BodyShapes.BuildUpper(); BodyShapes.BuildFore(); BodyShapes.BuildPalm(1); BodyShapes.BuildPalm(-1); Debug.Log("PAWS build ms: 6 heads " + heads + ", shared body " + w.ElapsedMilliseconds); Assert.Pass();
+            BodyShapes.BuildTorso(); BodyShapes.BuildScarf(); BodyShapes.BuildUpper(); BodyShapes.BuildFore(); BodyShapes.BuildPalm(1); BodyShapes.BuildPalm(-1); Debug.Log("PAWS build ms: 6 heads " + heads + ", shared body " + w.ElapsedMilliseconds); foreach (var a in AnimalCatalog.All) { w.Restart(); var h = HeadModel.For(a); var c = h.BuildCoat(); long one = w.ElapsedMilliseconds; w.Restart(); if (!c.Empty) c.ToMesh("x", out _); Debug.Log("PAWS coat ms " + a.Id + " head " + one + " mesh " + w.ElapsedMilliseconds + " tris " + c.TriangleCount); } Assert.Pass();
         }
         [Test] public void FirstPerson_HidesHead_KeepsArms([ValueSource(nameof(Ids))] string id)
         {
             var r = Make(id); r.SetFirstPerson(true); var on = r.Root.GetComponentsInChildren<MeshRenderer>(false);
             Assert.IsEmpty(r.Head.GetComponentsInChildren<MeshRenderer>(false)); Assert.IsFalse(on.Any(x => x.name == "Scarf")); Assert.IsTrue(on.Any(x => x.name == "Torso"));
-            foreach (HandSide s in Enum.GetValues(typeof(HandSide))) Assert.AreEqual(8, r.Arm(s).Shoulder.GetComponentsInChildren<MeshRenderer>(false).Length);
+            foreach (HandSide s in Enum.GetValues(typeof(HandSide))) Assert.AreEqual(8, r.Arm(s).Shoulder.GetComponentsInChildren<MeshRenderer>(false).Count(x => x.name != "Fur"));
             r.SetFirstPerson(false); Assert.IsNotEmpty(r.Head.GetComponentsInChildren<MeshRenderer>(false));
         }
     }

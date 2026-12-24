@@ -33,7 +33,7 @@ namespace Paws.Flow
         void Create()
         {
             go.interactable = false; go.Label.text = "摆桌子…"; go.Repaint(); App.Notes.Clear();
-            App.Rooms.Create(App.Me.Name, App.Me.AnimalId, seats, access, r => { if (App.Page != this) return; if (r.Ok) App.Show(new LobbyPage()); else { go.interactable = true; go.Label.text = "开桌"; go.Repaint(); App.Toast(r.Reason + "。" + r.NextStep); } });
+            App.Rooms.Create(App.Me.Name, App.Me.AnimalId, seats, access, r => { if (App.Page != this) return; if (r.Ok) App.Show(new LobbyPage()); else { go.interactable = true; go.Label.text = "开桌"; go.Repaint(); App.Toast(r.Reason + "。" + r.NextStep); } }, App.Me.Look);
         }
         public override void GoBack() { App.Show(new MenuPage()); App.Rooms.Leave(); }
     }
@@ -63,7 +63,7 @@ namespace Paws.Flow
         void Join()
         {
             if (App.Rooms.Busy) return; last = null; Status(); App.Notes.Clear();
-            App.Rooms.Join(App.JoinText, App.Me.Name, App.Me.AnimalId, r => { if (App.Page != this) return; if (r.Ok) { App.Show(new LobbyPage()); return; } last = r; Busy(false); Status(); });
+            App.Rooms.Join(App.JoinText, App.Me.Name, App.Me.AnimalId, r => { if (App.Page != this) return; if (r.Ok) { App.Show(new LobbyPage()); return; } last = r; Busy(false); Status(); }, App.Me.Look);
             if (App.Page == this && App.Rooms.Busy) Busy(true);
         }
         void Status()
@@ -125,14 +125,14 @@ namespace Paws.Flow
         void DrawSeat(int i)
         {
             var r = Room; var v = seats[i]; var p = r.At(i); bool swap = p == null && r.Phase == RoomPhase.Lobby, kick = p != null && !p.IsLocal && r.IAmHost;
-            string key = p == null ? "空" + swap : r.DisplayName(p) + "|" + p.AnimalId + p.Ready + p.IsHost + p.IsLocal + kick; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
+            string key = p == null ? "空" + swap : r.DisplayName(p) + "|" + p.AnimalId + p.Ready + p.IsHost + p.IsLocal + kick + p.Look.Key; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
             if (p == null)
             {
                 var e = Ui.Rect(v.Box, 0, 0, w, h, new Color(.09f, .12f, .22f, .92f), 5, 14); e.Line = FlowStyle.BackBlue; Ui.Badge(v.Box, (i + 1).ToString(), 20, 18, 52, i % 2 == 0, 27); Ui.Paw(v.Box, w / 2 - 42, 62, 84, FlowStyle.BackBlue, 0); Ui.Label(v.Box, "空座", 0, 150, w, 40, 25, FlowStyle.SkyBlue, TextAnchor.MiddleCenter);
                 Ui.Button(v.Box, "坐这里", w / 2 - 90, 202, 180, 52, Look.Night, () => Try(App.Rooms.MoveTo(i)), 23, "Sit" + i).interactable = swap; return;
             }
             var a = AnimalCatalog.Find(p.AnimalId); var c = Ui.Card(v.Box, 0, 0, w, h, p.IsLocal ? FlowStyle.LampDeep : FlowStyle.Green); float iw = w - 24;
-            AnimalPortrait.Draw(c, a, iw / 2 - 84, 6, 168); Ui.Badge(c, (i + 1).ToString(), 10, 10, 52, i % 2 == 0, 27); if (p.IsHost) Ui.Seal(c, "房主", iw - 48, 12, 33, 3);
+            AnimalPortrait.Draw(c, a, iw / 2 - 84, 6, 168, false, p.Look); Ui.Badge(c, (i + 1).ToString(), 10, 10, 52, i % 2 == 0, 27); if (p.IsHost) Ui.Seal(c, "房主", iw - 48, 12, 33, 3);
             Ui.Rect(c, 0, 176, iw, h - 24 - 176, FlowStyle.Wood, 5, 6); Ui.Label(c, r.DisplayName(p) + (p.IsLocal ? "（你）" : ""), 14, 180, iw - 28, 38, 26, FlowStyle.Cream);
             Ui.Label(c, a.DisplayName, 14, 218, 110, 32, 20, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); var tag = Ui.Rect(c, iw - 124, 218, 112, 32, p.Ready ? FlowStyle.Lamp : FlowStyle.Ink, 3, 5); Ui.Label(tag.transform, p.Ready ? "备好了" : "还没好", 0, 0, 112, 32, 19, p.Ready ? FlowStyle.Ink : FlowStyle.CreamDim, TextAnchor.MiddleCenter);
             if (kick) Ui.Button(c, "请走", iw - 206, 216, 74, 36, Look.Brick, () => App.Ask("请走" + r.DisplayName(p) + "？", "这个座位会空出来，倒计时也会停。", ("请走", Look.Brick, () => { if (Room != null && Room.At(i) == p) Try(App.Rooms.Kick(i)); }), ("算了", Look.Night, null)), 18, "Kick" + i);

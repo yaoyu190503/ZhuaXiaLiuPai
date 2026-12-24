@@ -109,12 +109,12 @@ namespace Paws.Core
             p.Seat = seat; return SetReady(p, false);
         }
 
-        /// <summary>换动物会取消本人的准备，只改名不会。</summary>
-        public RoomReply ChangeProfile(SeatPlayer p, string name, string animalId)
+        /// <summary>换动物会取消本人的准备，只改名或打扮不会。</summary>
+        public RoomReply ChangeProfile(SeatPlayer p, string name, string animalId, AnimalLook look = null)
         {
             if (p == null) return new RoomReply(RoomError.NotInRoom);
             if (Phase == RoomPhase.InGame) return new RoomReply(RoomError.WrongPhase);
-            bool swap = p.AnimalId != animalId; p.Name = name; p.AnimalId = animalId; return swap ? SetReady(p, false) : RoomReply.Fine;
+            bool swap = p.AnimalId != animalId; p.Name = name; p.AnimalId = animalId; if (look != null) p.Look = AnimalLook.Clean(look); return swap ? SetReady(p, false) : RoomReply.Fine;
         }
 
         public RoomReply Kick(SeatPlayer by, int seat)

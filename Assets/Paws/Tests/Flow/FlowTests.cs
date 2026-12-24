@@ -20,7 +20,7 @@ namespace Paws.Tests.Flow
         void Click(string name) { var b = app.Reachable().OfType<PawsButton>().FirstOrDefault(x => x.name == name); Assert.IsNotNull(b, "找不到能点的按钮 " + name + "，当前页 " + app.Page?.GetType().Name); b.onClick.Invoke(); }
         void At<T>() where T : Page => Assert.IsInstanceOf<T>(app.Page);
         void Type(string s) => app.PageLayer.GetComponentInChildren<InputField>().text = s;
-        void FirstRun(string name) { Click("Btn_进店"); At<NamePage>(); Type(name); Click("Next"); At<AnimalPage>(); Click("Animal_otter"); Click("Ok"); At<MenuPage>(); }
+        void FirstRun(string name) { Click("Btn_进店"); At<NamePage>(); Type(name); Click("Next"); At<AnimalPage>(); Click("Animal_otter"); Click("Ok"); At<MakeoverPage>(); Click("Done"); At<MenuPage>(); }
 
         [Test] public void WholeRound_FromSplashToPlayAgain()
         {
@@ -32,6 +32,31 @@ namespace Paws.Tests.Flow
 
         [Test] public void Relaunch_SkipsNameAndAnimal() { FirstRun("阿珍"); Open(); Assert.AreEqual("阿珍", app.Me.Name); Assert.AreEqual("otter", app.Me.AnimalId); Click("Btn_进店"); At<MenuPage>(); }
         [Test] public void EmptyName_BecomesDefault_BadNameStays() { Click("Btn_进店"); Type("猫"); Click("Next"); At<NamePage>(); Type("  "); Click("Next"); At<AnimalPage>(); Assert.AreEqual(Nickname.Default, app.Me.Name); }
+
+        AnimalLook Wearing => ((MakeoverPage)app.Page).Current;
+        [Test] public void Makeover_IsSaved_AndReachesTheTable()
+        {
+            FirstRun("阿珍"); Click("Btn_自定义角色"); At<MakeoverPage>(); Click("hat_2"); Click("earring_1"); Click("glasses_1"); Click("neck_1"); Click("trim_3"); Click("Tab2"); Click("outfit_1"); Click("cloth_4"); Click("Tab3"); Click("fur_12"); Click("light_1");
+            Click("Tab1"); foreach (var s in app.PageLayer.GetComponentsInChildren<Slider>()) s.value = s.maxValue; Click("ears_same"); string key = Wearing.Key; Assert.AreEqual(1.25f, Wearing.Eyes, .001f); Assert.AreEqual(1.4f, Wearing.Nose, .001f); Assert.AreEqual(1, Wearing.Ears); Click("Done"); At<MenuPage>();
+            Assert.AreEqual("fedora", app.Me.Look.Hat); Assert.AreEqual("vest", app.Me.Look.Outfit); Assert.AreEqual(LookCatalog.FurColors[11].Id, app.Me.Look.Fur); Open(); Assert.AreEqual(key, app.Me.Look.Key, "重开以后打扮还在"); Click("Btn_进店");
+            Click("Btn_练习"); Click("Btn_4 人桌"); Assert.AreEqual(key, TableSession.Current.Players[0].Look.Key); Assert.IsTrue(TableSession.Current.Players.Skip(1).All(p => p.Look.Plain)); app.Show(new CreatePage()); Click("Go"); Run(1); At<LobbyPage>(); Assert.AreEqual(key, app.Rooms.Room.Me.Look.Key);
+        }
+        [Test] public void Makeover_ResetShuffleAndBack()
+        {
+            FirstRun("阿珍"); Click("Btn_自定义角色"); for (int i = 0; i < 60; i++) { string old = Wearing.Key; Click("Shuffle"); Assert.AreNotEqual(old, Wearing.Key); Assert.AreEqual(Wearing.Key, AnimalLook.Clean(Wearing).Key, "随机出来的都要在认识的范围里"); }
+            app.Escape(); Assert.IsTrue(app.DialogOpen, "没保存要先问一句"); Click("Btn_接着打扮"); At<MakeoverPage>(); Click("Reset"); Assert.IsTrue(Wearing.Plain); app.Escape(); At<MenuPage>(); Assert.IsTrue(app.Me.Look.Plain);
+        }
+        [Test] public void SwappingAnimal_KeepsClothes_DropsFurAndSizes()
+        {
+            FirstRun("阿珍"); app.Me.Look = new AnimalLook { Hat = "crown", Outfit = "stripe", Fur = "#7FB2D9", Eyes = 1.2f }; Click("Btn_个人资料"); Click("Btn_换一只"); Click("Animal_fox"); Click("Ok"); At<ProfilePage>(); Click("Btn_自定义角色"); Assert.AreEqual("crown", Wearing.Hat); Assert.AreEqual("stripe", Wearing.Outfit); Assert.AreEqual("", Wearing.Fur); Assert.AreEqual(1, Wearing.Eyes);
+            Click("hat_0"); Click("Done"); At<ProfilePage>(); Assert.AreEqual("crown", app.Me.Look.Hat, "没按保存之前不算数"); Click("Save"); Assert.AreEqual("", app.Me.Look.Hat); Assert.AreEqual("fox", app.Me.AnimalId);
+        }
+        [Test] public void OldOrBrokenLook_IsCleaned()
+        {
+            File.WriteAllText(app.Store.ProfilePath, "{\"Name\":\"阿珍\",\"AnimalId\":\"otter\",\"Done\":true}"); Open(); Assert.IsTrue(app.Me.Done, "旧存档没有打扮这一项，照样能用"); Assert.IsTrue(app.Me.Look.Plain);
+            File.WriteAllText(app.Store.ProfilePath, "{\"Name\":\"阿珍\",\"AnimalId\":\"otter\",\"Done\":true,\"Look\":{\"Eyes\":9,\"Nose\":-3,\"Ears\":1,\"Fur\":\"red\",\"Cloth\":\"#12345Z\",\"Hat\":\"bomb\",\"Outfit\":\"vest\"}}"); Open(); var l = app.Me.Look;
+            Assert.AreEqual(1.25f, l.Eyes, .001f); Assert.AreEqual(.7f, l.Nose, .001f); Assert.AreEqual("", l.Fur + l.Cloth + l.Hat); Assert.AreEqual("vest", l.Outfit);
+        }
 
         [Test] public void LeaveTable_AsksFirst_ThenMenu()
         {

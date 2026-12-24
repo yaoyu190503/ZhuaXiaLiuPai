@@ -39,12 +39,13 @@ namespace Paws.App.Editor
             I("m_AdditionalLightsShadowmapResolution", 4096); I("m_AdditionalLightsShadowResolutionTierHigh", 2048);   // 吊灯照出来的手影和牌影要清楚
             so.ApplyModifiedProperties(); EditorUtility.SetDirty(rp);
             GraphicsSettings.defaultRenderPipeline = rp; QualitySettings.renderPipeline = rp;
-            Material M(string n, Action<Material> f)
+            Material M(string n, Action<Material> f, string shader = "Universal Render Pipeline/Lit")
             {
-                var m = AssetDatabase.LoadAssetAtPath<Material>(Res + n + ".mat"); if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); f(m); AssetDatabase.CreateAsset(m, Res + n + ".mat"); }
+                var m = AssetDatabase.LoadAssetAtPath<Material>(Res + n + ".mat"); if (m == null) { m = new Material(Shader.Find(shader)); f(m); AssetDatabase.CreateAsset(m, Res + n + ".mat"); }
                 else { f(m); EditorUtility.SetDirty(m); } return m;
             }
             M("BaseLit", m => m.SetFloat("_Smoothness", .15f));
+            M("BaseFur", _ => { }, "Paws/Fur");
             M("BaseGlow", m => { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.SetColor("_EmissionColor", Color.white); });
             M("BaseCard", m => { m.SetTexture("_BaseMap", Texture2D.whiteTexture); m.SetFloat("_Smoothness", .1f); });
             M("BaseClear", m =>

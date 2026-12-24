@@ -8,7 +8,9 @@ namespace Paws.Characters
     public enum Ink
     {
         Fur, Light, Accent, Paw, Pad, Claw, Shirt, Apron, Pocket, Trim, Scarf, ScarfDark, Trousers,
-        EyeWhite, Iris, Pupil, Glint, Lid, Brow, Nose, Mouth, EarInner, EarTip, Horn, Tooth
+        EyeWhite, Iris, Pupil, Glint, Lid, Brow, Nose, Mouth, EarInner, EarTip, Horn, Tooth,
+        // 戴的东西
+        Hat, HatBand, HatPale, Straw, Gold, Pearl, Frame, Lens
     }
 
     /// <summary>代码生成的网格。先做出形状，再按函数上色、鼓起或抬高，最后变成 Mesh。</summary>
@@ -18,6 +20,8 @@ namespace Paws.Characters
         public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
         readonly List<int>[] tris = new List<int>[Inks];
         public Shape() { for (int i = 0; i < Inks; i++) tris[i] = new List<int>(); }
+        /// <summary>某种颜色的三角面，三个一组，是 V 里的编号。</summary>
+        public IReadOnlyList<int> Triangles(Ink ink) => tris[(int)ink];
         public int TriangleCount { get { int n = 0; foreach (var t in tris) n += t.Count; return n / 3; } }
 
         // ---------- 做形状 ----------

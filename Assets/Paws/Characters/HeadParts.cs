@@ -65,6 +65,12 @@ namespace Paws.Characters
         /// <summary>耳朵，null 是没有外耳。EarLeft 不为 null 时左耳单独做，用来一高一低。</summary>
         public EarPart Ear, EarLeft;
         public string NoseHex = "#231B22";
+        /// <summary>自定义角色调的鼻子大小。圆盘鼻、小鼻孔这种自己画的鼻子要自己乘上它。</summary>
+        public float NoseScale = 1;
+        /// <summary>头顶还有一层东西（羊毛、头发、刺）时帽子要垫高多少；HatOver 给出那层东西的形状。</summary>
+        public float HatLift; public Func<Sdf> HatOver;
+        /// <summary>毛怎么长，见 AnimalCoats。</summary>
+        public CoatPlan Coat;
         /// <summary>眉毛颜色，不填就按毛色自动挑深的或浅的。</summary>
         public string BrowHex;
         /// <summary>眼皮用面纹的深色，给眼睛周围是黑的动物。</summary>
@@ -145,14 +151,21 @@ namespace Paws.Characters
             ["side"] = () => new EarPart { At = V(.092f, .052f, -.024f), Euler = V(0, 22, -98), Height = .100f, Width = .032f, Depth = .010f, Cup = .36f, Point = .55f },
         };
 
-        public static HeadPlan For(AnimalRecord a)
+        public static HeadPlan For(AnimalRecord a, AnimalLook look)
         {
             var p = new HeadPlan
             {
                 Skull = skulls[a.Head](), Muzzle = muzzles[a.Muzzle](), Ear = a.Ears == "none" ? null : ears[a.Ears](),
                 Eye = new EyePart { At = new Vector2(.064f, .030f) }, Brow = new BrowPart { In = new Vector2(.040f, .076f), Out = new Vector2(.092f, .080f) }
             };
-            AnimalFaces.Dress(a.Id, p); return p;
+            AnimalFaces.Dress(a.Id, p); p.Coat = AnimalCoats.For(a.Id); Resize(p, look); return p;
+        }
+
+        /// <summary>眼睛、鼻子、耳朵按玩家调的倍数放大缩小。位置不动，眉毛跟着眼睛让开一点。</summary>
+        static void Resize(HeadPlan p, AnimalLook look)
+        {
+            float e = look.Eyes, n = look.Nose, r = look.Ears; if (p.Brow != null) { float up = p.Eye.R * (e - 1) * .9f; p.Brow.In.y += up; p.Brow.Out.y += up; }
+            p.Eye.R *= e; p.Muzzle.Nose *= n; p.NoseScale = n; foreach (var ear in new[] { p.Ear, p.EarLeft }) if (ear != null) { ear.Height *= r; ear.Width *= r; ear.Tassel *= r; }
         }
     }
 }

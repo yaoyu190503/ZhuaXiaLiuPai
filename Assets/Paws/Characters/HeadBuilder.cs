@@ -13,7 +13,16 @@ namespace Paws.Characters
         public readonly Vector3 Mouth, Chin, NapeRight, NapeLeft;
 
         static readonly Dictionary<string, HeadModel> cache = new Dictionary<string, HeadModel>();
-        public static HeadModel For(AnimalRecord a) => cache.TryGetValue(a.Id, out var h) ? h : cache[a.Id] = new HeadModel(HeadParts.For(a));
+        /// <summary>同一只动物、同样的五官大小只算一次。后台线程也会来拿，所以要锁。</summary>
+        public static HeadModel For(AnimalRecord a, AnimalLook look = null)
+        {
+            string key = a.Id + "_" + (look ?? plain).ShapeKey; lock (cache)
+            {
+                if (cache.TryGetValue(key, out var h)) return h; cache[key] = h = new HeadModel(HeadParts.For(a, look ?? plain)); if (look == null || look.PlainShape) return h;
+                custom.Enqueue(key); if (custom.Count > 12) cache.Remove(custom.Dequeue()); return h; // 调过五官的只留最近十二个
+            }
+        }
+        static readonly AnimalLook plain = new AnimalLook(); static readonly Queue<string> custom = new Queue<string>();
 
         HeadModel(HeadPlan p)
         {
@@ -39,7 +48,11 @@ namespace Paws.Characters
         }
         Vector3 Face(float x, float y) => Field.Hit(new Vector3(x, y, .6f), Vector3.back);
 
-        public Shape Build()
+        public Shape Build() { lock (this) return Sculpt(); }
+        /// <summary>整个头的毛。眼睛、鼻子、嘴和眉毛周围的毛短，表情不会被盖住；从鼻尖往后倒，两颊的往下垂。</summary>
+        public Coat BuildCoat(int quality = 2) { lock (this) return Grow(quality); }
+
+        Shape Sculpt()
         {
             var s = Shape.Blob(Ink.Fur, Field, Cell, Behind); var k = Plan.Skull; var m = Plan.Muzzle;
             for (int i = 0; i < Tufts; i++) // 毛簇的尖
@@ -48,9 +61,49 @@ namespace Paws.Characters
                 var t = Shape.Tube(Ink.Fur, new[] { e - d * .020f, e, e + d * .044f }, x => x < .5f ? .0215f : Mathf.Lerp(.0215f, .0006f, x * 2 - 1), 8, 6, 1, Vector3.forward); s.Add(t).Add(t.Mirrored());
             }
             foreach (var mark in Plan.Marks) s.Paint(mark.Key, mark.Value, Ink.Fur, Ink.Light, Ink.Accent);
-            Muzzle(s, m); if (Plan.Ear != null) s.Add(Ear(Plan.Ear)).Add(Ear(Plan.EarLeft ?? Plan.Ear).Mirrored());
+            skin = new Shape().Add(s); earSkin = new Shape(); if (Plan.Ear != null) earSkin.Add(Ear(Plan.Ear)).Add(Ear(Plan.EarLeft ?? Plan.Ear).Mirrored());
+            s.Add(earSkin); Muzzle(s, m);
             for (int side = -1; side <= 1; side += 2) { Eye(s, Plan.Eye, side); Brow(s, Plan.Brow, side); }
             foreach (var e in Plan.Extras) e(s, Field); return s;
+        }
+
+        // ---------- 毛 ----------
+        Shape skin, earSkin; // 光头和耳朵，长毛的底子；毛长好就放掉
+        static readonly Ink[] Hairy = { Ink.Fur, Ink.Light, Ink.Accent }, HairyEar = { Ink.Fur, Ink.Light, Ink.Accent, Ink.EarTip };
+
+        Coat Grow(int quality)
+        {
+            var plan = Plan.Coat.At(quality); var c = new Coat(7); if (plan.Kind == CoatKind.None) return c; if (skin == null) Sculpt();
+            var calm = new List<(Vector3 at, float near, float far)>(); var m = Plan.Muzzle; var e = Plan.Eye; var nose = Face(0, m.NoseY);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                calm.Add((Face(e.At.x * side, e.At.y), e.R * 1.02f, e.R * 1.1f + .045f));
+                if (m.Mouth != null) foreach (var p in m.Mouth) calm.Add((Field.Snap(new Vector3(p.x * side, p.y, p.z)), .003f, .034f));
+                if (Plan.Brow != null) for (int i = 0; i <= 4; i++) { var q = Vector2.Lerp(Plan.Brow.In, Plan.Brow.Out, i / 4f); calm.Add((Face(q.x * side, q.y), .004f, .026f)); }
+            }
+            calm.Add((nose, Mathf.Max(m.Nose.x, .012f), .105f));
+            var quiet = calm.ToArray(); float Free(Vector3 p) // 一只要问十几万次，写得啰嗦一点但快
+            {
+                float f = 1; for (int i = 0; i < quiet.Length; i++) { ref var q = ref quiet[i]; float x = p.x - q.at.x, y = p.y - q.at.y, z = p.z - q.at.z, d = x * x + y * y + z * z; if (d >= q.far * q.far) continue; d = (Mathf.Sqrt(d) - q.near) / (q.far - q.near); if (d < f) f = d < 0 ? 0 : d; }
+                return f;
+            }
+            float S(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
+            float Region(Vector3 p)
+            {
+                float cheek = S(.045f, .105f, Mathf.Abs(p.x)) * S(.055f, -.015f, p.y), w = Mathf.Lerp(plan.Face, 1, cheek); w = Mathf.Lerp(w, plan.Crown, S(.05f, .10f, p.y)); return Mathf.Lerp(w, plan.Nape, S(-.03f, -.08f, p.z) * (1 - cheek * .6f));
+            }
+            Vector3 Flow(Vector3 p, Vector3 n) { float low = S(.05f, -.04f, p.y); return (p - nose).normalized + new Vector3(0, -.55f * low, -.45f); }
+            c.Shells(skin, Hairy, plan.Layers, (p, n) => plan.Under * Mathf.Lerp(.16f, 1, Free(p)), Flow, plan.Lie);
+            if (plan.Long > 0) c.Strands(skin, Hairy, (p, n) => plan.Long * Region(p) * Mathf.Lerp(.12f, 1, Free(p)), Flow, plan.Cover, plan.Clump, plan.Rise, plan.Droop, 3, plan.Thick);
+            for (int side = 0; side < 2 && Plan.Ear != null; side++)
+            {
+                var ear = side == 0 ? Plan.Ear : Plan.EarLeft ?? Plan.Ear; float s = side == 0 ? 1 : -1; var q = Quaternion.Euler(ear.Euler); var at = ear.At; Vector3 M(Vector3 p) { p = at + q * p; p.x *= s; return p; } Vector3 D(Vector3 d) { d = q * d; d.x *= s; return d; }
+                float k = Mathf.Min(1, ear.Height / .09f); var up = D(Vector3.up); bool Mine(Vector3 p) => p.x * s > 0;
+                c.Shells(earSkin, HairyEar, Mathf.Min(7, plan.Layers), (p, n) => Mine(p) ? Mathf.Min(plan.Under, .0050f) * .8f * k : 0, (p, n) => up, plan.Lie);
+                if (ear.InnerFluff) for (int i = 0; i < 5; i++) { float x = (i - 2) * .0085f; c.Lock(Ink.Light, M(new Vector3(x, -.004f, .000f)), M(new Vector3(x * 1.2f, .030f, .012f)), M(new Vector3(x * 2.1f, .068f - Mathf.Abs(i - 2) * .009f, .005f)), .0085f, 22, .0019f, D(Vector3.forward)); }
+                if (ear.Tassel > 0) c.Lock(ear.Tip, M(new Vector3(0, ear.Height * .80f, -.004f)), M(new Vector3(.002f, ear.Height + ear.Tassel * .35f, -.006f)), M(new Vector3(.016f, ear.Height + ear.Tassel * 1.05f, -.016f)), .0095f, 44, .0022f, D(Vector3.forward));
+            }
+            plan.Extra?.Invoke(c, Field, plan); skin = earSkin = null; return c;
         }
 
         void Muzzle(Shape s, MuzzlePart m)
@@ -92,7 +145,6 @@ namespace Paws.Characters
             if (e.Inner != e.Back) s.Paint(e.Inner, p => { float t = p.y / e.Height; if (t >= 1) return -.01f; float w = W(Mathf.Max(0, t)); return Mathf.Min(Mathf.Min(w * .70f - Mathf.Abs(p.x), (.84f - t) * e.Height), (p.z - w * e.Cup * .5f - Mid(p.x, w)) * 3); }, e.Back);
             if (e.DarkTip > 0) s.Paint(e.Tip, p => p.y - e.Height * (1 - e.DarkTip) - .012f * Mathf.Cos(p.x * 220), e.Back);
             if (e.Tassel > 0) s.Add(Shape.Tube(e.Tip, new[] { new Vector3(0, e.Height * .84f, -.004f), new Vector3(.002f, e.Height + e.Tassel * .3f, -.006f), new Vector3(.014f, e.Height + e.Tassel, -.014f) }, t => .0105f * Mathf.Pow(1 - t, .8f) + .0004f, 6, 5));
-            if (e.InnerFluff) for (int i = 0; i < 3; i++) { float x = (i - 1) * .017f; s.Add(Shape.Tube(Ink.Light, new[] { new Vector3(x * .8f, -.004f, -.002f), new Vector3(x, .026f, .010f), new Vector3(x * 1.5f, .052f + (i == 1 ? .012f : 0), .004f) }, t => .0105f * (1 - t) * Mathf.Min(1, t * 5) +   .0004f, 5, 3, .6f, Vector3.forward)); }
             if (e.Fold != 0) s.Deform(p => { var q = Bend(p.y, p.z, e.Fold); return new Vector3(p.x, q.x, q.y); });
             if (e.FoldSide != 0) s.Deform(p => { var q = Bend(p.y, p.x, e.FoldSide); return new Vector3(q.y, q.x, p.z); });
             Vector2 Bend(float along, float off, float angle) // 一节一节弯过去，返回（高度，偏移）

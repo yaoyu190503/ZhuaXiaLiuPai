@@ -20,7 +20,7 @@ namespace Paws.Tests.Hands
         HandsController Make()
         {
             table = new GameObject("T"); made.Add(table); var t = StubTable.Create(table.transform, 4); var rig = body == "stub" ? new StubCharacterFactory().Create("fox", t.SeatRoot(0), 0) : new AnimalFactory().Create(body, t.SeatRoot(0), 0);
-            skull.Clear(); if (body != "stub") foreach (var f in rig.Head.GetComponentsInChildren<MeshFilter>()) { var m = f.gameObject.AddComponent<MeshCollider>(); m.sharedMesh = f.sharedMesh; skull.Add(m); }
+            skull.Clear(); if (body != "stub") foreach (var f in rig.Head.GetComponentsInChildren<MeshFilter>().Where(x => x.name != "Fur")) { var m = f.gameObject.AddComponent<MeshCollider>(); m.sharedMesh = f.sharedMesh; skull.Add(m); }
             Physics.SyncTransforms();
             return (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = t, Seat = 0, IsLocal = true, Cards = CardCatalog.BuildDeck().Take(7).ToList() });
         }

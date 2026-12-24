@@ -62,7 +62,7 @@ namespace Paws.Flow
         public override void Build()
         {
             Scene(FlowStyle.BrickDeep, 1090, 140, -16, 1.15f, 770); Ui.Title(Root, "这一局收了", 110, 60, 700, 120, 82, FlowStyle.Cream, TextAnchor.MiddleLeft, 7);
-            var a = AnimalCatalog.Find(App.Me.AnimalId); var me = Ui.Card(Root, 120, 214, 420, 526, FlowStyle.Night, "Me"); Preview = new AnimalPreview(me, 3, 3, 390, 404, FlowStyle.Night); Preview.Show(a); Ui.Rect(me, 0, 404, 396, 98, FlowStyle.Wood, 5, 6); Ui.Label(me, string.IsNullOrEmpty(App.Me.Name) ? "我" : App.Me.Name, 20, 410, 356, 84, 36, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            var a = AnimalCatalog.Find(App.Me.AnimalId); var me = Ui.Card(Root, 120, 214, 420, 526, FlowStyle.Night, "Me"); Preview = new AnimalPreview(me, 3, 3, 390, 404, FlowStyle.Night); Preview.Show(a, App.Me.Look); Ui.Rect(me, 0, 404, 396, 98, FlowStyle.Wood, 5, 6); Ui.Label(me, string.IsNullOrEmpty(App.Me.Name) ? "我" : App.Me.Name, 20, 410, 356, 84, 36, FlowStyle.Cream, TextAnchor.MiddleCenter);
             // 一张点菜小票
             var bill = Ui.Rect(Root, 640, 190, 460, 590, FlowStyle.Cream, 5, 6, "Bill"); bill.rectTransform.localRotation = Quaternion.Euler(0, 0, -1.6f); bill.Shadow = new Color(.04f, .03f, .06f, .75f); bill.ShadowOffset = new Vector2(8, -10); var b = bill.transform;
             Ui.Label(b, "练习小票", 34, 18, 300, 60, 38, FlowStyle.Ink); Ui.Seal(b, "打烊", 376, 20, 44, 5); var cut = Ui.Box(b, "Lines", 0, 0, 460, 590).gameObject.AddComponent<Strokes>(); cut.raycastTarget = false;

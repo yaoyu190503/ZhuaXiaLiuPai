@@ -23,6 +23,26 @@ namespace Paws.Characters
         static Shape Spike(Ink ink, Vector3 at, Vector3 tip, float r) { var q = Quaternion.LookRotation(tip - at); return Shape.Sheet(ink, 5, 1, true, (u, v) => v > .5f ? tip - at : q * V(Mathf.Cos(u * Mathf.PI * 2) * r, Mathf.Sin(u * Mathf.PI * 2) * r, 0)).Move(at); }
         static void Both(Shape s, Shape right) => s.Add(right).Add(right.Mirrored());
 
+        /// <summary>树懒的头发底子：从头顶往四周耷拉，两侧到脸颊为止。AnimalCoats 在它上面长一根根的毛。</summary>
+        public static Shape Mop(Sdf f)
+        {
+            var s = new Shape();
+            for (int i = 0; i < 15; i++)
+            {
+                float a = Mathf.Lerp(-125, 125, i / 14f) * Mathf.Deg2Rad, j = Mathf.Sin(i * 5.1f), far = Mathf.InverseLerp(.25f, 1.1f, Mathf.Abs(a)), low = Mathf.Lerp(.088f, -.018f, far) + j * .014f; var o = V(Mathf.Sin(a), 0, Mathf.Cos(a));
+                var p0 = f.Snap(V(0, .15f, -.02f) + o * .012f, .002f); var p1 = f.Snap(V(0, .13f, -.012f) + o * .085f, .004f); var p2 = f.Snap(V(0, Mathf.Lerp(.100f, low, .45f), -.01f) + o * .15f, .005f); var p3 = f.Snap(V(0, low, -.01f) + o * .16f, .011f + .006f * Mathf.Abs(j));
+                s.Add(Shape.Tube(Ink.Fur, new[] { p0, p1, p2, p3 }, t => .027f * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 2.6f))) + .0006f, 7, 8, .55f, (o + Vector3.up).normalized));
+            }
+            return s;
+        }
+        /// <summary>羊毛底下的一团团，AnimalCoats 在它上面铺小卷。</summary>
+        public static Sdf WoolLumps()
+        {
+            var w = new Sdf(); w.Ball(V(0, .150f, .000f), V(.056f, .050f, .056f), 0);
+            foreach (var c in new[] { V(.058f, .138f, .010f), V(.034f, .116f, .072f), V(.082f, .092f, .042f), V(.104f, .080f, -.024f), V(.050f, .136f, -.056f), V(.090f, .040f, -.070f), V(.052f, .080f, -.100f) }) w.Ball(c, Vector3.one * .046f, .006f, true);
+            return w.Ball(V(0, .044f, -.110f), Vector3.one * .046f, .006f);
+        }
+
         public static void Dress(string id, HeadPlan p)
         {
             var k = p.Skull; var m = p.Muzzle; var ear = p.Ear;
@@ -106,7 +126,7 @@ namespace Paws.Characters
                     p.Brow = new BrowPart { In = V(.026f, .062f), Out = V(.074f, .054f), Arch = .006f, Thick = .0060f, LiftRight = .006f };
                     float Hair(Vector3 q) => q.y - Mathf.Lerp(-.005f, .074f, Mathf.InverseLerp(-.02f, .090f, q.z)) - Mathf.Max(0, .03f - Mathf.Abs(q.x)) * .5f * (q.z > .05f ? -1 : 0);
                     p.Mark(Ink.Light, q => Snout(q, .056f, -.004f)); p.Mark(Ink.Accent, Hair);
-                    p.Extra((s, f) => // 刺：越靠头顶越长，耳朵以下和后颈不长，不会多挡住藏牌
+                    p.HatLift = .020f; p.Extra((s, f) => // 刺：越靠头顶越长，耳朵以下和后颈不长，不会多挡住藏牌
                     {
                         for (int i = 0; i < 420; i++)
                         {
@@ -149,8 +169,8 @@ namespace Paws.Characters
                     p.Brow = new BrowPart { In = V(.048f, .072f), Out = V(.094f, .066f), Arch = .012f, Thick = .0066f }; p.Mark(Ink.Light, q => Any(Snout(q, .056f, -.030f), Eggs(q, V(.100f, -.050f, .070f), V(.034f, .024f, .070f))));
                     p.Extra((s, f) =>
                     {
-                        float z = f.Hit(V(0, -.030f, .6f), Vector3.back).z; s.Add(Shape.Sheet(Ink.Nose, 20, 8, true, (u, v) => { float a = u * Mathf.PI * 2, b = v * Mathf.PI, r = Mathf.Pow(Mathf.Sin(b), .45f); return V(Mathf.Cos(a) * r * .050f, -.028f + Mathf.Sin(a) * r * .039f, z + .004f + Mathf.Cos(b) * .016f - (v < .02f ? .004f : 0)); }));
-                        Both(s, Shape.Ball(Ink.Mouth, V(.0175f, -.028f, z + .0195f), V(.0072f, .0125f, .0030f), 10, 6));
+                        float z = f.Hit(V(0, -.030f, .6f), Vector3.back).z; s.Add(Shape.Sheet(Ink.Nose, 20, 8, true, (u, v) => { float a = u * Mathf.PI * 2, b = v * Mathf.PI, r = Mathf.Pow(Mathf.Sin(b), .45f); return V(Mathf.Cos(a) * r * .050f * p.NoseScale, -.028f + Mathf.Sin(a) * r * .039f * p.NoseScale, z + .004f + Mathf.Cos(b) * .016f - (v < .02f ? .004f : 0)); }));
+                        Both(s, Shape.Ball(Ink.Mouth, V(.0175f * p.NoseScale, -.028f, z + .0195f), V(.0072f * p.NoseScale, .0125f * p.NoseScale, .0030f), 10, 6));
                     }); break;
 
                 case "ferret": // 捣蛋鬼：窄长脸，圆眼放光，一边眉毛挑得老高
@@ -177,32 +197,23 @@ namespace Paws.Characters
                     k.Size = V(.138f, .118f, .126f); m.Nose = V(.026f, .018f, .014f); m.Whiskers = 0; m.Smile = .016f; m.Tip = V(0, -.034f, .114f); for (int i = 0; i < m.Mouth.Length; i++) m.Mouth[i].x *= 1.3f;
                     p.DarkLids = true; p.Brow = null; p.Eye = new EyePart { At = V(.058f, .018f), R = .025f, Open = 4, Low = 50, Slant = -20, DropLeft = 8, Iris = 52, Pupil = 32, IrisHex = "#3A2A20", Look = V(0, -6) };
                     p.Mark(Ink.Light, q => Any(Egg(q, V(0, -.012f, .120f), V(.108f, .070f, .110f)), Egg(q, V(0, -.030f, .150f), V(.056f, .050f, .080f)))); p.Mark(Ink.Accent, q => Eggs(q, V(.082f, .000f, .080f), V(.058f, .021f, .100f), -34));
-                    p.Extra((s, f) => // 从头顶往四周耷拉的毛，两侧到脸颊为止
-                    {
-                        for (int i = 0; i < 15; i++)
-                        {
-                            float a = Mathf.Lerp(-125, 125, i / 14f) * Mathf.Deg2Rad, j = Mathf.Sin(i * 5.1f), far = Mathf.InverseLerp(.25f, 1.1f, Mathf.Abs(a)), low = Mathf.Lerp(.088f, -.018f, far) + j * .014f; var o = V(Mathf.Sin(a), 0, Mathf.Cos(a));
-                            var p0 = f.Snap(V(0, .15f, -.02f) + o * .012f, .002f); var p1 = f.Snap(V(0, .13f, -.012f) + o * .085f, .004f); var p2 = f.Snap(V(0, Mathf.Lerp(.100f, low, .45f), -.01f) + o * .15f, .005f); var p3 = f.Snap(V(0, low, -.01f) + o * .16f, .011f + .006f * Mathf.Abs(j));
-                            s.Add(Shape.Tube(Ink.Fur, new[] { p0, p1, p2, p3 }, t => .027f * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, 2.6f))) + .0006f, 7, 8, .55f, (o + Vector3.up).normalized));
-                        }
-                    }); break;
+                    p.Extra((s, f) => s.Add(Mop(f))); p.HatLift = .016f; break;
+
 
                 case "sheep": // 装傻：黑脸顶着一头卷毛，横瞳，眼睛一大一小
                     k.Size = V(.098f, .110f, .110f); m.Tip = V(0, -.050f, .152f); m.TipR = .038f; m.RootR = .052f; m.Nose = V(.022f, .012f, .010f); m.Smile = .002f; for (int i = 0; i < m.Mouth.Length; i++) m.Mouth[i].x *= .78f; ear.At = V(.092f, .030f, -.010f); ear.Euler = V(0, 24, -108); ear.Height = .088f;
                     p.BrowHex = "#EFE6D6"; p.Eye = new EyePart { At = V(.056f, .022f), R = .029f, Open = 44, Low = 54, Slant = -6, DropLeft = 26, Iris = 54, Pupil = 14, PupilWide = 2.9f, IrisHex = "#D9A94A", Yaw = 18 }; p.Brow = null;
                     p.Mark(Ink.Accent, q => Egg(q, V(0, -.050f, .190f), V(.040f, .030f, .040f)));
-                    p.Extra((s, f) => // 卷毛只盖头顶和后脑勺上半，后颈露出来
+                    p.HatOver = WoolLumps; p.HatLift = .004f; p.Extra((s, f) => // 卷毛只盖头顶和后脑勺上半，后颈露出来
                     {
-                        var w = new Sdf(); w.Ball(V(0, .150f, .000f), V(.056f, .050f, .056f), 0);
-                        foreach (var c in new[] { V(.058f, .138f, .010f), V(.034f, .116f, .072f), V(.082f, .092f, .042f), V(.104f, .080f, -.024f), V(.050f, .136f, -.056f), V(.090f, .040f, -.070f), V(.052f, .080f, -.100f) }) w.Ball(c, Vector3.one * .046f, .006f, true);
-                        w.Ball(V(0, .044f, -.110f), Vector3.one * .046f, .006f); s.Add(Shape.Blob(Ink.Light, w, .0165f));
+                        s.Add(Shape.Blob(Ink.Light, WoolLumps(), .0165f));
                     }); break;
 
                 case "frog": // 乐天派：凸眼长在头顶，嘴一直咧到耳根的位置
                     p.Lumps = f => f.Ball(V(.082f, .058f, .036f), V(.046f, .044f, .046f), .022f, true); m.Smile = .010f; p.Brow = null;
                     p.Eye = new EyePart { At = V(.084f, .064f), R = .037f, Sink = .55f, Open = 38, Low = 56, Slant = -4, DropLeft = -8, Iris = 58, Pupil = 17, PupilWide = 2.7f, IrisHex = "#F0C23A", Yaw = 12, Look = V(3, 0) };
                     p.Mark(Ink.Light, q => q.z < -.03f ? -.05f : -.046f + Mathf.Max(0, Mathf.Abs(q.x) - .05f) * .25f - q.y); p.Mark(Ink.Accent, q => Any(Egg(q, V(.030f, .050f, -.030f), V(.026f, .030f, .030f)), Egg(q, V(-.060f, .040f, -.060f), V(.030f, .030f, .030f)), Eggs(q, V(.140f, .000f, -.030f), V(.030f, .014f, .030f))));
-                    p.Extra((s, f) => Both(s, Shape.Ball(Ink.Mouth, f.Hit(V(.016f, -.006f, .6f), Vector3.back), V(.0042f, .0030f, .0030f), 8, 5))); break;
+                    p.Extra((s, f) => Both(s, Shape.Ball(Ink.Mouth, f.Hit(V(.016f, -.006f, .6f), Vector3.back), V(.0042f * p.NoseScale, .0030f * p.NoseScale, .0030f), 8, 5))); break;
             }
         }
     }

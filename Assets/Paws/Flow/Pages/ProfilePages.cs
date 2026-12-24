@@ -11,10 +11,10 @@ namespace Paws.Flow
     public sealed class AnimalPage : Page
     {
         const int PerPage = 10, Columns = 5;
-        readonly IReadOnlyList<AnimalRecord> list; readonly string confirm; readonly Action<string> done; readonly Action back;
+        readonly IReadOnlyList<AnimalRecord> list; readonly string confirm; readonly Action<string> done; readonly Action back; readonly AnimalLook look;
         string picked; int page; RectTransform grid; Text name, trait, pageText; PawsButton prev, next, ok;
 
-        public AnimalPage(IReadOnlyList<AnimalRecord> all, string current, string confirmText, Action<string> onDone, Action onBack) { list = all; picked = current; confirm = confirmText; done = onDone; back = onBack; }
+        public AnimalPage(IReadOnlyList<AnimalRecord> all, string current, string confirmText, Action<string> onDone, Action onBack, AnimalLook wearing = null) { look = wearing; list = all; picked = current; confirm = confirmText; done = onDone; back = onBack; }
 
         public override void Build()
         {
@@ -43,34 +43,37 @@ namespace Paws.Flow
                 Ui.Badge(b.Body, a.Number.ToString(), 14, 14, 40, a.Number % 2 == 1, 19); Ui.Label(b.Body, a.DisplayName, 8, 200, w - 16, 40, 27, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(b.Body, a.ModelReady ? a.Trait : "还在做", 8, 238, w - 16, 32, 18, new Color(.32f, .24f, .28f), TextAnchor.MiddleCenter, false);
             }
             pageText.text = (page + 1) + " / " + Pages; prev.interactable = page > 0; next.interactable = page < Pages - 1; prev.Repaint(); next.Repaint();
-            var p = list.First(a => a.Id == picked); name.text = p.DisplayName; trait.text = p.Trait; if (Preview.AnimalId != p.Id) Preview.Show(p);
+            var p = list.First(a => a.Id == picked); name.text = p.DisplayName; trait.text = p.Trait; if (Preview.AnimalId != p.Id) Preview.Show(p, look);
         }
         static Color Tint(int k) { switch (k % 4) { case 0: return FlowStyle.Night; case 1: return FlowStyle.Green; case 2: return FlowStyle.Dusk; default: return FlowStyle.BackBlue; } }
         public override void GoBack() => back();
     }
 
-    /// <summary>个人资料：改名、换动物、随机。从主菜单和候场都能进。</summary>
+    /// <summary>个人资料：改名、换动物、随机、自定义角色。从主菜单和候场都能进。</summary>
     public sealed class ProfilePage : Page
     {
-        readonly bool inRoom; string draftName, draftAnimal; NameField name;
-        public ProfilePage(bool fromRoom = false, string nameDraft = null, string animalDraft = null) { inRoom = fromRoom; draftName = nameDraft; draftAnimal = animalDraft; }
+        readonly bool inRoom; string draftName, draftAnimal; AnimalLook draftLook; NameField name;
+        public ProfilePage(bool fromRoom = false, string nameDraft = null, string animalDraft = null, AnimalLook lookDraft = null) { inRoom = fromRoom; draftName = nameDraft; draftAnimal = animalDraft; draftLook = lookDraft; }
+        /// <summary>换一只动物时，帽子和衣服留着，毛色和五官回到新动物自己的。</summary>
+        public static AnimalLook Moved(AnimalLook l) { l = AnimalLook.Clean(l); l.Fur = l.Light = ""; l.Eyes = l.Nose = l.Ears = 1; return l; }
 
         public override void Build()
         {
-            draftName ??= App.Me.Name; draftAnimal ??= App.Me.AnimalId; var a = AnimalCatalog.Find(draftAnimal);
+            draftName ??= App.Me.Name; draftAnimal ??= App.Me.AnimalId; draftLook ??= AnimalLook.Clean(App.Me.Look); var a = AnimalCatalog.Find(draftAnimal);
             Scene(FlowStyle.Dusk, 860, 128, -18, 1.1f, 760); Header("个人资料", "常客");
-            var card = Ui.Card(Root, 150, 170, 440, 600, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(card, 3, 3, 410, 428, FlowStyle.Green); Preview.Show(a); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30); Ui.Rect(card, 0, 430, 416, 146, FlowStyle.Wood, 5, 6); Ui.Label(card, a.DisplayName, 30, 442, 350, 58, 40, FlowStyle.Cream); Ui.Para(card, a.Trait, 30, 504, 350, 54, 23, FlowStyle.CreamDim);
+            var card = Ui.Card(Root, 150, 170, 440, 600, FlowStyle.Green, "Preview"); Preview = new AnimalPreview(card, 3, 3, 410, 428, FlowStyle.Green); Preview.Show(a, draftLook); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30); Ui.Rect(card, 0, 430, 416, 146, FlowStyle.Wood, 5, 6); Ui.Label(card, a.DisplayName, 30, 442, 350, 58, 40, FlowStyle.Cream); Ui.Para(card, a.Trait, 30, 504, 350, 54, 23, FlowStyle.CreamDim);
             var form = Ui.Card(Root, 660, 170, 790, 440, FlowStyle.NightDeep, "Form"); Ui.Label(form, "昵称", 44, 24, 300, 42, 27, FlowStyle.Cream); name = new NameField(form, draftName, 44, 74, 678, Save); First = name.Field; name.Field.onValueChanged.AddListener(v => draftName = v);
-            Ui.Label(form, "动物", 44, 216, 300, 42, 27, FlowStyle.Cream); Ui.Button(form, "换一只", 44, 266, 330, 74, Look.Cream, Swap, 28); Ui.Button(form, "随机一只", 392, 266, 330, 74, Look.Cream, Random, 28);
+            Ui.Label(form, "动物", 44, 216, 300, 42, 27, FlowStyle.Cream); Ui.Button(form, "换一只", 44, 266, 215, 74, Look.Cream, Swap, 27); Ui.Button(form, "随机一只", 275, 266, 215, 74, Look.Cream, Random, 27); Ui.Button(form, "自定义角色", 506, 266, 216, 74, Look.Lamp, Dress, 27);
             Ui.Label(form, inRoom ? "正在候场，改好后要重新点准备。" : "名字和动物只存在这台电脑上。", 44, 354, 678, 40, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
             Ui.Button(Root, inRoom ? "保存，回到候场" : "保存", 660, 650, 790, 86, Look.Lamp, Save, 33, "Save");
         }
-        void Swap() { string n = draftName; App.Show(new AnimalPage(AnimalCatalog.All, draftAnimal, "换成它", id => App.Show(new ProfilePage(inRoom, n, id)), () => App.Show(new ProfilePage(inRoom, n, draftAnimal)))); }
-        void Random() { var free = AnimalCatalog.All.Where(a => a.ModelReady && a.Id != draftAnimal).ToList(); if (free.Count > 0) App.Show(new ProfilePage(inRoom, draftName, free[UnityEngine.Random.Range(0, free.Count)].Id)); }
+        void Swap() { string n = draftName; App.Show(new AnimalPage(AnimalCatalog.All, draftAnimal, "换成它", id => App.Show(new ProfilePage(inRoom, n, id, id == draftAnimal ? draftLook : Moved(draftLook))), () => App.Show(new ProfilePage(inRoom, n, draftAnimal, draftLook)), Moved(draftLook))); }
+        void Dress() { string n = draftName; App.Show(new MakeoverPage(draftAnimal, draftLook, "就这样", l => App.Show(new ProfilePage(inRoom, n, draftAnimal, l)), () => App.Show(new ProfilePage(inRoom, n, draftAnimal, draftLook)))); }
+        void Random() { var free = AnimalCatalog.All.Where(a => a.ModelReady && a.Id != draftAnimal).ToList(); if (free.Count > 0) App.Show(new ProfilePage(inRoom, draftName, free[UnityEngine.Random.Range(0, free.Count)].Id, Moved(draftLook))); }
         void Save()
         {
             string n = name.Accept(); if (n == null) { App.Toast(name.Check.Message); return; }
-            App.Me.Name = n; App.Me.AnimalId = draftAnimal; App.SaveProfile(); if (inRoom) App.Rooms.ChangeProfile(n, draftAnimal); Leave(); if (App.Store.Warning == "") App.Toast("改好了");
+            App.Me.Name = n; App.Me.AnimalId = draftAnimal; App.Me.Look = draftLook; App.SaveProfile(); if (inRoom) App.Rooms.ChangeProfile(n, draftAnimal, draftLook); Leave(); if (App.Store.Warning == "") App.Toast("改好了");
         }
         void Leave() { if (inRoom && App.Rooms.Room != null) App.Show(new LobbyPage()); else App.Show(new MenuPage()); }
         public override void GoBack() => Leave();

@@ -8,7 +8,9 @@ namespace Paws.Core
     public sealed class SeatPlayer
     {
         public int Seat; public string Name = ""; public string AnimalId = ""; public bool IsLocal; public bool IsHost; public bool Ready;
-        public SeatPlayer Clone() => (SeatPlayer)MemberwiseClone();
+        /// <summary>自定义的打扮，不打扮就是空的。</summary>
+        public AnimalLook Look = new AnimalLook();
+        public SeatPlayer Clone() { var p = (SeatPlayer)MemberwiseClone(); p.Look = AnimalLook.Clean(Look); return p; }
     }
 
     /// <summary>流程组写好、牌桌读取的开局信息。没有经过菜单直接打开牌桌时，用 Default()。</summary>

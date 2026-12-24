@@ -19,7 +19,7 @@ namespace Paws.Flow.Editor
             GameSettings.Current = new GameSettings(); app = new FlowApp(c, new FlowStore(Path.Combine(Path.GetTempPath(), "paws_flow_shots")), new LocalRoomService(11)); app.Me.Name = name; app.Me.AnimalId = animal; go(app); return cam;
         }
         static void Run(FlowApp a, float seconds) { for (float t = 0; t < seconds; t += .1f) a.Tick(.1f); }
-        static void Lobby(FlowApp a, float wait, int seats = 6) { a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }); Run(a, .5f); a.Show(new LobbyPage()); Run(a, wait); }
+        static void Lobby(FlowApp a, float wait, int seats = 6) { a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }, a.Me.Look); Run(a, .5f); a.Show(new LobbyPage()); Run(a, wait); }
         static void JoinWith(FlowApp a, string code) { a.JoinText = code; a.Show(new JoinPage()); Click("Join"); Run(a, 1.2f); }
         static void Click(string n) => app.Reachable().OfType<PawsButton>().First(b => b.name == n).onClick.Invoke();
 
@@ -78,6 +78,21 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_12_settings")] static Camera S13() => Make(a => a.Show(new SettingsPage(() => { })));
         [PawsShot("flow_12_settings_bigtext")] static Camera S13B() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new SettingsPage(() => { })); });
         [PawsShot("flow_13_profile")] static Camera S14() => Make(a => a.Show(new ProfilePage()));
+        static readonly AnimalLook smart = new AnimalLook { Hat = "fedora", Glasses = "round", Earring = "hoop", Neck = "bowtie", Outfit = "vest", Trim = "#2F4C7A" };
+        static void Makeover(FlowApp a, int tab, AnimalLook l = null, string animal = "fox") => a.Show(new MakeoverPage(animal, l ?? smart, "完成", _ => { }, () => { }, tab));
+        [PawsShot("flow_16_makeover_wear")] static Camera S20() => Make(a => Makeover(a, 0));
+        [PawsShot("flow_16_makeover_face")] static Camera S21() => Make(a => Makeover(a, 1, new AnimalLook { Eyes = 1.25f, Nose = 1.4f, Ears = 1.3f, Hat = "crown" }, "cat"));
+        [PawsShot("flow_16_makeover_cloth")] static Camera S22() => Make(a => Makeover(a, 2, new AnimalLook { Outfit = "sweater", Neck = "bare", Hat = "beanie", Cloth = "#A23B4E", Trim = "#E5BE46" }, "sheep"));
+        [PawsShot("flow_16_makeover_fur")] static Camera S23() => Make(a => Makeover(a, 3, new AnimalLook { Fur = "#7FB2D9", Hat = "straw", Glasses = "shades" }, "frog"));
+        [PawsShot("flow_16_makeover_bigtext", Width = 1440, Height = 900)] static Camera S24() => Make(a => { GameSettings.Current.TextSize = 2; Makeover(a, 0, null, "capybara"); }, .9f);
+        [PawsShot("flow_16_lobby_dressed")] static Camera S25() => Make(a => { a.Me.Look = smart; Lobby(a, 5.5f); });
+        [PawsShot("flow_16_menu_dressed")] static Camera S26() => Make(a => { a.Me.Look = smart; a.Show(new MenuPage()); });
+        /// <summary>2D 头像戴上每一样东西。</summary>
+        [PawsShot("flow_16_portraits_dressed", Width = 1600, Height = 1000)] static Camera S27() => Make(a =>
+        {
+            Ui.Fill(a.BackLayer, "Bg").gameObject.AddComponent<UnityEngine.UI.Image>().color = FlowStyle.Night; string P(System.Collections.Generic.IReadOnlyList<LookItem> l, int i) => l[i % l.Count].Id;
+            for (int i = 0; i < 20; i++) AnimalPortrait.Draw(a.PageLayer, AnimalCatalog.All[i], 80 + i % 5 * 314, 40 + i / 5 * 245, 190, false, new AnimalLook { Hat = P(LookCatalog.Hats, i + 1), Glasses = P(LookCatalog.Glasses, i + 1), Earring = P(LookCatalog.Earrings, i), Neck = P(LookCatalog.Necks, i) });
+        }, 1);
         [PawsShot("flow_14_broken_save")] static Camera S15() => Make(a =>
         {
             string dir = Path.Combine(Path.GetTempPath(), "paws_flow_shots"); Directory.CreateDirectory(dir); File.WriteAllText(a.Store.ProfilePath, "{ 坏掉了"); a.BootReady(); Directory.Delete(dir, true);

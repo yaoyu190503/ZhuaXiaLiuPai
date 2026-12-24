@@ -21,14 +21,16 @@ namespace Paws.Core
         /// <summary>倒计时走完，带着开局信息。</summary>
         event Action<TableSession> Started;
 
-        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done);
-        void Join(string code, string name, string animalId, Action<RoomReply> done);
+        /// <summary>look 是自定义的打扮，不填就是动物本来的样子。</summary>
+        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null);
+        void Join(string code, string name, string animalId, Action<RoomReply> done, AnimalLook look = null);
         void CancelPending();
         void Leave();
 
         RoomReply SetReady(bool ready);
         RoomReply MoveTo(int seat);
-        RoomReply ChangeProfile(string name, string animalId);
+        /// <summary>look 不填就保持现在的打扮。</summary>
+        RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null);
         RoomReply Kick(int seat);
         RoomReply StartCountdown();
         RoomReply CancelCountdown();

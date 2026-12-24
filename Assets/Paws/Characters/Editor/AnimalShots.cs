@@ -98,6 +98,22 @@ namespace Paws.Characters.Editor
             var e = r.Anchor(RigAnchor.Eye).position; var c = Cam(e, e + new Vector3(0, -.62f, .9f), 62); c.backgroundColor = new Color(.08f, .09f, .13f); return c;
         }
 
+        // ---------- 自定义角色 ----------
+        static readonly string[] sample = { "fox", "sheep", "frog", "hedgehog", "rabbit", "sloth", "bear", "goat" };
+        /// <summary>一排八只，各穿一件，看戴得对不对。</summary>
+        static Camera Rack(System.Func<int, AnimalLook> look, bool side = false)
+        {
+            var o = new Vector3(0, 1.12f, 0); Lamp(o + new Vector3(2.2f, 2.2f, 4), o, new Color(1, .94f, .86f), 34, 80).range = 14; Lamp(o + new Vector3(-3.4f, .8f, 3.4f), o, new Color(.72f, .82f, 1f), 12, 80, false).range = 14; Lamp(o + new Vector3(0, 2.4f, -3), o, new Color(1, .85f, .7f), 14, 90, false).range = 14;
+            for (int i = 0; i < 8; i++) { var seat = new GameObject("Seat").transform; seat.SetPositionAndRotation(new Vector3((1.5f - i % 4) * .52f, i < 4 ? .56f : 0, i < 4 ? -.4f : 0), Quaternion.Euler(0, side ? 62 : 8 - i % 4 * 5, 0)); PawsFactories.Characters.Create(sample[i], seat, 0, look(i)); }
+            Prim.Make(PrimitiveType.Cube, "Bar", null, new Vector3(0, .42f + .55f, -.12f), new Vector3(4, .98f, .1f), PawsMat.Lit("#3A3440")); return Cam(new Vector3(0, 1.62f, 7f), new Vector3(0, 1.42f, 0), 9.6f);
+        }
+        static string At(System.Collections.Generic.IReadOnlyList<LookItem> l, int i) => l[1 + i % (l.Count - 1)].Id;
+        [PawsShot("look_hats", Width = 1920, Height = 1080)] static Camera Hats() => Rack(i => new AnimalLook { Hat = At(LookCatalog.Hats, i) });
+        [PawsShot("look_hats2", Width = 1920, Height = 1080)] static Camera Hats2() => Rack(i => new AnimalLook { Hat = At(LookCatalog.Hats, i + 3), Neck = "bare" });
+        [PawsShot("look_hats_side", Width = 1920, Height = 1080)] static Camera HatsSide() => Rack(i => new AnimalLook { Hat = At(LookCatalog.Hats, i), Earring = "hoop", Glasses = "round" }, true);
+        [PawsShot("look_ears", Width = 1920, Height = 1080)] static Camera Earrings() => Rack(i => new AnimalLook { Earring = At(LookCatalog.Earrings, i), Glasses = At(LookCatalog.Glasses, i), Neck = LookCatalog.Necks[1 + i % 4].Id, Outfit = At(LookCatalog.Outfits, i) });
+        [PawsShot("look_sizes", Width = 1920, Height = 1080)] static Camera Sizes() => Rack(i => new AnimalLook { Eyes = i % 2 == 0 ? 1.25f : .8f, Nose = i % 2 == 0 ? 1.4f : .7f, Ears = i % 2 == 0 ? 1.3f : .7f, Fur = LookCatalog.FurColors[(i * 4 + 11) % 15].Id, Cloth = LookCatalog.ClothColors[(i * 3 + 1) % 15].Id, Trim = LookCatalog.ClothColors[(i * 5 + 7) % 15].Id, Outfit = LookCatalog.Outfits[i % 4].Id });
+
         /// <summary>二十只排成两排，比配色。没做头形的先用最接近的头。</summary>
         [PawsShot("animal_lineup", Width = 1920, Height = 1080)] static Camera Lineup()
         {

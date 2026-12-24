@@ -32,17 +32,17 @@ namespace Paws.Core
         public event Action Changed; public event Action<string> Notice; public event Action<TableSession> Started;
 
         // ---- 建房、加入、离开 ----
-        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done)
+        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null)
         {
             Wait(CreateDelay, done, () =>
             {
                 Room = new RoomState { Code = RoomCode.New(rng), Access = access, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) };
-                Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, IsLocal = true, IsHost = true });
+                Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true });
                 fillTo = Room.SeatCount; arrivalIn = FirstArrival; return RoomError.None;
             });
         }
 
-        public void Join(string code, string name, string animalId, Action<RoomReply> done)
+        public void Join(string code, string name, string animalId, Action<RoomReply> done, AnimalLook look = null)
         {
             code = RoomCode.Normalize(code); var bad = RoomCode.Check(code);
             if (bad != RoomError.None) { done?.Invoke(new RoomReply(bad)); return; }
@@ -58,7 +58,7 @@ namespace Paws.Core
                 }
                 Room = new RoomState { Code = code, Access = RoomAccess.Code, SeatCount = 6 };
                 for (int i = 0; i < 3; i++) AddFriend(i, i == 0);
-                Room.Players.Add(new SeatPlayer { Seat = Room.FirstEmptySeat(), Name = name, AnimalId = animalId, IsLocal = true });
+                Room.Players.Add(new SeatPlayer { Seat = Room.FirstEmptySeat(), Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true });
                 fillTo = 5; arrivalIn = SlowGap; return RoomError.None;
             });
         }
@@ -90,7 +90,7 @@ namespace Paws.Core
 
         public RoomReply SetReady(bool ready) => Do(r => r.SetReady(r.Me, ready), ready ? "你准备好了" : "你取消了准备");
         public RoomReply MoveTo(int seat) => Do(r => r.Move(r.Me, seat), "你换到了 " + (seat + 1) + " 号座");
-        public RoomReply ChangeProfile(string name, string animalId) => Do(r => r.ChangeProfile(r.Me, name, animalId));
+        public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do(r => r.ChangeProfile(r.Me, name, animalId, look));
         public RoomReply CancelCountdown() => Do(r => { if (!r.IAmHost) return new RoomReply(RoomError.NotHost); r.StopCountdown(); return RoomReply.Fine; });
         public RoomReply ReturnToLobby() => Do(r => { r.ResetForNextRound(); foreach (var p in r.Players) if (!p.IsLocal) ReadyLater(p); arrivalIn = SlowGap; return RoomReply.Fine; });
 

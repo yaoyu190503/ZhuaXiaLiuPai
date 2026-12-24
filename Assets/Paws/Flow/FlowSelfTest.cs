@@ -17,7 +17,8 @@ namespace Paws.Flow
     /// </summary>
     public sealed class FlowSelfTest : MonoBehaviour
     {
-        public string Out; FlowApp app; Keyboard keys; Mouse mouse; int errors; string log = "";
+        public string Out; FlowApp app; Keyboard keys; Mouse mouse; int errors; string log = ""; float worst; bool watch;
+        void Update() { if (watch) worst = Mathf.Max(worst, Time.unscaledDeltaTime * 1000); }
         public static string Folder() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-flowSelfTest"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         void Start()
@@ -28,7 +29,7 @@ namespace Paws.Flow
             Application.logMessageReceived += (m, st, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { errors++; Say("报错 " + m + "\n" + st); } }; StartCoroutine(Guard());
         }
         void Say(string s) { log += Time.realtimeSinceStartup.ToString("0.0") + " " + s + "\n"; File.WriteAllText(Path.Combine(Out, "result.txt"), log); }
-        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(150); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
+        IEnumerator Guard() { StartCoroutine(Walk()); yield return new WaitForSecondsRealtime(180); Say("超时，停在 " + (app.Page != null ? app.Page.GetType().Name : "牌桌")); Application.Quit(3); }
 
         IEnumerator Shot(string n) { yield return new WaitForSecondsRealtime(.35f); ScreenCapture.CaptureScreenshot(Path.Combine(Out, n + ".png")); yield return new WaitForSecondsRealtime(.25f); }
         IEnumerator Key(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return null; yield return null; InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return null; yield return null; }
@@ -55,7 +56,10 @@ namespace Paws.Flow
             yield return WaitFor("启动页", On<SplashPage>, 10); yield return Shot("01_启动"); yield return Click("Btn_进店"); Expect("鼠标点进昵称页", On<NamePage>()); Expect("昵称框自动得到焦点", Focus != null && Focus.GetComponent<InputField>() != null);
             if (Environment.GetCommandLineArgs().Contains("-flowTyping")) { Say("等待窗口消息打字"); var f = app.PageLayer.GetComponentInChildren<InputField>(); yield return WaitFor("收到打字", () => f.text.Length >= 4, 25); yield return new WaitForSecondsRealtime(.5f); Say("打出来的是 " + f.text); yield return WaitFor("输入框里按回车进下一页", On<AnimalPage>, 10); yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Esc 返回昵称页", On<NamePage>()); }
             app.PageLayer.GetComponentInChildren<InputField>().text = "夜猫🐾子"; yield return Shot("02_昵称"); yield return Click("Next"); Expect("选动物页", On<AnimalPage>());
-            yield return Key(UnityEngine.InputSystem.Key.Tab); Expect("Tab 能选中按钮", Focus != null); yield return Shot("03_选动物_键盘焦点"); yield return Click("Ok"); Expect("主菜单", On<MenuPage>()); yield return Shot("04_主菜单");
+            yield return Key(UnityEngine.InputSystem.Key.Tab); Expect("Tab 能选中按钮", Focus != null); yield return Shot("03_选动物_键盘焦点"); yield return Click("Ok"); Expect("选完动物进自定义角色", On<MakeoverPage>()); yield return WaitFor("预览算好了", () => !app.Page.Preview.Working, 8); yield return Shot("03_自定义角色");
+            yield return Click("hat_2"); yield return Click("earring_1"); yield return Click("glasses_1"); yield return Click("neck_1"); yield return Shot("03_戴帽子眼镜"); yield return Click("Tab1"); worst = 0; watch = true;
+            foreach (var sl in app.PageLayer.GetComponentsInChildren<Slider>()) { var at = (RectTransform)sl.transform; float wide = at.rect.width * at.lossyScale.x; yield return Drag((Vector2)at.position, wide * .45f); } yield return WaitFor("拖完滑条，预览跟上了", () => !app.Page.Preview.Working, 8); watch = false; var now = ((MakeoverPage)app.Page).Current; Expect("眼睛鼻子耳朵都变大 " + now.Eyes + " " + now.Nose + " " + now.Ears, now.Eyes > 1.1f && now.Nose > 1.2f && now.Ears > 1.1f); Expect("拖滑条时最长一帧 " + worst.ToString("0") + " 毫秒", worst < 250); yield return Shot("03_五官");
+            yield return Click("Tab2"); yield return Click("outfit_1"); yield return Click("cloth_7"); yield return Shot("03_衣服"); yield return Click("Tab3"); yield return Click("fur_14"); yield return Shot("03_毛色"); yield return Click("Done"); Expect("主菜单", On<MenuPage>()); Expect("打扮存下来了", app.Me.Look.Hat == "fedora" && app.Me.Look.Outfit == "vest"); yield return WaitFor("主菜单的预览算好了", () => !app.Page.Preview.Working, 8); yield return Shot("04_主菜单");
             var pv = app.Page.Preview; Expect("主菜单有 3D 预览", pv != null && GameObject.Find("AnimalPreviewStage") != null); float yaw = pv.Yaw; yield return Drag(((RectTransform)app.PageLayer.GetComponentInChildren<DragPad>().transform).position, 260); Expect("拖动转身 " + yaw.ToString("0") + " → " + pv.Yaw.ToString("0"), Mathf.Abs(pv.Yaw - yaw) > 40); yield return Shot("04_拖动转身后");
             yield return Click("Btn_练习"); yield return Click("Btn_怎么操作"); Expect("练习弹窗能打开怎么操作", On<HelpPage>()); yield return Shot("04_怎么操作"); yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("回到练习弹窗", On<MenuPage>() && app.DialogOpen); yield return Key(UnityEngine.InputSystem.Key.Escape);
             yield return Key(UnityEngine.InputSystem.Key.DownArrow); yield return Key(UnityEngine.InputSystem.Key.DownArrow); Expect("方向键往下走", Focus != null && Focus.name == "Btn_输入房间码"); yield return Key(UnityEngine.InputSystem.Key.Enter); Expect("回车打开输入房间码", On<JoinPage>());

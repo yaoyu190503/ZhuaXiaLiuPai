@@ -9,6 +9,8 @@ namespace Paws.Flow
     public sealed class PlayerProfile
     {
         public string Name = ""; public string AnimalId = "";
+        /// <summary>自定义角色的打扮。旧存档没有这一项，读出来就是本来的样子。</summary>
+        public AnimalLook Look = new AnimalLook();
         /// <summary>昵称和动物都定过，才算第一次设置完成。</summary>
         public bool Done;
     }
@@ -33,7 +35,7 @@ namespace Paws.Flow
             var name = Nickname.Check(Profile.Name); bool known = false;
             foreach (var a in AnimalCatalog.All) known |= a.Id == Profile.AnimalId;
             Profile.Done = Profile.Done && name.Ok && known;
-            Profile.Name = name.Ok && !name.UsedDefault ? name.Name : ""; if (!known) Profile.AnimalId = AnimalCatalog.All[0].Id;
+            Profile.Name = name.Ok && !name.UsedDefault ? name.Name : ""; if (!known) Profile.AnimalId = AnimalCatalog.All[0].Id; Profile.Look = AnimalLook.Clean(Profile.Look);
             GameSettings.Apply(Read<GameSettings>(SettingsPath, "设置"));
         }
 

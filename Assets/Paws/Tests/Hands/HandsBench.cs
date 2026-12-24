@@ -30,8 +30,8 @@ namespace Paws.Tests.Hands
         {
             Seats = seats; host = new GameObject("Bench"); var table = StubTable.Create(host.transform, seats); var rig = new AnimalFactory().Create(animal, table.SeatRoot(0), 0);
             C = (HandsController)HandsController.Create(new HandsSetup { Rig = rig, Table = table, Seat = 0, IsLocal = false, Cards = CardCatalog.BuildDeck().Take(count).ToList(), DrawPile = Pile = Prim.Node("DrawPile", table.Root, SeatMetrics.DrawPile) }); C.AutoPerform = false;
-            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head)) skull.Add(m); }
-            for (int s = 0; s < 2; s++) { var a = rig.Arm((HandSide)s); Hand[s] = a.Palm.GetComponentsInChildren<MeshFilter>().Where(f => f.gameObject.layer != HullLayer).Select(f => Add(f, true)).ToArray(); Fore[s] = Add(Own(a.Elbow), true); Upper[s] = Add(Own(a.Shoulder), true); }
+            foreach (var f in rig.Root.GetComponentsInChildren<MeshFilter>()) if (!f.transform.IsChildOf(C.transform)) { var m = Add(f, false); if (f.transform.IsChildOf(rig.Head) && f.name != "Fur") skull.Add(m); /* 手会陷进毛里，只量头壳；别人看不看得到牌仍然算上毛 */ }
+            for (int s = 0; s < 2; s++) { var a = rig.Arm((HandSide)s); Hand[s] = a.Palm.GetComponentsInChildren<MeshFilter>().Where(f => f.gameObject.layer != HullLayer && f.name != "Fur").Select(f => Add(f, true)).ToArray(); Fore[s] = Add(Own(a.Elbow), true); Upper[s] = Add(Own(a.Shoulder), true); }
             var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Object.DestroyImmediate(top.GetComponent<Collider>()); top.transform.SetParent(host.transform, false); top.transform.localPosition = Vector3.up * (SeatMetrics.TableTop - SeatMetrics.TableThickness / 2); top.transform.localScale = new Vector3(SeatMetrics.TableRadius * 2, SeatMetrics.TableThickness / 2, SeatMetrics.TableRadius * 2); Add(top.GetComponent<MeshFilter>(), false);
             C.Advance(0); Sync();
         }

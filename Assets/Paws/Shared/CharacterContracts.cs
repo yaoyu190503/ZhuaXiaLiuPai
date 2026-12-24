@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using UnityEngine;
 using Paws.Core;
 
@@ -42,7 +43,13 @@ namespace Paws.Shared
         public static Transform Seat(this ICharacterRig rig) => rig.Root.parent != null ? rig.Root.parent : rig.Root;
     }
 
-    public interface ICharacterFactory { ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex); }
+    public interface ICharacterFactory
+    {
+        /// <summary>look 是玩家给它做的打扮，不填就是动物本来的样子。</summary>
+        ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex, AnimalLook look = null);
+        /// <summary>先在后台把费时间的部分算好，画面不会卡。完成以后再 Create 就很快；没等它完成就 Create 也行，会等一下。</summary>
+        Task Warm(string animalId, AnimalLook look = null);
+    }
 
     /// <summary>环境组实现。换人数时重新排座位，座位物体沿用 SeatMetrics.Seat 的位置。</summary>
     public interface ITableView

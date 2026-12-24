@@ -9,6 +9,7 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using Paws.Core;
 using Paws.Hands;
+using Paws.Shared;
 
 namespace Paws.App
 {

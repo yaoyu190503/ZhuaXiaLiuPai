@@ -7,7 +7,8 @@ namespace Paws.Shared
     /// <summary>占位身体。关节位置就是标准位置，动物组的正式身体要保持同样的关节和朝向。</summary>
     public sealed class StubCharacterFactory : ICharacterFactory
     {
-        public ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex) => new StubRig(animalId, seatRoot);
+        public ICharacterRig Create(string animalId, Transform seatRoot, int seatIndex, AnimalLook look = null) => new StubRig(animalId, seatRoot);
+        public System.Threading.Tasks.Task Warm(string animalId, AnimalLook look = null) => System.Threading.Tasks.Task.CompletedTask;
     }
 
     public sealed class StubRig : ICharacterRig

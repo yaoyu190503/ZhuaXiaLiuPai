@@ -32,9 +32,10 @@ namespace Paws.App
             if (s != null) session = s;
             Table = PawsFactories.Table(transform, session.SeatCount);
             var deck = Shuffled(session.Seed);
+            if (Application.isPlaying) foreach (var p in session.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 几只一起在后台算，比一只一只等快得多
             foreach (var p in session.Players.OrderBy(x => x.Seat))
             {
-                var rig = PawsFactories.Characters.Create(p.AnimalId, Table.SeatRoot(p.Seat), p.Seat); Rigs.Add(rig); Table.SetNamePlate(p.Seat, p.Name);
+                var rig = PawsFactories.Characters.Create(p.AnimalId, Table.SeatRoot(p.Seat), p.Seat, p.Look); Rigs.Add(rig); Table.SetNamePlate(p.Seat, p.Name);
                 bool me = p.Seat == session.LocalSeat; rig.SetFirstPerson(me);
                 if (me) Cam = PawsFactories.SeatCamera != null ? PawsFactories.SeatCamera(rig) : FallbackCamera.Create(rig);
             }

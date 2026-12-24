@@ -29,10 +29,22 @@ namespace Paws.Characters
         public static float Zigzag(Vector3 p, float amp, int teeth) { float a = Mathf.Atan2(p.y / .96f, p.x / 1.04f) / (Mathf.PI * 2); return Tri(a * teeth) * amp * (.8f + .2f * Mathf.Sin(a * 19 + 1)); }
 
         const float BibTop = .925f, BibHalf = .090f;
-        public static Shape BuildTorso()
+        /// <summary>上身。outfit 是衣服的编号（LookCatalog.Outfits），胸前的大口袋每一件都有，牌要插在里面。</summary>
+        public static Shape BuildTorso(string outfit = "")
         {
             var s = Shape.Wrap(Ink.Shirt, Torso, 26, new[] { .425f, .46f, .53f, .60f, .66f, .72f, .78f, .84f, .89f, .93f, .96f, .985f, 1.01f, 1.04f, 1.12f });
             s.Paint(Ink.Trousers, p => .60f - p.y).Paint(Ink.Fur, p => Mathf.Min(p.y - 1.02f, .092f - new Vector2(p.x, p.z).magnitude));
+            float lift = 0; if (outfit == "") { Apron(); lift = ApronLift; } else if (outfit == "vest") { Vest(); lift = ApronLift; } else if (outfit == "stripe") s.Paint(Ink.Apron, p => Stripe(p.y), Ink.Shirt);
+            else if (outfit == "sweater") s.Paint(Ink.Apron, p => 1, Ink.Shirt).Paint(Ink.Trim, p => Mathf.Max(Mathf.Max(p.y - .996f, .622f - p.y), Mathf.Max(.0120f - Mathf.Abs(p.y - .944f), .0045f - Mathf.Abs(p.y - .918f))), Ink.Apron);
+            Legs(); Pocket(); return s;
+
+            void Vest() // 马甲：前面开一个大 V，两粒扣子，肩膀外侧露出衬衫
+            {
+                s.Paint(Ink.Apron, p => Mathf.Min(.150f + Mathf.Max(0, .90f - p.y) - Mathf.Abs(p.x), p.z < 0 ? 1.004f - p.y : Mathf.Abs(p.x) - Mathf.Lerp(-.02f, .092f, Mathf.InverseLerp(.846f, 1.0f, p.y))), Ink.Shirt).Raise(Ink.Apron, ApronLift);
+                foreach (float y in new[] { .840f, .816f }) { var h = Torso.Hit(new Vector3(0, y, .5f), Vector3.back); s.Add(Shape.Ball(Ink.Trim, h + Torso.Normal(h) * (ApronLift + .001f), new Vector3(.0068f, .0068f, .0040f), 10, 6)); }
+            }
+            void Apron()
+            {
             // 围裙：先涂一整片，再把两侧多出来的改回衬衫，这样转角是利落的
             float Half(float y) => y > .72f ? Mathf.Lerp(.152f, BibHalf, Mathf.InverseLerp(.72f, BibTop, y)) : .152f + (.72f - y) * .9f;
             s.Paint(Ink.Apron, p => p.z < -.02f ? -.05f : BibTop - p.y, Ink.Shirt, Ink.Trousers).Paint(Ink.Shirt, p => Mathf.Abs(p.x) - Half(p.y), Ink.Apron).Paint(Ink.Trousers, p => .60f - p.y, Ink.Shirt)
@@ -44,21 +56,31 @@ namespace Paws.Characters
             }).ToArray(), t => .0140f, 6, along, .36f, Vector3.forward);
             var front = Strap(4, .3f, new Vector2(BibHalf - .0145f, BibTop - .022f), new Vector2(BibHalf - .010f, 1.008f)); s.Add(front).Add(front.Mirrored());
             var cross = Strap(7, -.3f, new Vector2(-.085f, .650f), new Vector2(.080f, 1.005f)); s.Add(cross).Add(cross.Mirrored());
+            }
+            void Legs()
+            {
             // 腿和脚平时在桌子下面，只求不缺
             var leg = Shape.Tube(Ink.Apron, new[] { new Vector3(.090f, .535f, -.02f), new Vector3(.108f, .53f, .18f), new Vector3(.120f, .51f, .345f) }, t => .088f * Mathf.Min(1, Mathf.Sqrt(Mathf.Max(0, 1 - t)) * 2) * Mathf.Lerp(1, .82f, t), 8, 4).Paint(Ink.Trousers, p => .53f - p.y);
             leg.Add(Shape.Tube(Ink.Trousers, new[] { new Vector3(.120f, .56f, .30f), new Vector3(.122f, .30f, .33f), new Vector3(.124f, .08f, .32f) }, t => Mathf.Lerp(.062f, .050f, t), 7, 3, 1, Vector3.forward));
             leg.Add(Shape.Ball(Ink.Paw, new Vector3(.126f, .045f, .365f), new Vector3(.055f, .045f, .085f), 8, 4)); s.Add(leg).Add(leg.Mirrored());
+            }
+            void Pocket()
+            {
             // 胸前大口袋：前片离开身体，上口敞开，牌从 ChestPocket 锚点插进去
             float Front(float x, float y) => Torso.Hit(new Vector3(x, y, .5f), Vector3.back).z;
             var pocket = Shape.Sheet(Ink.Pocket, 12, 8, false, (u, v) =>
             {
                 bool inner = v > .5f; float h = inner ? 2 - v * 2 : v * 2, x = (u * 2 - 1), side = 1 - Mathf.Pow(Mathf.Abs(x), 12);
                 float w = PocketHalf * Mathf.Lerp(.86f, 1, Mathf.Pow(h, .6f)), y = Mathf.Lerp(PocketBottom + .016f * Mathf.Abs(x * x * x), PocketTop - .006f * (1 - x * x), h);
-                float gap = PocketGap * Mathf.Pow(h, .38f) * side; return new Vector3(x * w, y, Front(x * w, y) + ApronLift + .001f + gap - (inner ? .005f * side : 0));
+                float gap = PocketGap * Mathf.Pow(h, .38f) * side; return new Vector3(x * w, y, Front(x * w, y) + lift + .001f + gap - (inner ? .005f * side : 0));
             });
             pocket.Paint(Ink.Trim, p => p.y - (PocketTop - .020f - .006f * (1 - p.x * p.x / (PocketHalf * PocketHalf)))); s.Add(pocket);
-            return s;
+            }
         }
+        /// <summary>条纹：大于 0 的地方是深色条。x 是沿条纹排列方向的距离。</summary>
+        static float Stripe(float x) { x = x / .040f + .25f; x -= Mathf.Floor(x); return (.23f - Mathf.Abs(x - .5f)) * .040f; }
+        /// <summary>袖子跟着衣服换：条纹衫有条纹，毛衣整只换成衣服的颜色。</summary>
+        static Shape Sleeve(Shape s, string outfit, float offset) => outfit == "stripe" ? s.Paint(Ink.Apron, p => Stripe(p.z + offset), Ink.Shirt) : outfit == "sweater" ? s.Paint(offset == 0 ? Ink.Apron : Ink.Trim, p => 1, Ink.Shirt) : s;
 
         public static Shape BuildScarf()
         {
@@ -91,20 +113,20 @@ namespace Paws.Characters
 
         // ---------- 手臂。+Z 指向下一节，+Y 是手背一侧；s 是右 1 左 -1 ----------
 
-        public static Shape BuildUpper()
+        public static Shape BuildUpper(string outfit = "")
         {
             // 肩头是圆的，袖子往手肘略收，肘弯处有两道褶
             const float r0 = .060f, r1 = .056f; float L = SeatMetrics.UpperArm;
-            return Shape.Sheet(Ink.Shirt, 13, 11, true, (u, v) =>
+            return Sleeve(Shape.Sheet(Ink.Shirt, 13, 11, true, (u, v) =>
             {
                 float a = u * Mathf.PI * 2, z, r;
                 if (v < .36f) { float b = v / .36f * Mathf.PI * .5f; z = -Mathf.Cos(b) * r0; r = Mathf.Sin(b) * r0; }
                 else if (v > .72f) { float b = (v - .72f) / .28f * Mathf.PI * .5f; z = L + Mathf.Sin(b) * r1; r = Mathf.Cos(b) * r1; }
                 else { float k = (v - .36f) / .36f; z = k * L; r = Mathf.Lerp(r0, r1, k) + .003f * Mathf.Sin(k * Mathf.PI); }
                 r *= 1 + .035f * Mathf.Sin(z * 95 + Mathf.Sin(a) * 1.6f) * Mathf.InverseLerp(.10f, .22f, z); return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
-            });
+            }), outfit, 0);
         }
-        public static Shape BuildFore()
+        public static Shape BuildFore(string outfit = "")
         {
             float L = SeatMetrics.ForeArm; var s = new Shape();
             // 卷到手肘的袖口。靠手肘那头比上臂的肘球细一圈，弯起来藏在里面，不会互相穿花
@@ -114,7 +136,7 @@ namespace Paws.Characters
                 if (v < .35f) { float k = v / .35f; z = Mathf.Lerp(-.044f, .034f, k); r = Mathf.Sqrt(Mathf.Clamp01(1 - Mathf.Pow(1 - k, 3))) * .0495f; }
                 else { float b = (v - .35f) / .65f * Mathf.PI * 1.35f; z = .056f - Mathf.Cos(b) * .021f; r = .0500f + Mathf.Sin(b) * .0145f; } // 翻边
                 return new Vector3(Mathf.Cos(a) * r * wob, Mathf.Sin(a) * r * wob, z);
-            }));
+            })); Sleeve(s, outfit, .011f);
             float R(float z) => Mathf.Lerp(.049f, .0312f, Mathf.SmoothStep(0, 1, z / L)) + .004f * Mathf.Sin(z / L * Mathf.PI);
             var arm = Shape.Sheet(Ink.Fur, 16, 6, true, (u, v) =>
             {
@@ -161,14 +183,37 @@ namespace Paws.Characters
             f.Add(Shape.Tube(Ink.Claw, new[] { b, b + new Vector3(0, .0012f, ClawLength * .62f), b + new Vector3(0, -.0040f, ClawLength * 1.18f) }, t => Mathf.Lerp(.0062f, .0010f, t * t), 6, 3, .85f)); return f;
         }
 
-        // ---------- 缓存 ----------
-        struct Cached { public Mesh Mesh; public Ink[] Inks; }
-        static readonly Dictionary<string, Cached> cache = new Dictionary<string, Cached>();
-        /// <summary>同名网格只生成一次。换场景后被清掉的会重新生成。</summary>
-        public static Mesh Shared(string key, System.Func<Shape> make, out Ink[] inks)
+        // ---------- 手臂和手上的毛 ----------
+
+        static readonly Ink[] ForeInk = { Ink.Fur }, PawInk = { Ink.Paw };
+        /// <summary>前臂的毛，往手腕倒。长毛的盖过毛和手掌的交界；绵羊在袖口边有一圈小卷。</summary>
+        public static Coat BuildForeCoat(CoatPlan plan)
         {
-            if (!cache.TryGetValue(key, out var c) || c.Mesh == null) { c.Mesh = make().ToMesh(key, out c.Inks); cache[key] = c; }
-            inks = c.Inks; return c.Mesh;
+            var c = new Coat(11); if (plan.Kind == CoatKind.None) return c; var arm = BuildFore(); Vector3 Along(Vector3 p, Vector3 n) => Vector3.forward; float Clear(Vector3 p) => Mathf.InverseLerp(.066f, .092f, p.z); // 袖口里面不长，免得从布里戳出来
+            c.Shells(arm, ForeInk, plan.Layers, (p, n) => plan.Under * Clear(p), Along, plan.Lie); c.Shells(arm, PawInk, Mathf.Min(7, plan.Layers), (p, n) => Mathf.Min(plan.Under, .0060f) * .60f, Along, plan.Lie); // 手腕接着手背的短毛
+            if (plan.Long > 0) c.Strands(arm, ForeInk, (p, n) => plan.Arm * Clear(p), Along, plan.Cover, plan.Clump, plan.Rise * .75f, 0, 3, plan.Thick);
+            if (plan.Kind == CoatKind.Curly) for (int ring = 0; ring < 4; ring++) for (int i = 0; i < 12; i++)
+            {
+                float a = (i + ring * .5f) / 12 * Mathf.PI * 2, z = .086f + ring * .0165f; var up = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0); float r = Mathf.Lerp(.049f, .0312f, Mathf.SmoothStep(0, 1, z / SeatMetrics.ForeArm)) + .006f; c.Curl(Ink.Light, up * r + Vector3.forward * z, up, .0135f);
+            }
+            return c;
+        }
+        /// <summary>脖子的毛。围巾遮着时看不见，不戴围巾才长；长毛的动物会有一圈毛领。</summary>
+        public static Coat BuildNeckCoat(CoatPlan plan)
+        {
+            var c = new Coat(14); if (plan.Kind == CoatKind.None) return c; var body = BuildTorso("stripe"); Vector3 Down(Vector3 p, Vector3 n) => new Vector3(p.x * 2, -1, p.z * 2);
+            c.Shells(body, ForeInk, plan.Layers, (p, n) => plan.Under, Down, plan.Lie); if (plan.Long > 0) c.Strands(body, ForeInk, (p, n) => plan.Kind == CoatKind.Long ? .034f : plan.Long, Down, plan.Cover, plan.Clump, plan.Rise, plan.Droop, 3, plan.Thick); return c;
+        }
+        /// <summary>手背的短毛。掌心、肉垫和指根不长，不会顶到牌。</summary>
+        public static Coat BuildPalmCoat(float s, CoatPlan plan)
+        {
+            var c = new Coat(12); if (plan.Kind == CoatKind.None) return c; float len = Mathf.Min(plan.Under, .0060f) * .60f;
+            return c.Shells(BuildPalm(s), PawInk, Mathf.Min(7, plan.Layers), (p, n) => len * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.000f, .010f, p.y)) * Mathf.InverseLerp(.036f, .020f, p.z), (p, n) => Vector3.forward, plan.Lie);
+        }
+        public static Coat BuildFingerCoat(float length, float radius, CoatPlan plan)
+        {
+            var c = new Coat(13); if (plan.Kind == CoatKind.None) return c; float len = Mathf.Min(plan.Under, .0060f) * .42f;
+            return c.Shells(BuildFinger(length, radius), PawInk, Mathf.Min(6, plan.Layers), (p, n) => len * Mathf.InverseLerp(.05f, .55f, n.y) * Mathf.InverseLerp(length + radius * .3f, length * .75f, p.z) * Mathf.InverseLerp(-radius, 0, p.z), (p, n) => Vector3.forward, plan.Lie);
         }
     }
 }

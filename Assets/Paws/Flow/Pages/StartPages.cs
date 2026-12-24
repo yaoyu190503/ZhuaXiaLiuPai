@@ -65,9 +65,14 @@ namespace Paws.Flow
         void Next()
         {
             string n = name.Accept(); if (n == null) { App.Toast(name.Check.Message); return; }
-            App.Me.Name = n;
-            App.Show(new AnimalPage(AnimalCatalog.All, App.Me.AnimalId, "就选它", id => { App.Me.AnimalId = id; App.SaveProfile(); App.Show(new MenuPage()); }, () => App.Show(new NamePage())));
+            App.Me.Name = n; Pick();
         }
+        void Pick()
+        {
+            App.Show(new AnimalPage(AnimalCatalog.All, App.Me.AnimalId, "就选它", id => { if (App.Me.AnimalId != id) App.Me.Look = ProfilePage.Moved(App.Me.Look); App.Me.AnimalId = id; Dress(App); }, () => App.Show(new NamePage())));
+        }
+        /// <summary>选完动物接着打扮。不想打扮直接点“完成”。</summary>
+        static void Dress(FlowApp app) => app.Show(new MakeoverPage(app.Me.AnimalId, app.Me.Look, "完成", l => { app.Me.Look = l; app.SaveProfile(); app.Show(new MenuPage()); }, () => { var n = new NamePage { App = app }; n.Pick(); }));
         public override void GoBack() => App.Show(new SplashPage());
     }
 
@@ -83,11 +88,12 @@ namespace Paws.Flow
 
             // 右边像一张牌：这就是你坐下后的样子
             var a = AnimalCatalog.Find(App.Me.AnimalId); Ui.CardBack(Root, 752, 330, 250, 13); Ui.CardBack(Root, 1198, 330, 250, -13);
-            var card = Ui.Card(Root, 912, 236, 380, 552, FlowStyle.Green, "Me"); Preview = new AnimalPreview(card, 3, 3, 350, 370, FlowStyle.Green); Preview.Show(a); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30);
+            var card = Ui.Card(Root, 912, 236, 380, 552, FlowStyle.Green, "Me"); Preview = new AnimalPreview(card, 3, 3, 350, 370, FlowStyle.Green); Preview.Show(a, App.Me.Look); Ui.Badge(card, a.Number.ToString(), 16, 14, 66, true, 30);
             Ui.Rect(card, 0, 372, 356, 156, FlowStyle.Wood, 5, 6); Ui.Seal(card, "常客", 18, 398, 40, -3); Ui.Label(card, App.Me.Name, 78, 386, 262, 62, 36, FlowStyle.Cream); Ui.Para(card, a.DisplayName + "，" + a.Trait, 78, 450, 262, 56, 21, FlowStyle.CreamDim);
+            Ui.Button(Root, "自定义角色", 962, 804, 280, 66, Look.Cream, () => App.Show(new MakeoverPage(App.Me.AnimalId, App.Me.Look, "完成", l => { App.Me.Look = l; App.SaveProfile(); App.Show(new MenuPage()); }, () => App.Show(new MenuPage()))), 27);
         }
         void AskPractice() => App.Ask("练习", "直接坐下，不用等人。你先当警长，抓对了，警徽交给被抓的那位；抓错了，罚摸 1 张牌。陪练会随机抽烟、藏牌、做假动作。要几个人的桌子？", ("4 人桌", Look.Lamp, () => App.Practice(4)), ("5 人桌", Look.Lamp, () => App.Practice(5)), ("6 人桌", Look.Lamp, () => App.Practice(6)), ("怎么操作", Look.Cream, () => App.Show(new HelpPage(() => { App.Show(new MenuPage()); AskPracticeAgain(); }))), ("算了", Look.Night, null));
         void AskPracticeAgain() => ((MenuPage)App.Page).AskPractice();
-        public override void GoBack() => App.Ask("要走了吗？", "名字、动物和设置都已经存好了。", ("退出游戏", Look.Brick, App.Quit), ("再坐会儿", Look.Night, null));
+        public override void GoBack() => App.Ask("要走了吗？", "名字、动物、打扮和设置都已经存好了。", ("退出游戏", Look.Brick, App.Quit), ("再坐会儿", Look.Night, null));
     }
 }

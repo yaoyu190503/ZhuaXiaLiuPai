@@ -140,10 +140,14 @@ namespace Paws.Flow
         public void Practice(int seats)
         {
             practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue) };
-            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? "陪练" + i : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }
-        void EnterTable(TableSession s) { TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table); }
+        void EnterTable(TableSession s)
+        {
+            if (Application.isPlaying) foreach (var p in s.Players) Paws.Shared.PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 趁着换场景，先在后台把大家的头和毛算好
+            TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table);
+        }
 
         /// <summary>牌桌场景摆好了，把暂停菜单挂上去。直接打开牌桌场景时也走这里。</summary>
         public void AttachTable(Func<TableResult> result, Action<bool> block)

@@ -22,6 +22,14 @@ namespace Paws.Shared
         }
         public static Material Lit(string hex, float smoothness = 0.15f) => Lit(Hex(hex), smoothness);
 
+        /// <summary>毛。网格要用 Characters 里的 Coat 做，普通网格套上它不会长毛。</summary>
+        public static Material Fur(Color c)
+        {
+            string k = "F" + ColorUtility.ToHtmlStringRGBA(c);
+            if (cache.TryGetValue(k, out var m) && m != null) return m;
+            m = new Material(Base("BaseFur")) { name = k, hideFlags = HideFlags.DontSave | HideFlags.DontUnloadUnusedAsset }; m.SetColor("_BaseColor", c); return cache[k] = m;
+        }
+
         public static Material Glow(Color c, float power = 1.5f)
         {
             string k = "G" + ColorUtility.ToHtmlStringRGBA(c) + power.ToString("F2");

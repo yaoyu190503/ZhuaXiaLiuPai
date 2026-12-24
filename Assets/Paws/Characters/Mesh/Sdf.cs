@@ -69,11 +69,11 @@ namespace Paws.Characters
         }
         /// <summary>把点贴到表面，再沿法线抬起 lift。</summary>
         public Vector3 Snap(Vector3 p, float lift = 0) { for (int i = 0; i < 6; i++) p -= Normal(p) * At(p) * .9f; return p + Normal(p) * lift; }
-        /// <summary>从外面沿 dir 射过去，返回碰到的表面点；没碰到就返回贴到表面的起点。</summary>
+        /// <summary>从外面沿 dir 射过去，返回碰到的表面点；擦边没碰到，就返回这条线上离表面最近的地方。</summary>
         public Vector3 Hit(Vector3 from, Vector3 dir)
         {
-            dir.Normalize(); var p = from; for (int i = 0; i < 160; i++) { float d = At(p); if (d < .0003f) return p; p += dir * Mathf.Max(d * .6f, .0004f); if ((p - from).sqrMagnitude > 1.5f) break; }
-            return Snap(from);
+            dir.Normalize(); var p = from; var near = from; float least = float.MaxValue; for (int i = 0; i < 160; i++) { float d = At(p); if (d < .0003f) return p; if (d < least) { least = d; near = p; } p += dir * Mathf.Max(d * .6f, .0004f); if ((p - from).sqrMagnitude > 1.5f) break; }
+            return Snap(near);
         }
     }
 }

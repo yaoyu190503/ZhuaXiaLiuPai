@@ -10,8 +10,9 @@ namespace Paws.Flow
     /// </summary>
     public static class AnimalPortrait
     {
-        public static RectTransform Draw(Transform parent, AnimalRecord a, float x, float y, float size, bool muted = false)
+        public static RectTransform Draw(Transform parent, AnimalRecord a, float x, float y, float size, bool muted = false, AnimalLook look = null)
         {
+            look = look ?? new AnimalLook(); a = look.Dress(a);
             var o = Ui.Box(parent, "Portrait_" + a.Id, x, y, size, size); float u = size / 100f, ln = Mathf.Max(2f, 2.4f * u);
             Color C(string hex) { var c = PawsMat.Hex(hex); return muted ? FlowStyle.Mix(new Color(c.grayscale, c.grayscale, c.grayscale), FlowStyle.Night, .45f) : c; }
             Color fur = C(a.Fur), light = C(a.FurLight), dark = C(a.Accent), cloth = C(a.Cloth), scarf = C(a.Scarf), bone = C("#F1E3C2"), pink = C("#E39A97"), ink = FlowStyle.Ink;
@@ -113,8 +114,36 @@ namespace Paws.Flow
                 else if (!Mark("垂眼")) k.Add(V(50 + s * 10, s < 0 ? by - .5f : by - 3), V(50 + s * 23, s < 0 ? by : by - 1), 4 * u, brow);
             }
             k.transform.SetAsLastSibling();
-            Po(o, 21, 80, 58, 14, scarf, ln, .04f, .8f, .5f, 1, .96f, .8f, 1, .2f, .5f, 0, 0, .2f);
-            if (a.Id == "goat") Po(o, 43, 79, 14, 15, light, ln * .8f, 0, 1, 1, 1, .8f, .45f, .5f, 0, .2f, .45f); return o;
+            if (look.Neck == "") Po(o, 21, 80, 58, 14, scarf, ln, .04f, .8f, .5f, 1, .96f, .8f, 1, .2f, .5f, 0, 0, .2f);
+            if (a.Id == "goat") Po(o, 43, 79, 14, 15, light, ln * .8f, 0, 1, 1, 1, .8f, .45f, .5f, 0, .2f, .45f); Wear(); return o;
+
+            // 自定义角色戴的东西，和 3D 那边同一份编号
+            void Wear()
+            {
+                Color gold = C("#EDB43A"), pale = C("#F7F1E4"), straw = C("#E4BF72"), lens = C("#14121A"), band = FlowStyle.Mix(scarf, scarf.grayscale > .55f ? ink : pale, .62f); float t = a.Head == "slim" ? 12 : a.Head == "flat" ? 27 : a.Head == "wide" ? 23 : 16; if (Mark("卷毛")) t = 8;
+                if (look.Neck == "bowtie") { Po(o, 33, 80, 17, 15, scarf, ln, 0, .05f, 1, .4f, 1, .6f, 0, .95f); Po(o, 50, 80, 17, 15, scarf, ln, 1, .05f, 0, .4f, 0, .6f, 1, .95f); Ov(o, 45.5f, 83, 9, 9, band, ln * .8f); }
+                else if (look.Neck == "tie") { Po(o, 44, 82, 12, 26, scarf, ln, .3f, 0, .7f, 0, 1, .75f, .5f, 1, 0, .75f); Re(o, 44.5f, 79, 11, 7, scarf, ln, 2); }
+                else if (look.Neck == "collar") { Re(o, 27, 80, 46, 7, scarf, ln * .8f, 2); Ov(o, 45, 83, 10, 10, gold, ln * .8f); }
+                bool pop2 = Mark("凸眼"); float dx = pop2 ? 21 : a.Head == "slim" ? 13 : 16, y = pop2 ? 27 : 44;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    if (look.Glasses == "round") Ov(o, 50 + s * dx - 11, y - 11, 22, 22, FlowStyle.None, ln * 1.1f).Line = ink; else if (look.Glasses == "shades") Re(o, 50 + s * dx - 12, y - 9, 24, 18, lens, ln, 5); else if (look.Glasses == "monocle" && s > 0) Ov(o, 50 + dx - 11, y - 11, 22, 22, FlowStyle.None, ln * 1.1f).Line = gold;
+                    if (look.Earring == "") continue; bool high = a.Ears != "none" && a.Ears != "side" && a.Ears != "folded" && a.Head != "wide"; float ex2 = 50 + s * (a.Head == "slim" && a.Ears != "side" ? 31 : high ? 38 : 42), ey2 = high ? 34 : 56;
+                    if (look.Earring == "hoop") Ov(o, ex2 - 5, ey2 - 5, 10, 10, FlowStyle.None, ln * 1.2f).Line = gold; else if (look.Earring == "pearl") Ov(o, ex2 - 4, ey2 - 4, 8, 8, pale, ln * .7f); else if (look.Earring == "bell") Ov(o, ex2 - 4.5f, ey2 - 4.5f, 9, 9, gold, ln * .7f); else Po(o, ex2 - 6, ey2 - 6, 12, 12, gold, ln * .6f, .5f, 1, .64f, .66f, 1, .62f, .74f, .4f, .82f, 0, .5f, .22f, .18f, 0, .26f, .4f, 0, .62f, .36f, .66f);
+                }
+                if (look.Glasses == "round" || look.Glasses == "shades") Re(o, 50 - dx + 11, y - 2, dx * 2 - 22, 3.4f, ink, 0, 0);
+                switch (look.Hat)
+                {
+                    case "beret": Ov(o, 26, t - 10, 46, 17, scarf, ln); Re(o, 46, t - 14, 4, 6, scarf, ln * .7f, 1); break;
+                    case "fedora": Po(o, 33, t - 17, 34, 20, scarf, ln, .06f, 0, .10f, .8f, .28f, 1, .5f, .8f, .72f, 1, .9f, .8f, .94f, 0); Re(o, 33.5f, t - 3, 33, 5, band, 0, 0); Ov(o, 20, t, 60, 8, scarf, ln); break;
+                    case "chef": Re(o, 36, t - 10, 28, 15, pale, ln, 2); Ov(o, 28, t - 24, 22, 20, pale, ln); Ov(o, 50, t - 24, 22, 20, pale, ln); Ov(o, 38, t - 28, 24, 24, pale, ln); Re(o, 38.5f, t - 10, 23, 8, pale, 0, 2); break;
+                    case "beanie": Ov(o, 43, t - 23, 14, 13, pale, ln); Po(o, 27, t - 13, 46, 18, scarf, ln, 0, 0, .06f, .6f, .3f, 1, .7f, 1, .94f, .6f, 1, 0); Re(o, 25, t, 50, 8, band, ln, 3); break;
+                    case "straw": Ov(o, 35, t - 13, 30, 22, straw, ln); Re(o, 35, t - 3, 30, 5, scarf, 0, 0); Ov(o, 14, t, 72, 9, straw, ln); break;
+                    case "crown": Po(o, 33, t - 15, 34, 20, gold, ln, .08f, 0, 0, 1, .27f, .45f, .5f, 1, .73f, .45f, 1, 1, .92f, 0); Ov(o, 47, t - 4, 6, 6, scarf, ln * .5f); break;
+                    case "bow": Po(o, 60, t - 9, 13, 14, scarf, ln, 0, .1f, 1, .45f, 1, .6f, 0, 1); Po(o, 73, t - 9, 13, 14, scarf, ln, 1, .1f, 0, .45f, 0, .6f, 1, 1); Ov(o, 69, t - 6, 8, 8, band, ln * .7f); break;
+                    case "flower": for (int i = 0; i < 6; i++) { float q = i * Mathf.PI / 3; Ov(o, 22 + Mathf.Cos(q) * 6 - 4.5f, t + 6 + Mathf.Sin(q) * 6 - 4.5f, 9, 9, scarf, ln * .6f); } Ov(o, 18, t + 2, 8, 8, gold, ln * .6f); break;
+                }
+            }
         }
     }
 }
