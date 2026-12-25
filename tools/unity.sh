@@ -4,8 +4,8 @@
 # 打包放到别处（制作人正开着游戏时用）：BUILD_TO=Builds/Check/ZhuaXiaLiuPai.exe bash tools/unity.sh . build
 # 自动排队（全机最多 2 个）、检查内存和磁盘，最长 10 分钟。只打印错误和 PAWS 开头的结果行。
 P=$(cd "$1" && pwd -W) || exit 9; WHAT=$2; FILTER=$3; PU=$(cygpath -u "$P")
-LOCKS=/c/Users/yaoyu/AppData/Local/Temp/claude/s/915379932007/scratchpad/locks; mkdir -p "$LOCKS"
-UNITY=/d/Unity/6000.3.31f1/Editor/Unity.exe; ME=""
+LOCKS=${PAWS_LOCKS:-$(cygpath -u "${TEMP:-/tmp}")/paws-unity-locks}; mkdir -p "$LOCKS"   # 排队用的小文件夹
+UNITY=${UNITY_EXE:-/d/Unity/6000.3.31f1/Editor/Unity.exe}; ME=""   # Unity 装在别处：UNITY_EXE=/c/…/Unity.exe
 trap '[ -n "$ME" ] && rm -rf "$ME"' EXIT
 free_gb(){ awk '/MemFree/{printf "%d",$2/1048576}' /proc/meminfo; }
 disk_gb(){ df -BG "$1" | awk 'NR==2{gsub("G","",$4);print $4}'; }

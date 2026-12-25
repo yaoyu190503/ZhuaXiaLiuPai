@@ -1,0 +1,160 @@
+# 爪下留牌 · Sleight of Paw
+
+一群动物围着一张桌子打牌。你可以老老实实出牌，也可以借着抽烟、摸下巴，把牌偷偷藏到桌子底下。小心警长，他正盯着你。
+
+![海边露台上的一桌牌](docs/cover.jpg)
+
+- **4 到 6 人一桌**，和朋友联机；人不齐由电脑补位，一个人也能玩
+- **20 只动物**，帽子、衣服、毛色、五官都能改
+- **4 个场景**：雨夜餐馆、夜行列车、海边露台、老酒店大厅
+- **中文、英语、德语**，同桌可以各用各的
+- 用 Unity 6.3 做的，还在开发中
+
+| | |
+|---|---|
+| ![抓住了](docs/caught.jpg) | ![老酒店大厅](docs/hotel.jpg) |
+| ![主菜单](docs/menu.jpg) | ![开一局](docs/start.jpg) |
+
+[English quick start](#english-quick-start)
+
+---
+
+## 先看这里
+
+这个仓库放的是**游戏的工程文件**，要用免费的 Unity 打开。目前还没有放双击就能玩的安装包。
+
+需要准备：
+
+- 一台 Windows 10 或 11 的电脑（Mac 和 Linux 没有试过）
+- 大约 15 GB 空硬盘，大部分是 Unity 自己占的
+- 一个免费的 Unity 账号，装 Unity 时会让你登录
+
+## 第一步：下载
+
+**不会用 Git，就用这个办法：**
+
+1. 点这个页面右上方绿色的 **Code** 按钮。
+2. 点最下面的 **Download ZIP**。
+3. 下载完，在压缩包上点右键 → **全部解压缩**。放在路径短一点的地方，比如 `D:\ZhuaXiaLiuPai`。
+
+一定要先解压，不能直接在压缩包里打开。
+
+**会用 Git：**
+
+```
+git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
+```
+
+## 第二步：装 Unity
+
+1. 到 [Unity 官网](https://unity.com/download) 下载 **Unity Hub**，装好并登录。它会让你领一个许可证，选免费的 **Personal**。
+2. 要装的版本是 **6000.3.31f1**。可以跳过这一条直接做第三步，Hub 发现你没有这个版本时会提示你装；也可以自己到 [版本列表](https://unity.com/releases/editor/archive) 里找。
+3. 选组件的时候，什么都不用多勾。
+
+请用同一个版本。版本不同，Unity 会要求转换工程，可能出错。
+
+## 第三步：打开工程
+
+1. 打开 Unity Hub，点 **Projects（项目）** → **Add（添加）** → **Add project from disk（从磁盘添加项目）**。
+2. 选刚才解压出来的文件夹。选对的话，里面能直接看到 `Assets`、`Packages`、`ProjectSettings` 三个文件夹。
+3. 点列表里的这个工程。**第一次打开要等几分钟**，Unity 在整理素材，不是卡死了。以后就快了。
+
+## 第四步：开始玩
+
+1. 在 Unity 下方的 **Project** 窗口里，打开 `Assets` → `Scenes`，**双击 `Boot`**。
+2. 点窗口正上方的 **▶** 按钮。
+3. 起个名字，选一只动物，主菜单点 **开一局** → **和电脑玩**。
+
+再点一次 ▶ 就停下。
+
+> 点了 ▶ 什么都没有？多半是没有先双击 `Boot`。
+
+## 想要一个能双击的 exe
+
+1. 菜单 **File** → **Build Profiles**，左边选 **Windows**。
+2. 点 **Build**，选一个空文件夹。
+3. 等它做完，双击文件夹里的 `.exe`。
+
+要发给朋友，就把**整个文件夹**压缩了发过去，只发 `.exe` 打不开。
+
+---
+
+## 怎么玩
+
+**目标**：第一个把手里的牌弄没。可以打出去，也可以偷偷藏掉。
+
+1. **抽身份**：1 张警长，其余是平民。警长先出。
+2. **轮流出牌**：数字要和桌上那张挨着，1 和 5 也算挨着。没有能接的，就摸 1 张。
+3. **藏牌**：点一张牌，按住 `S` 或 `D`。1.5 秒牌脱手，再过半秒掉到桌下就藏好了。在这之前都会被抓。最后一张不能藏。
+4. **抓人**：警长看到有人藏牌，按 `F` 吹哨，再指那个人。指对了，警徽换给他；指错了，警长罚摸 1 张。警长自己不能藏牌。
+
+| 按键 | 做什么 |
+|---|---|
+| 移动鼠标 | 转头看人，别人也看得到你在看谁 |
+| 左键点牌 | 选牌 |
+| 把牌往上拖 | 出牌 |
+| `W` / `A` | 抽烟 / 摸下巴，空手做样子 |
+| `S` / `D` | 抽烟藏牌 / 摸下巴藏牌 |
+| `E` | 摸 1 张牌 |
+| `空格` | 响铃时抢拍，最慢的多摸 1 张 |
+| `F` | 警长吹哨 |
+| 右键点人 | 揍他一拳，只是好玩 |
+| `M` | 开关麦克风，语音默认是关的 |
+| `Esc` | 菜单 |
+
+一共 90 张牌，除了常规牌还有响铃、加单、抽牌、贴牌、私账五种特殊牌。每种有什么用，主菜单的 **玩法介绍** 里有图有字。
+
+![六件正装，十只动物](docs/clothes.jpg)
+
+## 和朋友一起玩
+
+一个人开桌当房主，把 6 位房间码发给朋友，朋友点 **输入房间码** 加入。每个人要用同一个版本的游戏。
+
+- 在同一个 Wi-Fi：直接就能连。
+- 各在各家：游戏没有自己的服务器，要先用一个虚拟局域网软件把几台电脑连起来。
+
+详细步骤和连不上怎么办，看 [怎么一起玩](文档/怎么一起玩.txt)。
+
+## 常见问题
+
+**Hub 说找不到对应的 Unity 版本**　点提示里的安装，或者按第二步装 6000.3.31f1。
+
+**打开时说有编译错误，问要不要进安全模式**　先看版本是不是 6000.3.31f1。版本对的话，关掉 Unity，删掉工程里的 `Library` 文件夹再打开。这个文件夹是自动生成的，删了会重新做。
+
+**Windows 说“已保护你的电脑”**　自己打出来的 exe 没有买签名，所以会提示。确认是你自己做的，再点“更多信息” → “仍要运行”。
+
+**还是不行**　在 [Issues](https://github.com/yaoyu190503/ZhuaXiaLiuPai/issues) 里留言，写上你的 Unity 版本，再附一张报错的截图。
+
+## 文件夹里有什么
+
+| 位置 | 内容 |
+|---|---|
+| `Assets/Scenes` | 场景，从 `Boot` 开始 |
+| `Assets/Paws/Core` | 规则：出牌、抓人、联机消息、三种语言 |
+| `Assets/Paws/World` | 四个场景、桌子、灯光 |
+| `Assets/Paws/Characters` | 动物、毛发、衣服 |
+| `Assets/Paws/Hands` | 双手动作和牌 |
+| `Assets/Paws/Flow` | 菜单和各个页面 |
+| `Assets/Paws/App` | 把上面这些接起来，还有联机、语音、音乐 |
+| `Assets/Paws/Tests` | 自动测试，在 Unity 的 Test Runner 窗口里运行 |
+| `tools` | 开发时用的小脚本，只想玩的话用不到 |
+
+动物、桌子和房间都是用代码生成的，所以找不到模型文件。
+
+## 版权
+
+- 游戏的代码、牌面和音乐：版权归作者所有。这个仓库**没有附开源许可证**，欢迎下载来看、来玩；想转载、改编或商用，请先在 Issues 里问一声。
+- 字体 Noto Sans SC 按 SIL Open Font License 使用，见 [许可文件](Assets/Paws/Shared/Resources/Paws/NotoSansSC-LICENSE.txt)。
+
+---
+
+## English quick start
+
+*Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. This repository holds the Unity project; there is no ready-made download yet. Developed and tested on Windows only.
+
+1. **Download**: click the green **Code** button → **Download ZIP**, then extract it. Or run `git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git`.
+2. **Install Unity**: get [Unity Hub](https://unity.com/download) and Unity **6000.3.31f1**. The free Personal license is enough.
+3. **Open**: in Unity Hub choose **Add project from disk** and pick the extracted folder, the one that contains `Assets`. The first import takes a few minutes.
+4. **Play**: in the Project window double-click `Assets/Scenes/Boot`, then press **▶**. Switch the language at the top right of the title screen.
+
+No open-source license is attached. All rights reserved by the author. Please open an issue before reusing anything.
