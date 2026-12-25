@@ -29,18 +29,18 @@ namespace Paws.Flow
         public override void GoBack() => App.CloseTableMenu();
     }
 
-    /// <summary>怎么操作。牌桌菜单和练习弹窗都能打开。左手只管拿牌，按键全归右手。</summary>
-    public sealed class HelpPage : Page
+    /// <summary>怎么操作。“玩法介绍”的第二页，牌桌菜单和练习弹窗也从这里进。左手只管拿牌，按键全归右手。</summary>
+    public sealed class HelpPage : GuidePage
     {
-        readonly Action back; public HelpPage(Action onBack) { back = onBack; }
+        public HelpPage(Action onBack) : base(onBack) { }
         public override void Build()
         {
-            Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Header(Lang.T("怎么操作"), Lang.T("手法")); Ui.Button(Root, Lang.T("出牌规则"), 1230, 40, 230, 60, Look.Lamp, () => App.Show(new RulesPage(back)), 26, "Rules");
+            Scene(FlowStyle.Green, 800, 104, 10, .95f, 806); Tabs(1, Lang.T("手法"));
             var c = Ui.Card(Root, 60, 142, 730, 380, FlowStyle.NightDeep, "Keys"); Ui.Label(c, Lang.T("右手做动作"), 30, 12, 220, 50, 31, FlowStyle.LampLight); Ui.Label(c, Lang.T("左手一直拿着牌，不用管"), 256, 20, 330, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); Ui.Paw(c, 634, 8, 60, FlowStyle.Lamp, 3);
             Cap(c, 0, 0, "W", Lang.T("抽烟"), Lang.T("空手，做样子")); Cap(c, 1, 0, "A", Lang.T("摸下巴"), Lang.T("空手，做样子")); Cap(c, 0, 1, "S", Lang.T("抽烟藏牌"), Lang.T("夹着一张牌")); Cap(c, 1, 1, "D", Lang.T("摸下巴藏牌"), Lang.T("夹着一张牌"));
             var s = Ui.Card(Root, 810, 142, 730, 380, FlowStyle.BrickDeep, "Hide"); Ui.Label(s, Lang.T("怎么藏牌"), 30, 12, 400, 50, 31, FlowStyle.LampLight);
             Step(s, 0, Lang.T("点一张牌"), Lang.T("点了才知道\n你要藏哪张")); Step(s, 1, Lang.T("按住 S 或 D"), Lang.T("手里露出一截，\n别人看得见")); Step(s, 2, Lang.T("1.5 秒脱手"), Lang.T("再过半秒\n掉到桌下就藏好")); Ui.Para(s, Lang.T("1.5 秒以前松开，牌就拿回来。警长在牌藏好以前吹哨，都算抓到。\n警长自己不能藏牌。最后一张也不能藏，只能打出。"), 30, 262, 670, Lang.Latin ? 86 : 100, 23, FlowStyle.Cream);
-            Say(60, Lang.T("揍人"), FlowStyle.Wood, "Punch", Lang.T("鼠标对着一位玩家按右键，\n你的右手就伸过去揍他一拳。\n他脸上青一块，3 秒后消失。\n只是好玩，不影响输赢。"));
+            Say(60, Lang.T("揍人"), FlowStyle.Wood, "Punch", Lang.T("鼠标对着一位玩家按右键，\n你的右手就伸过去揍他一拳。\n他脸上青一块，3 秒后消失。\n只是好玩，不影响输赢。\n一局打完，还能闹 5 秒。"));
             Say(560, Lang.T("警长抓人"), FlowStyle.Green, "Catch", Lang.T("看到有人藏牌，马上按 F 吹哨。\n哨声一响，大家的手都收回来。\n再点那只动物，或按它的数字键。\n指对了，牌收回他手里，警徽给他。\n指错罚摸 1 张。"));
             var rest = Ui.Card(Root, 1060, 538, 480, 244, FlowStyle.NightDeep, "Rest"); Tip(rest, 0, Lang.T("点击"), Lang.T("选牌")); Tip(rest, 1, Lang.T("上拖"), Lang.T("出牌")); Tip(rest, 2, Lang.T("空格"), Lang.T("响铃时抢拍")); Tip(rest, 3, "Esc", Lang.T("菜单")); Tip(rest, 4, "E", Lang.T("摸牌")); if (App.AtTable && TableSession.Current != null && TableSession.Current.Online) Tip(rest, 5, "1–5", Lang.T("指人")); else Tip(rest, 5, "F2", Lang.T("要回警徽")); Tip(rest, 6, "M", Lang.T("麦克风开关")); Tip(rest, 7, "T", Lang.T("按住说话"));
         }
@@ -58,16 +58,15 @@ namespace Paws.Flow
         {
             float x = i < 4 ? 20 : 226, y = 18 + i % 4 * 50, w = 68; var k = Ui.Rect(p, x, y, w, 40, FlowStyle.Cream, 3, 6); Ui.Label(k.transform, key, 4, 0, w - 8, 40, 21, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(p, what, x + w + 12, y, i < 4 ? 118 : 142, 40, 22, FlowStyle.Cream, TextAnchor.MiddleLeft, false);
         }
-        public override void GoBack() => back();
     }
 
-    /// <summary>怎么玩：抽身份、轮流出牌、摸牌、输赢。从“怎么操作”进来。</summary>
-    public sealed class RulesPage : Page
+    /// <summary>怎么玩：抽身份、轮流出牌、摸牌、输赢。“玩法介绍”的第三页。</summary>
+    public sealed class RulesPage : GuidePage
     {
-        readonly Action back; public RulesPage(Action onBack) { back = onBack; }
+        public RulesPage(Action onBack) : base(onBack) { }
         public override void Build()
         {
-            Scene(FlowStyle.Night, 800, 104, -8, .95f, 806); Header(Lang.T("出牌规则"), Lang.T("规矩")); First = Ui.Button(Root, Lang.T("怎么操作"), 1230, 40, 230, 60, Look.Lamp, () => App.Show(new HelpPage(back)), 26, "Hands");
+            Scene(FlowStyle.Night, 800, 104, -8, .95f, 806); Tabs(2, Lang.T("规矩"));
             Say(0, 0, Lang.T("一　先抽身份"), FlowStyle.NightDeep, Lang.T("几个人就有几张身份牌，\n1 张警长，其余都是平民。\n一人抽一张，一起翻开。\n抽到警长的先出牌。"));
             Say(1, 0, Lang.T("二　轮流出牌"), FlowStyle.BrickDeep, Lang.T("出完轮到左手边那位。\n数字要和桌上那张挨着，\n1 和 5 也算挨着。")); var row = Ui.Box(Root, "Row", X(1) + 22, 350, 330, 80); Card(row, 0, "2"); Ui.Label(row, Lang.T("后接"), 62, 10, 70, 56, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 134, "1"); Ui.Label(row, Lang.T("或"), 196, 10, 40, 56, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); Card(row, 238, "3");
             Say(2, 0, Lang.T("三　没有能接的"), FlowStyle.Green, Lang.T("点牌堆，或按 E，摸 1 张，\n然后轮到下一位。\n刚摸的要等下次才能打。\n每次最多想 18 秒，\n到时间自动出。"));
@@ -85,7 +84,6 @@ namespace Paws.Flow
         }
         static void Card(Transform p, float x, string n) { Ui.Badge(p, n, x, 6, 62, true, 35); }
         void Say(int col, int line, string title, Color color, string text) { var c = Ui.Card(Root, X(col), 142 + line * 326, W, 312, color, title); Ui.Label(c, title, 24, 8, W - 48, 50, 30, FlowStyle.LampLight); Ui.Para(c, text, 24, 68, Lang.Latin ? W - 64 : W - 40, Lang.Latin ? 206 : 220, 23, FlowStyle.Cream); }
-        public override void GoBack() => back();
     }
 
     /// <summary>结算：谁赢了，和自己这一局的数。</summary>

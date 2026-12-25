@@ -10,7 +10,7 @@ using Paws.Shared;
 namespace Paws.App
 {
     /// <summary>
-    /// 把一局牌的规则接到牌桌上：抽身份牌、发牌、轮到谁、摸牌、陪练怎么打、牌的声音、打完去结算。
+    /// 把一局牌的规则接到牌桌上：抽身份牌、发牌、轮到谁、摸牌、陪练怎么打、牌的声音、打完闹 5 秒再去结算。
     /// 出牌本身还是双手那一套：点选、上拖。警长吹哨到判完，回合的时间停住。
     /// 截图和测试不等真实时间，直接调用 Read、Advance、Refresh。
     /// </summary>
@@ -18,8 +18,6 @@ namespace Paws.App
     public sealed class RoundDirector : MonoBehaviour
     {
         // ---- 可调 ----
-        /// <summary>打完以后多久自动去结算；多久以后可以按键跳过。秒。</summary>
-        const float OverSeconds = 6f, SkipAfter = 1.2f;
         /// <summary>发牌时一张接一张隔多久，座位之间错开多少。</summary>
         const float DealEach = .13f, DealSeat = .035f, DealFirst = .30f;
         /// <summary>鼠标离牌堆中心多近算点中，米。</summary>
@@ -49,7 +47,7 @@ namespace Paws.App
 
         struct Cue { public float At, Volume, Pitch; public bool Down; public AudioClip Clip; }
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, RoundBot> bots = new Dictionary<int, RoundBot>(); readonly List<Cue> cues = new List<Cue>(); readonly System.Random random = new System.Random(5);
-        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide, ding, slap; Action finish; float clock, over; bool blocked, skip, finished, online; int botSeed;
+        ITableView table; DrawPileView pile; AudioSource speaker; AudioClip down, slide, ding, slap; Action finish; float clock; bool blocked, skip, finished, online; int botSeed;
 
         /// <summary>没有双手或警长（占位版）时打不了，返回 null。</summary>
         public static RoundDirector Create(Transform parent, ITableView table, TableSession s, IEnumerable<IHandsDriver> drivers, ISeatCamera cam, DrawPile stock, DrawPileView pile, SheriffDirector sheriff, Action finish)
@@ -125,7 +123,6 @@ namespace Paws.App
                 bool draw = k != null && k.eKey.wasPressedThisFrame; if (!draw && click) draw = OnPile(RayAt(m.position.ReadValue()));
                 if (draw && !TryDraw()) View.Nudge(Game.WhyNotDraw(Me) ?? Lang.T("先把手里的牌放好"));
             }
-            else if (Game.Phase == RoundPhase.Over && over > SkipAfter && (click || (k != null && k.spaceKey.wasPressedThisFrame))) Finish();
         }
         Ray RayAt(Vector2 screen) => Cam.ViewportPointToRay(Cam.ScreenToViewportPoint(screen));
         /// <summary>鼠标点着牌堆，而且没被自己的牌挡住。</summary>
@@ -135,9 +132,9 @@ namespace Paws.App
         public void Advance(float dt)
         {
             if (blocked && !online) return; clock += dt;
-            if (!Paused && !Waiting) { if (AutoPlay) foreach (var b in bots) b.Value.Tick(dt, b.Key == Sheriff.Game.Sheriff); Game.Step(dt); }
+            if (Game.Phase == RoundPhase.Over || !Paused && !Waiting) { if (AutoPlay) foreach (var b in bots) b.Value.Tick(dt, b.Key == Sheriff.Game.Sheriff); Game.Step(dt); }
             for (int i = cues.Count - 1; i >= 0; i--) if (clock >= cues[i].At) { var c = cues[i]; cues.RemoveAt(i); if (c.Down) Slaps++; speaker.pitch = c.Pitch; speaker.PlayOneShot(c.Clip != null ? c.Clip : c.Down ? down : slide, c.Volume * GameSettings.Current.Volume); }
-            if (Game.Phase == RoundPhase.Over) { over += dt; if (over > OverSeconds) Finish(); }
+            if (Game.Closed) Finish();
         }
         public void Refresh(float dt)
         {

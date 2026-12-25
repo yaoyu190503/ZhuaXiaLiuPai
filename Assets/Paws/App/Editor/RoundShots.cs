@@ -90,7 +90,22 @@ namespace Paws.App.Editor
         [PawsShot("round_l_last_two")] static Camera LastTwo() => LastOne(4, 1, 2, 3);
         [PawsShot("round_l_last_me")] static Camera LastMe() => LastOne(4, 0, 0);
         [PawsShot("round_l_last_six")] static Camera LastSix() => LastOne(6, 4, 1, 4, 5);
-        static Camera End(int sheriff) { var t = Open(4, sheriff); int s = sheriff; var m = H(t, s).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (s + 1) % 4).Model.Receive(c); } Run(t, .3f); if (G(t).Phase == RoundPhase.Play) m.PlayNow(m.Hand[0], m.Now); Run(t, .8f); return Cam(t); }
+        static Camera End(int sheriff, int seats = 4) { var t = Open(seats, sheriff); int s = sheriff; var m = H(t, s).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (s + 1) % seats).Model.Receive(c); } Run(t, .3f); if (G(t).Phase == RoundPhase.Play) m.PlayNow(m.Hand[0], m.Now); Run(t, .8f); return Cam(t); }
+        /// <summary>打完以后的自由活动：谁揍谁。</summary>
+        static Camera Party(int seats, int winner, float s, params (int from, int to)[] hits)
+        {
+            End(winner, seats); var t = Object.FindFirstObjectByType<TableScene>(); foreach (var h in hits) H(t, h.from).Model.Punch(h.to, H(t, h.from).Model.Now); for (int i = 0; i < Mathf.RoundToInt(s / Dt); i++) { Run(t, Dt); t.Punches.Advance(Dt); t.Punches.Refresh(Dt); } return Cam(t);
+        }
+        [PawsShot("round_m_party")] static Camera PartyA() => Party(4, 2, .5f, (0, 2), (1, 2));
+        [PawsShot("round_m_party6")] static Camera PartyB() => Party(6, 0, .6f, (2, 4), (3, 2), (5, 4));
+        /// <summary>这几位正在说话，loud 是各人现在有多响。</summary>
+        static Camera Voices(int seats, params (int seat, float loud)[] who)
+        {
+            var t = Open(seats, 2 % seats); for (int i = 0; i < 40; i++) { foreach (var w in who) t.Voice.Rows.Say(w.seat, true, Mathf.Clamp01(w.loud * (.55f + .45f * Mathf.Sin(i * .9f + w.seat * 2) * Mathf.Sin(i * .23f + w.seat))), .03f); t.Voice.Rows.Refresh(.03f); } t.Voice.Advance(0); return Cam(t);
+        }
+        [PawsShot("round_n_voice_me")] static Camera VoiceMe() => Voices(4, (0, .9f));
+        [PawsShot("round_n_voice_two")] static Camera VoiceTwo() => Voices(4, (0, .8f), (3, 1f));
+        [PawsShot("round_n_voice_six")] static Camera VoiceSix() => Voices(6, (4, 1f), (1, .7f), (5, .9f));
         [PawsShot("round_g_won")] static Camera Won() => End(0);
         [PawsShot("round_g_lost")] static Camera Lost() => End(2);
     }

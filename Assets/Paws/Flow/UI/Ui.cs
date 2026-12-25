@@ -121,8 +121,9 @@ namespace Paws.Flow
         {
             var root = Box(parent, "Input", x, y, w, h); var ring = Rect(root, -8, -8, w + 16, h + 16, FlowStyle.None, 6, 14, "Focus"); ring.Line = FlowStyle.LampLight; ring.enabled = false;
             var bg = Rect(root, 0, 0, w, h, FlowStyle.Cream, 5, 8, "Face"); bg.raycastTarget = true;
-            var t = Style(Box(root, "Text", 22, 4, w - 44, h - 8).gameObject.AddComponent<Text>(), "", size, FlowStyle.Ink, align, true); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var p = Label(root, hint, 22, 4, w - 44, h - 8, size, new Color(.35f, .29f, .33f, .62f), align, false); p.fontSize = size; p.resizeTextMaxSize = size;
+            var words = Fill(root, "Words");   // 竖条和选中的底色会自动排到“文字的上一层”里最靠后，所以文字要单独装一层，不然会被底板盖住
+            var t = Style(Box(words, "Text", 22, 4, w - 44, h - 8).gameObject.AddComponent<Text>(), "", size, FlowStyle.Ink, align, true); t.resizeTextForBestFit = false; t.fontSize = size; t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var p = Label(words, hint, 22, 4, w - 44, h - 8, size, new Color(.35f, .29f, .33f, .62f), align, false); p.fontSize = size; p.resizeTextMaxSize = size;
             var f = root.gameObject.AddComponent<InputField>(); f.transition = Selectable.Transition.None; f.targetGraphic = bg; f.textComponent = t; f.placeholder = p; f.lineType = InputField.LineType.SingleLine; f.characterLimit = 64;
             f.customCaretColor = true; f.caretColor = FlowStyle.Brick; f.caretWidth = 4; f.selectionColor = new Color(.95f, .68f, .22f, .55f); f.text = value ?? "";
             string typed = f.text;

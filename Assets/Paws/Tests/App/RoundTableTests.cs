@@ -35,6 +35,7 @@ namespace Paws.Tests.App
         {
             GameSettings.Apply(new GameSettings { Language = id }); Sit(6, 0, 7, true); G.TakeAnyRole(0); var bad = new HashSet<string>(); var seen = new HashSet<string>();
             for (int i = 0; i < 90; i++) { Wait(.4f); foreach (var x in Object.FindObjectsByType<Text>(FindObjectsSortMode.None)) if (x.isActiveAndEnabled && !string.IsNullOrWhiteSpace(x.text)) { seen.Add(x.text); if (x.text.Any(c => c >= 0x3001 && c <= 0x9FFF || c >= 0xFF01 && c <= 0xFF60)) bad.Add(x.text); if (x is LatinText l && (!l.Fits || l.Drawn < 12 || l.Drawn < l.fontSize * .55f)) bad.Add("太小 " + l.Drawn + "/" + l.fontSize + "：" + l.text); } }
+            var tag = (LatinText)t.GetComponentsInChildren<Transform>(true).First(x => x.name == "Mark").GetComponentInChildren<Text>(true); foreach (var p in AnimalCatalog.All) { tag.text = Lang.F("轮到 {0}", p.DisplayName); if (!tag.Fits || tag.Mode != LatinText.Rows.One || tag.Drawn < 15) bad.Add("头顶牌子 " + tag.Drawn + "：" + tag.text); }   // 下面有小三角挡着，只能写一行
             Assert.Greater(seen.Count, 30, "没怎么打起来"); CollectionAssert.IsEmpty(bad);
         }
         bool Seen(string name) => d.GetComponentsInChildren<Transform>(true).First(q => q.name == name).gameObject.activeInHierarchy;
@@ -181,7 +182,8 @@ namespace Paws.Tests.App
         {
             Sit(seats, 0, 11, true); int guard = 0; var backs = new HashSet<string>(); while (G.Phase != RoundPhase.Over && guard++ < 60 * 60 * 12) { if (G.Phase == RoundPhase.Roles && G.SlotOf(0) < 0) G.TakeAnyRole(0); if (d.MyTurn && G.Clock > .8f && !d.Paused) { var m = H(0).Model; var c = m.Hand.FirstOrDefault(x => G.Fits(0, x)); if (c != null) m.PlayNow(c, m.Now); else G.Draw(0); } if (d.View.Trick.Choosing) G.Choose(0, 1); if (d.View.Trick.Picking) G.Pick(0, G.Hands(G.Trick.From).Hand[0].Id); Frame(); }
             Assert.AreEqual(RoundPhase.Over, G.Phase); int all = t.Pile.Count + t.Hands.Sum(h => ((HandsController)h).Model.Total); Assert.AreEqual(90, all); Wait(.6f); Assert.IsTrue(Seen("Ribbon")); Assert.AreEqual(G.Table.Count, t.Table.PlayPile.childCount, "打出的牌都在桌上"); Assert.IsNull(result); foreach (Transform c in t.Table.PlayPile) Assert.Less(c.localPosition.y * t.Table.PlayPile.localScale.y, .045f, "弃牌堆不会太厚");
-            Wait(1); Tap(Key.Space); Assert.IsNotNull(result, "按一下就去结算"); Assert.AreEqual(G.Winner == 0, result.Won); Assert.IsNotEmpty(result.Winner);
+            Assert.IsTrue(Seen("Party"), "写着自由活动还有几秒"); act = false; d.AutoPlay = false; foreach (HandsController h in t.Hands) h.AutoPerform = false; Wait(1.4f); Tap(Key.Space); Assert.IsNull(result, "不能一按就走");
+            InputSystem.QueueStateEvent(kb, new KeyboardState(Key.W)); Wait(.8f); Assert.IsTrue(H(0).Model.IsSmoking, "自由活动时照样能抽烟"); InputSystem.QueueStateEvent(kb, new KeyboardState()); Wait(1.6f); Assert.IsNull(result, "还没到 5 秒"); Wait(.8f); Assert.IsNotNull(result, "5 秒到，自动去结算"); Assert.AreEqual(G.Winner == 0, result.Won); Assert.IsNotEmpty(result.Winner);
         }
     }
 }

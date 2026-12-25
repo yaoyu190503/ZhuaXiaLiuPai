@@ -15,7 +15,7 @@ namespace Paws.Flow
     /// <summary>运行时的壳：画布、键盘、换场景、分辨率和画质。换场景时不销毁。</summary>
     public sealed class FlowRunner : MonoBehaviour
     {
-        static FlowRunner self; FlowApp app; Camera bootCamera; bool typing, freed, restore, wasVisible; CursorLockMode wasLocked;
+        static FlowRunner self; FlowApp app; Camera bootCamera; FlowInput ime; bool typing, freed, restore, wasVisible; CursorLockMode wasLocked;
 
         public static FlowApp Ensure()
         {
@@ -27,7 +27,7 @@ namespace Paws.Flow
         {
             var c = MakeCanvas(transform); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 100;
             var s = c.gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(FlowStyle.W, FlowStyle.H); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); var ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
+            var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
             // 启动场景里没有镜头，这里放一个只负责清屏
             bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
             app = new FlowApp(c, new FlowStore(SaveFolder()) { FirstLanguage = SystemLanguage(), OnlyLanguage = OnlyLanguage() }, MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
@@ -62,10 +62,16 @@ namespace Paws.Flow
         string SaveFolder()
         {
 #if DEVELOPMENT_BUILD
-            string test = FlowSelfTest.Folder(); if (test != null) { gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
+            string test = FlowSelfTest.Folder(); if (test != null)
+            {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if (System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-ime")) gameObject.AddComponent<ImeSelfTest>().Out = test; else
+#endif
+                gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
 #endif
 #if DEVELOPMENT_BUILD
-            { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-netSelfTest"); if (i >= 0 && i + 1 < a.Length) return System.IO.Path.Combine(a[i + 1], "save"); }
+            // 自动检查一律用自己的临时存档：玩家自己的设置和名字，检查时既不读也不改
+            { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.FindIndex(a, x => x.EndsWith("SelfTest") || x.EndsWith("Smoke") || x == "-worldCheck"); if (i >= 0 && i + 1 < a.Length) return System.IO.Path.Combine(a[i + 1], "save"); }
 #endif
             return Application.persistentDataPath;
         }
@@ -89,7 +95,7 @@ namespace Paws.Flow
                 if (k.escapeKey.wasPressedThisFrame) { if (now || typing) { if (ev != null) ev.SetSelectedGameObject(null); } else app.Escape(); }
             }
             if (m != null && (m.leftButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 9)) PawsButton.SetKeyboardMode(false);
-            typing = now; app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null);
+            typing = now; ime.Want(now); app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null);
         }
 
         /// <summary>菜单只画到每秒 60 帧左右，省电也安静；牌桌上不限制。</summary>
@@ -129,13 +135,22 @@ namespace Paws.Flow
     /// <summary>把中文输入法接到新的输入系统上。旧输入已关闭，uGUI 默认的那套会报错。</summary>
     public sealed class FlowInput : BaseInput
     {
-        string composing = ""; IMECompositionMode mode = IMECompositionMode.Auto; Vector2 cursor; Keyboard bound;
+        string composing = ""; bool on, placed; Vector2 cursor; Keyboard bound;
         void OnIme(IMECompositionString s) => composing = s.ToString();
         void Update() { if (bound == Keyboard.current) return; if (bound != null) bound.onIMECompositionChange -= OnIme; bound = Keyboard.current; if (bound != null) bound.onIMECompositionChange += OnIme; }
         protected override void OnDisable() { if (bound != null) bound.onIMECompositionChange -= OnIme; bound = null; base.OnDisable(); }
         public override string compositionString => composing;
-        public override IMECompositionMode imeCompositionMode { get => mode; set { mode = value; if (value != IMECompositionMode.On) composing = ""; Keyboard.current?.SetIMEEnabled(value == IMECompositionMode.On); } }
-        public override Vector2 compositionCursorPos { get => cursor; set { cursor = value; Keyboard.current?.SetIMECursorPosition(value); } }
+        /// <summary>输入框自己只在点进去那一下说一次，窗口没在最前面时会落空，所以不听它的，听 Want。</summary>
+        public override IMECompositionMode imeCompositionMode { get => on ? IMECompositionMode.On : IMECompositionMode.Off; set { } }
+        /// <summary>每帧说一次现在是不是在打字。在打字就接上中文输入法，不在就断开，免得牌桌上按 W A S D 冒出拼音候选框。</summary>
+        public void Want(bool typing)
+        {
+            if (typing != on) { on = typing; placed = false; composing = ""; Keyboard.current?.SetIMEEnabled(on); UnityEngine.Input.imeCompositionMode = on ? IMECompositionMode.On : IMECompositionMode.Off; }
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            WindowsIme.Set(on); if (on && !placed) { placed = true; WindowsIme.Put(cursor); }
+#endif
+        }
+        public override Vector2 compositionCursorPos { get => cursor; set { cursor = value; Keyboard.current?.SetIMECursorPosition(value); placed = false; } }
         public override bool mousePresent => Mouse.current != null;
         public override Vector2 mousePosition => Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
     }

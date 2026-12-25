@@ -57,7 +57,7 @@ namespace Paws.App
             Sheriff = SheriffDirector.Create(transform, Table, session, Hands, Cam, Pile);
             Punches = PunchDirector.Create(transform, session, Hands, Cam, Sheriff);
             if (session.FullRound) Round = RoundDirector.Create(transform, Table, session, Hands, Cam, Pile, PileView, Sheriff, Finish); Net = NetTable.Create(transform, session, Hands, Cam, Sheriff, Round, Finish);
-            Voice = VoiceTable.Create(transform, session, Rigs, players, Cam, PawsFactories.Voice);
+            Voice = VoiceTable.Create(transform, session, Rigs, players, Cam, PawsFactories.Voice, Sheriff != null ? s => s == session.LocalSeat ? players.First(p => p.Seat == s).Name : Sheriff.ShortOf(s) : (System.Func<int, string>)null); if (Round != null && Voice.Rows != null) Round.View.TalkBottom = () => Voice.Rows.Bottom;
         }
 
         void Finish() => TableSession.Finished?.Invoke(Result());

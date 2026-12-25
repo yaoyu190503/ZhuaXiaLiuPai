@@ -127,6 +127,8 @@ namespace Paws.Flow.Editor
         {
             string dir = Path.Combine(Path.GetTempPath(), "paws_flow_shots"); Directory.CreateDirectory(dir); File.WriteAllText(a.Store.ProfilePath, "{ 坏掉了"); a.BootReady(); Directory.Delete(dir, true);
         });
+        [PawsShot("flow_15_cards")] static Camera Cards() => Make(a => a.Show(new CardsPage(() => { })));
+        [PawsShot("flow_15_cards_bigtext")] static Camera CardsB() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new CardsPage(() => { })); });
         [PawsShot("flow_15_rules")] static Camera Rules() => Make(a => a.Show(new RulesPage(() => { })));
         [PawsShot("flow_15_help")] static Camera S16() => Make(a => a.Show(new HelpPage(() => { })));
         [PawsShot("flow_15_help_bigtext")] static Camera S16B() => Make(a => { GameSettings.Current.TextSize = 2; a.Show(new HelpPage(() => { })); });

@@ -172,5 +172,22 @@ namespace Paws.Tests.Flow
         }
 
         [Test] public void Settings_SurviveRelaunch() { GameSettings.Current.TextSize = 2; GameSettings.Current.Smoke = .25f; GameSettings.Current.Width = 1920; GameSettings.Current.Height = 1080; app.SaveSettings(); GameSettings.Current = new GameSettings(); Open(); Assert.AreEqual(2, GameSettings.Current.TextSize); Assert.AreEqual(.25f, GameSettings.Current.Smoke); Assert.AreEqual(1920, GameSettings.Current.Width); }
+
+        /// <summary>初始界面的玩法介绍：三页随便切，从哪来回哪去，张数和真牌堆一样。</summary>
+        [Test] public void Guide_FromMenu_ThreeTabs()
+        {
+            FirstRun("阿珍"); Click("Btn_玩法介绍"); At<CardsPage>(); var deck = CardCatalog.BuildDeck(); foreach (CardKind k in System.Enum.GetValues(typeof(CardKind)))
+            {
+                int n = deck.Count(c => c.Face.Kind == k); var box = app.PageLayer.GetComponentsInChildren<RectTransform>().FirstOrDefault(x => x.name == "Kind_" + k); Assert.IsNotNull(box, "少了 " + k); var says = box.GetComponentsInChildren<Text>().Select(x => x.text).ToList(); CollectionAssert.Contains(says, n + " 张"); CollectionAssert.Contains(says, CardCatalog.KindName(k)); Assert.AreEqual(3, box.GetComponentsInChildren<RectTransform>().Count(x => x.name == "Dot"), "三条说明"); Assert.IsNotNull(box.GetComponentInChildren<RawImage>()?.texture, "有牌面图");
+                var edge = new Vector3[4]; box.GetWorldCorners(edge); foreach (var x in box.GetComponentsInChildren<Text>()) { var at = x.transform.TransformPoint(new Vector3(0, x.rectTransform.rect.yMax - x.preferredHeight, 0)); Assert.Greater(at.y, edge[0].y, "写出格子了：" + x.text); }
+            }
+            Click("GuideKeys"); At<HelpPage>(); Click("GuideRules"); At<RulesPage>(); Click("GuideCards"); At<CardsPage>(); app.Escape(); At<MenuPage>(); Assert.IsFalse(app.DialogOpen);
+            Click("Btn_练习"); Click("Btn_怎么操作"); At<HelpPage>(); Click("GuideCards"); At<CardsPage>(); Click("GuideRules"); app.Escape(); At<MenuPage>(); Assert.IsTrue(app.DialogOpen, "从练习弹窗来的，回练习弹窗");
+        }
+        /// <summary>输入框的竖条会排到文字那一层的最底下，所以那一层不能有别的底板挡着。</summary>
+        [Test] public void Input_CaretIsNotCovered()
+        {
+            FirstRun("阿珍"); foreach (string go in new[] { "Btn_个人资料", "Dress" }) { Click(go); var f = app.PageLayer.GetComponentInChildren<InputField>(); var layer = f.textComponent.transform.parent; Assert.AreNotSame(f.transform, layer, "文字要单独一层"); foreach (Transform x in layer) Assert.IsNull(x.GetComponent<Shape>(), "这一层里不能有底板 " + x.name); Assert.Greater(layer.GetSiblingIndex(), 0, "文字层在底板上面"); Assert.Greater(f.caretWidth, 2); Assert.Greater(f.caretColor.a, .9f); }
+        }
     }
 }

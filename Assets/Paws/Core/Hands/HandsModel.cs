@@ -86,7 +86,9 @@ namespace Paws.Core
         public Func<CardItem, string> Rule;
         /// <summary>现在能不能藏牌。警长不能。没接就是都能。</summary>
         public Func<bool> MayHide;
-        public bool CanHide => MayHide == null || MayHide();
+        public bool CanHide => !Ended && (MayHide == null || MayHide());
+        /// <summary>这一局打完了：牌都不能再动，人随便活动。由 RoundGame 说。</summary>
+        public bool Ended;
         /// <summary>打出了一张。</summary>
         public event Action<CardItem> PlayedOut;
         /// <summary>一拳打到了哪个座位。联机对账时会把最近几步重做一遍，所以同一拳只报一次。</summary>
@@ -181,7 +183,7 @@ namespace Paws.Core
             if (IsBusy && !resume) return IsReturning ? false : No(Lang.F("先松开 {0}", Key(h.Action, h.Carry)));
             if (carry && !resume)
             {
-                if (!CanHide) return No(Lang.T("警长不能藏牌，轮到你时照常出牌")); if (Falling != null) return No(Lang.T("上一张还在往下掉"));
+                if (!CanHide) return No(Ended ? Lang.T("这一局打完了，牌不用藏了") : Lang.T("警长不能藏牌，轮到你时照常出牌")); if (Falling != null) return No(Lang.T("上一张还在往下掉"));
                 if (Selected == null) return No(Lang.F("先点一张牌，再按 {0}", Key(action, true))); if (hand.Count == 1) return No(Lang.T("末张不能藏，请把它拖到桌面打出"));
             }
             float from = resume ? Progress : 0; var card = !carry ? null : resume ? h.Card : Selected; h.Clear(); h.Action = action; h.Start = Now; h.From = from; h.Carry = carry; h.Card = card;
@@ -349,7 +351,7 @@ namespace Paws.Core
             get
             {
                 var h = Paw; if (Falling != null) return Lang.T("再等半秒"); if (IsBusy) return IsReturning ? Lang.T("正在回位") : h.Card != null ? Lang.T("按满 2 秒，松开取消") : Lang.T("松开收手");
-                return !CanHide ? Lang.T("警长不能藏牌") : Selected != null ? Lang.F("按住 S 或 D 藏{0}", Selected.Face.DisplayName) : Lang.T("按住做动作");
+                return Ended ? Lang.T("按住做动作") : !CanHide ? Lang.T("警长不能藏牌") : Selected != null ? Lang.F("按住 S 或 D 藏{0}", Selected.Face.DisplayName) : Lang.T("按住做动作");
             }
         }
 

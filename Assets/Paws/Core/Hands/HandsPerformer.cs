@@ -26,6 +26,10 @@ namespace Paws.Core
         public CardItem ToPlay;
         /// <summary>可以揍谁，没给就不揍人。</summary>
         public int[] Foes;
+        /// <summary>这一局的赢家，由 RoundBot 给。有了赢家就是自由活动，大家一直揍来揍去，赢家挨得最多。没打完是 -1。</summary>
+        public int Winner = -1;
+        /// <summary>自由活动：头一拳等多久，两拳之间歇多久，去揍赢家的机会。</summary>
+        const double RiotFirst = 1.5, RiotMin = 0.35, RiotMax = 1.5, OnWinner = 0.45;
         /// <summary>自查时打开：陪练不动手，免得镜头忽然一晃，鼠标点偏。</summary>
         public static bool Peace;
         /// <summary>被揍以后还手的机会、隔多久还手；没事自己想揍人的机会（每做完一个动作算一次）。</summary>
@@ -34,7 +38,7 @@ namespace Paws.Core
         public const double PullSeconds = 0.42;
 
         readonly HandsModel model; readonly Random random;
-        double next, refill = -1, grudgeAt; int grudge = -1; HandAction holding; bool carrying;
+        double next, refill = -1, grudgeAt, riotAt = -1; int grudge = -1; HandAction holding; bool carrying;
 
         public HandsPerformer(HandsModel m, int seed) { model = m; random = new Random(seed); next = m.Now + Range(0.3, IdleMax); }
         double Range(double a, double b) => a + (b - a) * random.NextDouble();
@@ -48,6 +52,11 @@ namespace Paws.Core
             if (model.Frozen) { holding = HandAction.None; next = now + Range(ThawMin, ThawMax); return; }
             if (ToPlay != null) { PlayOut(now); return; }
             if (model.Dragging) model.EndTouch(false, now);   // 刚抽出来，却被别人抢先贴了：放回去
+            if (Winner >= 0 && !Peace && Foes != null && Foes.Length > 0)
+            {
+                if (riotAt < 0) riotAt = now + Range(RiotMin, RiotFirst);
+                if (grudge < 0 && now >= riotAt) { grudge = Array.IndexOf(Foes, Winner) >= 0 && random.NextDouble() < OnWinner ? Winner : Foes[random.Next(Foes.Length)]; grudgeAt = now; riotAt = now + HandTiming.PunchSeconds + Range(RiotMin, RiotMax); }
+            }
             if (grudge >= 0 && now >= grudgeAt && model.Hiding == null)
             {
                 if (holding != HandAction.None) LetGo(now); if (model.IsBusy) return; model.Punch(grudge, now); grudge = -1; next = now + Range(1.2, 1.2 + IdleMax); return;

@@ -17,7 +17,7 @@ namespace Paws.Tests.App
         const float Dt = 1f / 30; Cable net; TableScene a, b; TableResult result; int finished;
 
         [SetUp] public void Up() { PawsBootstrap.Register(); finished = 0; TableSession.Finished = r => { result = r; finished++; }; }
-        [TearDown] public void Down() { TableSession.Finished = null; foreach (var t in new[] { a, b }) if (t != null) Object.DestroyImmediate(t.gameObject); }
+        [TearDown] public void Down() { HandsPerformer.Peace = false; TableSession.Finished = null; foreach (var t in new[] { a, b }) if (t != null) Object.DestroyImmediate(t.gameObject); }
 
         void Sit(int seats, int guest, double lag = .05)
         {
@@ -64,6 +64,16 @@ namespace Paws.Tests.App
             void Hit(TableScene from, int me, int to) { for (int i = 0; i < 120 && !H(from, me).Model.Punch(to, H(from, me).Model.Now); i++) Frame(); Assert.IsTrue(H(from, me).Model.Paw.Punching); }
             foreach (var x in new[] { a, b }) foreach (HandsController h in x.Hands) if (h.Performer != null) h.AutoPerform = false; Wait(1.5f); int ha = a.Punches.Hits, hb = b.Punches.Hits; Hit(b, 1, 0); Wait(.9f); Assert.AreEqual(ha + 1, a.Punches.Hits); Assert.AreEqual(hb + 1, b.Punches.Hits, "对账重做也只算一拳"); Assert.Greater(Blue(a, 0), 1.5f); Assert.Greater(Blue(b, 0), 1.5f);
             Hit(a, 0, 1); Wait(.9f); Assert.AreEqual(ha + 2, a.Punches.Hits); Assert.AreEqual(hb + 2, b.Punches.Hits); Assert.Greater(Blue(b, 1), 1.5f); Wait(3.2f); foreach (var x in new[] { a, b }) for (int s = 0; s < 4; s++) Assert.AreEqual(0, Blue(x, s)); Assert.AreEqual(H(a, 1).Model.Hand.Count, H(b, 1).Model.Hand.Count);
+        }
+        /// <summary>打完以后的 5 秒，两台电脑上都能互相揍，牌还是一样，到时间一起去结算。</summary>
+        [Test] public void Party_BothCanPunch_ThenBothLeave([Values(.04, .12)] double lag)
+        {
+            Sit(4, 1, lag); Open(); HandsPerformer.Peace = true; var g = a.Round.Game; CardItem Mine() => H(a, 0).Model.Hand.FirstOrDefault(c => c.Face.Kind == CardKind.Normal && g.Fits(0, c));
+            for (int i = 0; i < 12000 && !(g.Turn == 0 && g.CanPlay(0) && !a.Round.Paused && g.Clock > .8f && Mine() != null && !H(a, 0).Model.Frozen); i++) { if (g.Turn == 0 && g.Clock > 1) PlayMyTurn(a); PlayMyTurn(b); Frame(); }
+            Assert.AreEqual(0, g.Turn); var last = Mine(); foreach (int id in H(a, 0).Model.Hand.Where(c => c != last).Select(c => c.Id).ToList()) foreach (var x in new[] { a, b }) { var c = H(x, 0).Model.Hand.First(q => q.Id == id); Assert.IsTrue(H(x, 0).Model.Give(c)); H(x, 2).Model.Receive(c); }
+            Assert.IsTrue(H(a, 0).Model.PlayNow(last, H(a, 0).Model.Now)); Wait(.5f); Assert.AreEqual(RoundPhase.Over, a.Round.Game.Phase); Assert.AreEqual(RoundPhase.Over, b.Round.Game.Phase); Assert.AreEqual(0, b.Round.Game.Winner); Assert.IsFalse(H(b, 1).Model.CanHide);
+            int ha = a.Punches.Hits, hb = b.Punches.Hits; Assert.IsTrue(H(b, 1).Model.Punch(0, H(b, 1).Model.Now), "客人能揍赢家"); Wait(.9f); Assert.AreEqual(ha + 1, a.Punches.Hits); Assert.AreEqual(hb + 1, b.Punches.Hits); Assert.IsTrue(H(a, 0).Model.Punch(1, H(a, 0).Model.Now), "赢家能揍回来"); Wait(.9f); Assert.AreEqual(ha + 2, a.Punches.Hits); Assert.AreEqual(hb + 2, b.Punches.Hits);
+            foreach (int s in g.Seats) Assert.AreEqual(H(a, s).Model.Hand.Count, H(b, s).Model.Hand.Count); Assert.AreEqual(0, finished); Wait(3.4f); Assert.AreEqual(2, finished, "两边都去结算了");
         }
         [Test] public void MenuOpen_DoesNotStopTheTable() { Sit(4, 1); Open(); b.Round.InputBlocked = b.Sheriff.InputBlocked = a.Round.InputBlocked = a.Sheriff.InputBlocked = true; int turns = b.Round.Game.Turns; Wait(45); Assert.Greater(b.Round.Game.Turns, turns + 1); }
         [Test] public void FriendLeaves_BotPlays() { Sit(4, 1); Open(); Object.DestroyImmediate(b.gameObject); b = null; net.Host.Go(1); Assert.IsNotNull(H(a, 1).Performer); int turns = a.Round.Game.Turns; Wait(60, () => PlayMyTurn(a)); Assert.Greater(a.Round.Game.Turns, turns + 6); }

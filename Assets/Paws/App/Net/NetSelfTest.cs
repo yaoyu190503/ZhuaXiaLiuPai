@@ -148,6 +148,7 @@ namespace Paws.App
             // 两边都加快打完
             Time.timeScale = 4; for (float t = 0; t < 130 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
             if (!host) { var leaked = T.Hands.Where(h => h.Setup.Seat != Me).SelectMany(h => M(h.Setup.Seat).Hand).Where(c => c.Known && !fair.Contains(c.Id)).Select(c => c.Id + ":" + c.Face.ArtName).ToArray(); Expect("除了亮出来过的 " + fair.Count + " 张，认不出别人手里的牌 " + string.Join(",", leaked), leaked.Length == 0); }
+            { int hits = T.Punches.Hits, foe = host ? 1 : 0; bool swung = false; for (float t = 0; !swung && t < 2.5f && app.Page == null; t += Time.unscaledDeltaTime) { swung = M(Me).Punch(foe, M(Me).Now); yield return null; } Expect("打完了还能揍对方", swung); yield return Until("两边的拳头都看得到", () => T == null || T.Punches.Hits >= hits + 2, 3); yield return Shot("打完互揍"); }
             yield return Until("去结算", () => app.Page is ResultPage, 20); yield return Shot("结算"); yield return Click("Btn_" + Lang.T("再来一局")); yield return Until("回到候场", () => app.Page is LobbyPage && app.Rooms.Room.Phase == RoomPhase.Lobby, 15); yield return Shot("又在候场");
 
             // 第二局：房主中途走掉

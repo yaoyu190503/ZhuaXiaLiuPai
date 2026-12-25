@@ -262,5 +262,30 @@ namespace Paws.Tests
             while (!did && guard++ < 60) { int s = d.G.Turn; var c = d.Hands[s].Hand.FirstOrDefault(x => d.G.Fits(s, x)); if (c != null) { if (d.Hands[s].Hand.Count == 1) break; d.Drag(s, c); } else d.G.Draw(s); }
             Assert.IsTrue(did); Assert.AreEqual(1, d.G.Table.Count, "最上面那张留在桌上"); Assert.AreEqual(90 - gone, d.Cards, "一张不多一张不少"); Assert.IsFalse(d.Pile.Cards.Any(c => d.Hands.Values.Any(h => h.Hand.Contains(c) || h.Played.Contains(c) || h.Hidden.Contains(c))));
         }
+
+        /// <summary>打完以后 5 秒自由活动：手能动、能揍人，牌一张都不能动，到时间才算完。</summary>
+        [Test] public void Party_HandsFree_CardsLocked_FiveSeconds()
+        {
+            for (int seed = 0; ; seed++)
+            {
+                var d = new Desk(4, seed); d.Open(); int s = d.G.Turn, o = d.G.After(s); var c = d.Hands[s].Hand.FirstOrDefault(x => x.Face.Kind == CardKind.Normal); if (c == null) continue; d.Keep(s, c); var h = d.Hands[o]; h.BeginTouch(h.Hand[0].Id, d.Now); h.EndTouch(false, d.Now); Assert.IsTrue(h.Press(HandAction.Smoke, true, d.Now), "别人正藏着牌"); var mid = h.Hiding; Assert.IsNotNull(mid);
+                Assert.IsTrue(d.Hands[s].PlayNow(c, d.Now)); Assert.AreEqual(RoundPhase.Over, d.G.Phase); Assert.IsFalse(d.G.Closed); Assert.AreEqual(90, d.Cards); Assert.IsTrue(d.Hands.Values.All(x => !x.Frozen && !x.CanHide)); h.Release(HandAction.Smoke, true, d.Now);
+                void Go(float sec) { for (float t = 0; t < sec; t += Dt) { d.Now += Dt; d.Sheriff.Step(Dt); d.G.Step(Dt); foreach (var x in d.Hands.Values) x.Step(d.Now); } }
+                Go(.9f); Assert.IsNull(h.Hiding); CollectionAssert.Contains(h.Hand, mid, "藏到一半的牌回手里"); Assert.AreEqual(0, h.Hidden.Count); int had = h.Hand.Count, table = d.G.Table.Count; Assert.IsFalse(h.Press(HandAction.TouchChin, true, d.Now), "不能再藏牌"); foreach (var x in h.Hand.ToList()) { if (h.BeginTouch(x.Id, d.Now)) { h.BeginDrag(d.Now); h.EndTouch(true, d.Now); } } Assert.IsFalse(d.G.Draw(o)); Assert.AreEqual(had, h.Hand.Count, "牌不能动"); Assert.AreEqual(table, d.G.Table.Count); Assert.IsFalse(d.Sheriff.Blow(d.Sheriff.Sheriff), "不能再吹哨");
+                Go(.5f); Assert.IsTrue(h.Press(HandAction.Smoke, false, d.Now), "能抽烟"); Go(1); Assert.IsTrue(h.IsSmoking); h.Release(HandAction.Smoke, false, d.Now); Go(.6f); Assert.IsTrue(h.Punch(s, d.Now), "能揍人"); Assert.IsTrue(d.Hands[s].Punch(o, d.Now), "赢家也能揍回来"); Go(.9f); Assert.IsFalse(d.G.Closed, "还没到 5 秒"); Go(1.2f); Assert.IsTrue(d.G.Closed); Assert.AreEqual(90, d.Cards); return;
+            }
+        }
+        [TearDown] public void Calm() => HandsPerformer.Peace = false;
+        /// <summary>陪练会趁机起哄，赢家挨得最多；关掉的话就老实坐着。</summary>
+        [Test] public void Party_BotsBrawl_WinnerGetsMost([Values(4, 6)] int seats)
+        {
+            var got = new int[seats]; int onWinner = 0, all = 0, games = 0; for (int seed = 1; seed <= 12; seed++)
+            {
+                var d = new Desk(seats, seed, true); for (int i = 0; i < 900 && d.G.Phase != RoundPhase.Over; i++) d.Run(1); if (d.G.Phase != RoundPhase.Over) continue; games++; foreach (var p in d.Performers) p.Value.Foes = d.G.Seats.Where(x => x != p.Key).ToArray(); HandsPerformer.Peace = seed == 12; int now = 0; var was = d.Hands.ToDictionary(h => h.Key, h => h.Value.Paw.Punching); int cards = d.Cards, table = d.G.Table.Count;
+                for (float t = 0; !d.G.Closed; t += Dt) { Assert.Less(t, 5.2f); d.Now += Dt; foreach (var b in d.Bots) b.Value.Tick(Dt, b.Key == d.Sheriff.Sheriff); d.G.Step(Dt); foreach (var h in d.Hands) { d.Performers[h.Key].Tick(d.Now); bool p = h.Value.Paw.Punching; if (p && !was[h.Key]) { now++; if (h.Value.Paw.Target == d.G.Winner) onWinner++; } was[h.Key] = p; } }
+                Assert.AreEqual(cards, d.Cards); Assert.AreEqual(table, d.G.Table.Count, "自由活动时没人动牌"); if (seed == 12) Assert.AreEqual(0, now, "关掉就不动手"); else { Assert.Greater(now, seats, "要闹起来"); all += now; }
+            }
+            HandsPerformer.Peace = false; Assert.Greater(games, 9); UnityEngine.Debug.Log($"{seats} 人 {games} 局打了 {all} 拳，{onWinner} 拳打赢家"); Assert.Greater(onWinner / (float)all, 1.3f / (seats - 1), "赢家挨得最多");
+        }
     }
 }

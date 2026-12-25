@@ -71,5 +71,15 @@ namespace Paws.Tests.App
             foreach (var f in Talk(2.5f)) { foreach (int seat in new[] { who, me, 77 }) { var p = new byte[VoiceCodec.Size]; c.Encode(f, seat, n, p); if (seat == who) v.Receive(p, p.Length); else v.Receive(p, p.Length); } n++; for (int i = 0; i < ear.Length; i++) ear[i] = 1; v.Speakers[who].Mix(ear, 2); sound |= ear.Any(x => Mathf.Abs(x) > .1f); v.Speakers[who].Move(); foreach (var m in t.GetComponentsInChildren<Paws.Characters.MouthLife>(true)) m.Advance(.02f); float now = v.Speakers[who].Mouth.Open; most = Mathf.Max(most, now); if (open ? now < .25f : now > .5f) { open = !open; swings++; } }
             Assert.IsTrue(sound); Assert.Greater(most, .6f, "嘴没张开"); Assert.GreaterOrEqual(swings, 12, "要一张一合，不能一直张着"); foreach (var s in v.Speakers.Where(s => s.Key != who)) Assert.AreEqual(0, s.Value.Mouth.Open, "别人的嘴不该动");
         }
+
+        /// <summary>右上角：谁说话出谁的头像，自己那行顶替麦克风小牌，几个人往下排，停一会儿收起来，往上补位。</summary>
+        [Test] public void Corner_ShowsWhoIsTalking([Values(4, 6)] int seats)
+        {
+            PawsBootstrap.Register(); t = new GameObject("Table").AddComponent<TableScene>(); t.Build(TableSession.Default(seats, 2)); var r = t.Voice.Rows; Assert.IsNotNull(r); RectTransform Box(int s) => t.GetComponentsInChildren<RectTransform>(true).First(x => x.name == "Talk" + s); void Go(float sec, params int[] who) { for (float q = 0; q < sec; q += .02f) { for (int s = 0; s < seats; s++) r.Say(s, who.Contains(s), .8f, .02f); r.Refresh(.02f); } }
+            GameObject Tag() => t.GetComponentsInChildren<RectTransform>(true).First(x => x.name == "Voice" && x.parent.name == "VoiceHud").gameObject; Go(.5f); CollectionAssert.IsEmpty(r.Seats); Assert.AreEqual(0, r.Bottom); for (int s = 0; s < seats; s++) { Assert.IsFalse(Box(s).gameObject.activeSelf); Assert.Greater(Box(s).Find("Face").childCount, 0, "有头像"); }
+            Go(.4f, 1); CollectionAssert.AreEqual(new[] { 1 }, r.Seats); Assert.IsFalse(r.Mine); Assert.IsTrue(Box(1).gameObject.activeSelf); Assert.Greater(Box(1).GetComponentsInChildren<RectTransform>().Where(x => x.name == "Bar").Max(x => x.localScale.y), .6f, "语音条跟着声音走"); float top = Box(1).anchoredPosition.y;
+            Go(.4f, 1, 3); CollectionAssert.AreEqual(new[] { 1, 3 }, r.Seats); Assert.Less(Box(3).anchoredPosition.y, top - 40, "后开口的排在下面"); Go(.4f, 1, 2, 3); CollectionAssert.AreEqual(new[] { 2, 1, 3 }, r.Seats, "自己在最上面"); Assert.IsTrue(r.Mine); t.Voice.Advance(0); Assert.IsFalse(Tag().activeSelf, "自己说话时头像顶替麦克风小牌"); Assert.AreEqual(top, Box(1).anchoredPosition.y, .5f);
+            Go(.8f, 3); CollectionAssert.AreEqual(new[] { 2, 1, 3 }, r.Seats, "换口气不会马上收"); Go(1, 3); CollectionAssert.AreEqual(new[] { 3 }, r.Seats, "停久了收起来"); Assert.AreEqual(top, Box(3).anchoredPosition.y, .5f, "往上补位"); t.Voice.Advance(0); Assert.IsTrue(Tag().activeSelf); Go(2); CollectionAssert.IsEmpty(r.Seats);
+        }
     }
 }

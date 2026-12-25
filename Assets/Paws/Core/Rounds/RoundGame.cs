@@ -13,6 +13,8 @@ namespace Paws.Core
         public const float RevealSeconds = 2.8f, DealSeconds = 2.0f;
         /// <summary>一个回合最多想多久，到时间替他出一张能出的，没有就摸一张。计划书暂定 18 秒。</summary>
         public const float TurnSeconds = 18f;
+        /// <summary>有人赢了以后，自由活动多久再去结算。制作人 2026-12-25 定的 5 秒。</summary>
+        public const float PartySeconds = 5f;
     }
 
     public enum RoundPhase
@@ -29,6 +31,7 @@ namespace Paws.Core
     /// 几个人就有几张身份牌，其中一张警长，每人抽一张；抽到警长的先出，然后顺时针轮。
     /// 下一张的数字要和桌上那张挨着：2 后面接 1 或 3。1 和 5 也算挨着（计划书的规则）。
     /// 没有能接的就从牌堆摸一张，轮到下一位。先出完手牌的人赢，这一局结束。
+    /// 有人赢了以后还有 5 秒自由活动：牌不能动了，揍人、抽烟、摸下巴随便，然后去结算。
     /// 警徽会因为抓人换主人，出牌的顺序不变。
     /// 打出响铃牌，所有人抢按空格，最后按的多摸 1 张，然后才轮到下一位，见 BellRace。
     /// 打出加单，其他人按座次每人摸 1 张。打出抽牌，选一个人，让他从自己手里抽走 1 张；抽走的正好是最后一张，也算出完了。见 CardTrick。
@@ -58,7 +61,9 @@ namespace Paws.Core
         /// <summary>这一步还剩多少，1 到 0。</summary>
         public float Left => Math.Max(0, 1 - clock / Length);
         public float Clock => clock;
-        float Length => Phase == RoundPhase.Roles ? RoundTiming.RoleSeconds : Phase == RoundPhase.Reveal ? RoundTiming.RevealSeconds : Phase == RoundPhase.Deal ? RoundTiming.DealSeconds : Phase == RoundPhase.Play ? RoundTiming.TurnSeconds : float.MaxValue;
+        float Length => Phase == RoundPhase.Roles ? RoundTiming.RoleSeconds : Phase == RoundPhase.Reveal ? RoundTiming.RevealSeconds : Phase == RoundPhase.Deal ? RoundTiming.DealSeconds : Phase == RoundPhase.Play ? RoundTiming.TurnSeconds : RoundTiming.PartySeconds;
+        /// <summary>打完了，自由活动的时间也到了，该去结算。</summary>
+        public bool Closed => Phase == RoundPhase.Over && clock >= RoundTiming.PartySeconds;
         /// <summary>座位号，从小到大就是顺时针。</summary>
         public IReadOnlyList<int> Seats => order;
         /// <summary>桌上的弃牌，最后一张在最上面。</summary>
@@ -155,7 +160,7 @@ namespace Paws.Core
         /// <summary>现在为什么不能摸牌，能摸就是 null。</summary>
         public string WhyNotDraw(int seat)
         {
-            if (Phase != RoundPhase.Play) return Lang.T("还没开始出牌"); if (Busy != null) return Busy; if (seat != Turn) return Lang.T("还没轮到你"); if (hands[seat].Frozen) return Lang.T("先等警长指完");
+            if (Phase == RoundPhase.Over) return Lang.T("这一局已经打完了"); if (Phase != RoundPhase.Play) return Lang.T("还没开始出牌"); if (Busy != null) return Busy; if (seat != Turn) return Lang.T("还没轮到你"); if (hands[seat].Frozen) return Lang.T("先等警长指完");
             return CanPlay(seat) ? Lang.T("手里有能出的牌，先出一张") : null;
         }
         /// <summary>没有能接的，摸一张，轮到下一位。刚摸的这张要等下次轮到自己才能打。</summary>
@@ -231,8 +236,9 @@ namespace Paws.Core
         void Still() { foreach (var h in hands.Values) h.Freeze(h.Now); }
         void Win(int seat)
         {
-            Winner = seat; Turn = -1; foreach (var h in hands.Values) h.Freeze(h.Now); Go(RoundPhase.Over);
+            Winner = seat; Turn = -1; foreach (var h in hands.Values) { h.Freeze(h.Now); h.Thaw(); } End(); Go(RoundPhase.Over);   // 夹着的、拖着的牌先回手里，然后放开手，让大家闹一会儿
         }
+        void End() { foreach (var h in hands.Values) h.Ended = true; }
 
         void Next(bool played)
         {
@@ -245,7 +251,7 @@ namespace Paws.Core
         /// <summary>警长吹哨到判完、菜单打开时不要调用，回合的时间就停住了。</summary>
         public void Step(float dt)
         {
-            if (Phase == RoundPhase.Over || held) return; if (Bell.On) { if (Bell.Step(dt, !Follows)) { foreach (var h in hands.Values) h.Thaw(); Next(true); } return; } if (Trick.On) { StepTrick(dt); return; } clock += dt; if (clock < Length || Follows) return;
+            if (held) return; if (Phase == RoundPhase.Over) { clock += dt; return; } if (Bell.On) { if (Bell.Step(dt, !Follows)) { foreach (var h in hands.Values) h.Thaw(); Next(true); } return; } if (Trick.On) { StepTrick(dt); return; } clock += dt; if (clock < Length || Follows) return;
             switch (Phase)
             {
                 case RoundPhase.Roles: foreach (int s in order) if (SlotOf(s) < 0) TakeAnyRole(s); break;
@@ -278,7 +284,7 @@ namespace Paws.Core
             for (int i = 0; i < takenBy.Length; i++) if (before[i] < 0 && takenBy[i] >= 0) RoleTaken?.Invoke(takenBy[i], i);
             if (table.Count > had || (shuffled && table.Count > 0 && n == 0)) Played?.Invoke(-1, table[table.Count - 1]); if (shuffled) Reshuffled?.Invoke();
             for (int i = 0; i < n; i++) { int seat = r.Seat(); bool got = r.Bool(); Drew?.Invoke(seat, got ? DrawPile.Blank : null); }   // 先读完再通知：没人听的时候，括号里的也不会读
-            while (Phase < phase) { Phase++; Changed?.Invoke(Phase); }   // 来晚了也一步一步过，发牌之类的画面不会漏
+            while (Phase < phase) { Phase++; if (Phase == RoundPhase.Over) End(); Changed?.Invoke(Phase); }   // 来晚了也一步一步过，发牌之类的画面不会漏
             Bell.Read(r); Trick.Read(r); if (Turns != turns && Turn >= 0) TurnBegan?.Invoke(Turn);
         }
     }
@@ -310,7 +316,7 @@ namespace Paws.Core
             if (game.Phase == RoundPhase.Roles) { if (now >= roleAt && game.SlotOf(seat) < 0) game.TakeAnyRole(seat); return; }
             if (game.Bell.On) { Slap(); return; }
             if (game.Trick.On) { Trick(); return; }
-            if (game.Phase != RoundPhase.Play || game.Turn != seat) { hands.ToPlay = null; return; }
+            if (game.Phase != RoundPhase.Play || game.Turn != seat) { hands.ToPlay = null; hands.Winner = game.Winner; return; }
             if (turn != game.Turns) { turn = game.Turns; actAt = now + Range(ThinkMin, ThinkMax); }
             var m = game.Hands(seat); if (now < actAt || hands.ToPlay != null || m.Frozen || m.Hiding != null) return;   // 正藏着一张就等它藏好
             var can = m.Hand.Where(c => game.Fits(seat, c)).ToList(); if (can.Count > 0) hands.ToPlay = can[random.Next(can.Count)]; else game.Draw(seat);
