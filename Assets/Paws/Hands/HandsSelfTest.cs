@@ -61,8 +61,8 @@ namespace Paws.Hands
 
             yield return Hold(.5f, Key.D); Expect("当警长时按 D 藏不了", M.Hiding == null && !M.IsBusy && M.TopText().Contains("警长不能藏牌")); yield return Hold(.2f); M.MayHide = null;   // 后面当平民来查
             yield return Tap(Key.V); yield return Hold(1.2f, Key.D); Expect("D 夹着牌摸下巴，1.2 秒还没脱手", Cards(7, 0, 0) && M.Paw.Card == c); yield return Shot("夹着牌摸下巴_对座小窗");
-            yield return Hold(.55f, Key.D); Expect("过了 1.5 秒牌脱手往下掉", M.Falling == c && M.Paw.Card == null); yield return Shot("牌往下掉"); yield return Hold(.4f, Key.D); Expect("满 2 秒藏好", Cards(6, 1, 0) && M.Hidden[0] == c); yield return Hold(.4f); Expect("松开后手回到牌扇", !M.IsBusy);
-            yield return Click(On(M.Hand[1])); yield return Hold(.9f, Key.S); Expect("S 夹着牌抽烟", M.IsSmoking && M.Paw.Card != null); yield return Shot("夹着牌抽烟"); yield return Hold(.35f); Expect("0.9 秒就松开，牌还在手里", Cards(6, 1, 0) && M.Hiding == null);
+            yield return Hold(.55f, Key.D); Expect("过了 1.5 秒牌脱手往下掉", M.Falling == c && M.Paw.Card == null); yield return Shot("牌往下掉"); yield return Hold(.4f, Key.D); Expect("满 2 秒藏好", Cards(6, 1, 0) && M.Hidden[0] == c); yield return Hold(.7f); Expect("松开后手回到牌扇", !M.IsBusy);
+            yield return Click(On(M.Hand[1])); yield return Hold(.9f, Key.S); Expect("S 夹着牌抽烟", M.IsSmoking && M.Paw.Card != null); yield return Shot("夹着牌抽烟"); yield return Hold(.25f); Expect("0.9 秒就松开，手还在收，抓得到", Cards(6, 1, 0) && M.IsCatchable && M.IsReturning); yield return Shot("松手后收牌"); yield return Hold(.5f); Expect("过了半秒，牌放回手里", Cards(6, 1, 0) && M.Hiding == null && !M.IsBusy);
 
             yield return Hold(2.3f, Key.W); Expect("W 空手抽烟", M.IsSmoking && M.Hiding == null); yield return Shot("抽烟");
             var d = M.Hand[2]; var from = On(d); yield return Point(from, false); yield return Point(from, true); yield return Point(from + new Vector2(0, 60), true); yield return Wait(.45f); yield return Point(At(.6f, .6f), true); yield return Wait(.3f); Expect("抽着烟去拖牌，烟自己放下", M.Dragging && M.DropReady && !M.IsSmoking); yield return Shot("拖牌");
@@ -71,7 +71,7 @@ namespace Paws.Hands
 
             yield return Tap(Key.V); yield return Wait(.2f); yield return Shot("对座全屏"); yield return Tap(Key.V);
             yield return Focus();
-            yield return Hold(.7f, Key.A); yield return Hold(.1f, Key.A, Key.Escape); yield return Wait(.3f); Expect("打开菜单时手收回", !M.IsBusy && Me.InputBlocked); yield return Hold(.1f); yield return Tap(Key.Escape); yield return Wait(.2f); Expect("关上菜单又能操作", !Me.InputBlocked);
+            yield return Hold(.7f, Key.A); yield return Hold(.1f, Key.A, Key.Escape); yield return Wait(.6f); Expect("打开菜单时手收回", !M.IsBusy && Me.InputBlocked); yield return Hold(.1f); yield return Tap(Key.Escape); yield return Wait(.2f); Expect("关上菜单又能操作", !Me.InputBlocked);
 
             yield return Tap(Key.R); yield return Wait(.3f); Expect("R 重置，牌全回来", Cards(7, 0, 0)); yield return Tap(Key.F1); yield return Shot("开发面板");
             var b = Me.GetComponentsInChildren<Text>().FirstOrDefault(x => x.text == "6 人桌"); Expect("开发面板有 6 人桌按钮", b != null); if (b != null) { yield return Click(RectTransformUtility.WorldToScreenPoint(Me.Setup.Camera, b.rectTransform.position)); float t = 0; while ((Me == null || Me.Setup.Table.SeatCount != 6) && (t += Time.unscaledDeltaTime) < 15) yield return null; yield return Wait(5.5f); }
@@ -87,7 +87,7 @@ namespace Paws.Hands
             if (GetForegroundWindow() != w) { ShowWindow(w, 6); yield return Wait(.3f); ShowWindow(w, 9); SetForegroundWindow(w); yield return Wait(.6f); }
             real = GetForegroundWindow() == w; Say(real ? "切出窗口：真的最小化再还原" : "切出窗口：系统没给前台，改为给自己的窗口发同样的失焦消息");
             int hand = M.Hand.Count; var c = M.Hand[1]; yield return Click(On(c)); yield return Hold(.9f, Key.D); Expect("切出前：夹着牌摸下巴", M.Paw.Card == c);
-            Leave(w); float t = 0; while (Application.isFocused && (t += Time.unscaledDeltaTime) < 1) yield return null; yield return Wait(.4f);
+            Leave(w); float t = 0; while (Application.isFocused && (t += Time.unscaledDeltaTime) < 1) yield return null; yield return Wait(.7f);
             Expect("切出窗口：键还按着，手自动收回，牌没丢", !Application.isFocused && !M.IsBusy && M.Hiding == null && M.Hand.Count == hand && M.Hand.Contains(c));
             Back(w); yield return Hold(.5f); Expect("切回来窗口有焦点", Application.isFocused);
             var from = On(M.Hand[2]); yield return Point(from, true); yield return Point(from + new Vector2(0, 80), true); yield return Wait(.2f); bool dragging = M.Dragging; Leave(w); yield return Wait(.8f); Expect("拖着牌切出去：牌退回", dragging && !M.Dragging && M.Flight == null && M.Hand.Count == hand); Back(w); yield return Point(from, false); yield return Wait(.5f);

@@ -70,7 +70,7 @@ namespace Paws.Tests.Hands
         {
             const HandSide side = HandSide.Right; var c = Make(); c.ShowPublic(!ownView); var a = acts[act]; c.Advance(Dt); var prev = Take(c, side); float step = 0, back = 0, turn = 0, turnBack = 0, bend = 0, tableGap = 9, headGap = 9, arm = 9, reach = 0, worst = 0; Vector3 lastV = Vector3.zero;
             Assert.IsTrue(c.Model.Press(a, false, c.Model.Now));
-            for (int i = 0; i < 1000; i++)
+            for (int i = 0; i < 1060; i++)
             {
                 bool returning = i >= 900; if (i == 900) c.Model.Release(a, false, c.Model.Now); c.Advance(Dt); var s = Take(c, side); float move = Mathf.Max((s.Elbow - prev.Elbow).magnitude, (s.Wrist - prev.Wrist).magnitude), rot = Quaternion.Angle(prev.Rot, s.Rot);
                 if (returning) { back = Mathf.Max(back, move); turnBack = Mathf.Max(turnBack, rot); } else { step = Mathf.Max(step, move); turn = Mathf.Max(turn, rot); }
@@ -85,10 +85,11 @@ namespace Paws.Tests.Hands
             Assert.Less(reach, SeatMetrics.UpperArm + SeatMetrics.ForeArm, "够不着");
         }
 
-        [Test] public void EmptyAndCarrying_TakeTheSamePath([Values(0, 1)] int act)
+        [Test] public void EmptyAndCarrying_TakeTheSamePath_ThereAndBack([Values(0, 1)] int act)
         {
-            List<Snap> Run(bool carry) { var c = Make(); Select(c, 3); for (int i = 0; i < 60; i++) c.Advance(Dt); Assert.IsTrue(c.Model.Press(acts[act], carry, c.Model.Now)); var l = new List<Snap>(); for (int i = 0; i < 700; i++) { c.Advance(Dt); l.Add(Take(c, HandSide.Right)); } return l; }
-            var e = Run(false); var f = Run(true); for (int i = 0; i < e.Count; i++) { Assert.Less((e[i].Wrist - f[i].Wrist).magnitude, 1e-5f, "第 " + i + " 帧"); Assert.Less((e[i].Elbow - f[i].Elbow).magnitude, 1e-5f); Assert.Less(Quaternion.Angle(e[i].Rot, f[i].Rot), .05f); }
+            List<Snap> Run(bool carry) { var c = Make(); Select(c, 3); for (int i = 0; i < 60; i++) c.Advance(Dt); Assert.IsTrue(c.Model.Press(acts[act], carry, c.Model.Now)); var l = new List<Snap>(); for (int i = 0; i < 860; i++) { if (i == 700) c.Model.Release(acts[act], carry, c.Model.Now); c.Advance(Dt); l.Add(Take(c, HandSide.Right)); } return l; }
+            var e = Run(false); var f = Run(true); float back = 0; for (int i = 0; i < e.Count; i++) { float off = Mathf.Max((e[i].Wrist - f[i].Wrist).magnitude, (e[i].Elbow - f[i].Elbow).magnitude); if (i >= 700) { back = Mathf.Max(back, off); continue; } Assert.Less(off, 1e-5f, "第 " + i + " 帧"); Assert.Less(Quaternion.Angle(e[i].Rot, f[i].Rot), .05f); }
+            Debug.Log($"PAWS 收手时空手和带牌最多差 {back * 1000:F2} 毫米"); Assert.Less(back, .004f, "收手时也看不出来；少了一张牌，牌扇窄一点，手搭的地方会差一两毫米");
         }
 
         /// <summary>左手只管拿牌：右手抽烟、藏牌、出牌、拍桌、指人的时候，左手和牌扇一点都不动，两条胳膊也不打架。</summary>
@@ -96,7 +97,7 @@ namespace Paws.Tests.Hands
         {
             var c = Make(); Select(c, 3); for (int i = 0; i < 90; i++) c.Advance(Dt); var still = Take(c, HandSide.Left); var fan = c.Setup.Rig.Root.InverseTransformPoint(c.Fan.Root.position); float palms = 9, arms = 9;
             void Go(float s) { for (int i = 0; i < s / Dt; i++) { c.Advance(Dt); var l = Take(c, HandSide.Left); var r = Take(c, HandSide.Right); Assert.Less((l.Palm - still.Palm).magnitude, .014f, "左手动了"); Assert.Less((c.Setup.Rig.Root.InverseTransformPoint(c.Fan.Root.position) - fan).magnitude, 1e-4f, "牌扇动了"); palms = Mathf.Min(palms, (l.Palm - r.Palm).magnitude); arms = Mathf.Min(arms, SegmentGap(l.Elbow, l.Wrist, r.Elbow, r.Wrist)); } }
-            foreach (var a in acts) { c.Model.Press(a, false, c.Model.Now); Go(1.7f); c.Model.Release(a, false, c.Model.Now); Go(.4f); } c.Slap(); Go(1); c.PointAt = new Vector3(-.9f, 1.1f, .2f); Go(.5f); c.PointAt = new Vector3(.9f, 1.1f, .2f); Go(.5f); c.PointAt = null; Go(.4f); Select(c, 2); c.Model.Press(HandAction.Smoke, true, c.Model.Now); Go(2.2f); c.Model.Release(HandAction.Smoke, true, c.Model.Now); Go(.4f); Assert.AreEqual(1, c.Model.Hidden.Count); Assert.IsTrue(c.Model.PlayNow(c.Model.Hand[0], c.Model.Now)); Go(1.2f);
+            foreach (var a in acts) { c.Model.Press(a, false, c.Model.Now); Go(1.7f); c.Model.Release(a, false, c.Model.Now); Go(.6f); } c.Slap(); Go(1); c.PointAt = new Vector3(-.9f, 1.1f, .2f); Go(.5f); c.PointAt = new Vector3(.9f, 1.1f, .2f); Go(.5f); c.PointAt = null; Go(.4f); Select(c, 2); c.Model.Press(HandAction.Smoke, true, c.Model.Now); Go(2.2f); c.Model.Release(HandAction.Smoke, true, c.Model.Now); Go(.6f); Assert.AreEqual(1, c.Model.Hidden.Count); Assert.IsTrue(c.Model.PlayNow(c.Model.Hand[0], c.Model.Now)); Go(1.2f);
             Debug.Log($"PAWS 两臂 {body} 掌距 {palms * 100:F1} 小臂距 {arms * 100:F1}"); Assert.Greater(palms, .075f, "两只手撞在一起"); Assert.Greater(arms, .08f, "小臂交叉");
         }
 

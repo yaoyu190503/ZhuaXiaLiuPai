@@ -24,7 +24,7 @@ namespace Paws.Hands
             if (k != null)
             {
                 bool fresh = false; for (int i = 0; i < keys.Length; i++) { var key = k[keys[i].key]; if (key.wasReleasedThisFrame) { m.Release(keys[i].act, keys[i].carry, now); if (want == i) want = -1; } if (key.wasPressedThisFrame) { want = i; fresh = true; } }
-                if (want >= 0 && (fresh || !m.IsBusy)) Act(m, now);
+                if (want >= 0 && (fresh || !m.IsBusy)) { var key = keys[want]; Act(m, now); if (!k[key.key].isPressed) { m.Release(key.act, key.carry, now); want = -1; } }   // 按下和松开挤在同一帧里，也要算松开
                 if (k.rKey.wasPressedThisFrame) hands.ResetHands();
                 if (!hands.Setup.Online) dev.Keys(k);
             }

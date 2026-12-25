@@ -18,12 +18,14 @@ namespace Paws.Core
         public float From { get; internal set; }
         /// <summary>松手时刻。没松手是 null。</summary>
         public double? Stop { get; internal set; }
+        /// <summary>从什么时候起改成快收。只有空手要出牌、要揍人时才有。</summary>
+        public double? Rush { get; internal set; }
         /// <summary>这次动作是夹着牌开始的，也就是在藏牌。</summary>
         public bool Carry { get; internal set; }
         /// <summary>夹在手里的牌。脱手以后是 null。</summary>
         public CardItem Card { get; internal set; }
         internal HandState() { }
-        internal void Clear() { Action = HandAction.None; Playing = Carry = false; Target = -1; Start = 0; From = 0; Stop = null; Card = null; }
+        internal void Clear() { Action = HandAction.None; Playing = Carry = false; Target = -1; Start = 0; From = 0; Stop = Rush = null; Card = null; }
     }
 
     public enum HandOpKind { Press, Release, Cancel, Touch, Drag, End, Punch }
@@ -151,15 +153,19 @@ namespace Paws.Core
 
         // ================= 随时能问的状态 =================
 
-        /// <summary>动作进度：0 在牌扇，1 满 2 秒。手在 DropAt 就到位，后面是牌往下掉的时间。松手 0.12 秒退回，中途再按从当前位置接着走。</summary>
+        /// <summary>动作进度：0 在牌扇，1 满 2 秒。手在 DropAt 就到位，后面是牌往下掉的时间。松手半秒退回，中途再按从当前位置接着走。</summary>
         public float Progress
         {
             get
             {
-                var h = Paw; if (h.Action == HandAction.None) return 0; double age = Now - h.Start, end = h.Stop.HasValue ? h.Stop.Value - h.Start : age;
-                return Mix(h.From, 1, Clamp(end / HandTiming.ActionSeconds)) * (1 - Clamp((age - end) / HandTiming.ReturnSeconds));
+                if (Paw.Action == HandAction.None) return 0; if (!Paw.Stop.HasValue) return Raised;
+                return Math.Min(Raised, HandTiming.DropAt / HandTiming.ActionSeconds) * (1 - Back);   // 手在 DropAt 就到顶了，从那里往回算，一松开就看得到手在动
             }
         }
+        /// <summary>松手以前抬到了几成。</summary>
+        float Raised => Mix(Paw.From, 1, Clamp(((Paw.Stop ?? Now) - Paw.Start) / HandTiming.ActionSeconds));
+        /// <summary>松手以后收回了几成，只看过了多久，和手抬得多高没关系。所以点一下就松开，也要收满半秒。</summary>
+        float Back => !Paw.Stop.HasValue ? 0 : Clamp(((Paw.Rush ?? Now) - Paw.Stop.Value) / HandTiming.ReturnSeconds + (Paw.Rush.HasValue ? (Now - Paw.Rush.Value) / HandTiming.RushSeconds : 0));
         /// <summary>从按下到现在（松手后停在松手那一刻）过了多久。</summary>
         public float HeldSeconds => Paw.Action == HandAction.None && !Paw.Playing ? 0 : (float)((Paw.Stop ?? Now) - Paw.Start);
         public bool IsSmoking => Paw.Action == HandAction.Smoke;
@@ -168,6 +174,8 @@ namespace Paws.Core
         /// <summary>右手正在回来，马上就有空。</summary>
         public bool IsReturning => Paw.Playing || Paw.Punching || Paw.Stop.HasValue;
         public bool IsCatchable => Hiding != null;
+        /// <summary>空着的手在做动作或慢慢收回，这时要出牌、要揍人，可以让它快收。</summary>
+        public bool CanRush => Paw.Action != HandAction.None && Hiding == null && !Paw.Rush.HasValue;
 
         public HandPhase Phase => IsReturning ? (IsBusy ? HandPhase.Returning : HandPhase.Holding) : Paw.Action == HandAction.None ? HandPhase.Holding : Now - Paw.Start < HandTiming.ActionSeconds ? HandPhase.Exposed : HandPhase.Settled;
 
@@ -198,7 +206,7 @@ namespace Paws.Core
         public bool Punch(int target, double now)
         {
             Step(now); Say(new HandOp(HandOpKind.Punch, Now, card: target)); if (Frozen || Touch != null || Flight != null || target < 0) return false;
-            if (Hiding != null) return No(Lang.T("先等手里这张牌放好")); if (IsBusy) { Let(); return false; } Paw.Clear(); Paw.Target = target; Paw.Start = Now; Revision++; noticeUntil = 0; return true;
+            if (Hiding != null) return No(Lang.T("先等手里这张牌放好")); if (IsBusy) { Hurry(); return false; } Paw.Clear(); Paw.Target = target; Paw.Start = Now; Revision++; noticeUntil = 0; return true;
         }
 
         /// <summary>松开动作键。只对正在做的这个动作有效。牌已经脱手的话，照样掉下去藏好。</summary>
@@ -215,6 +223,9 @@ namespace Paws.Core
         public CardItem Unhide(double late) { var c = lastHid; if (c == null || Now - LastHiding > late || !hidden.Remove(c)) return null; hand.Add(c); if (Selected == null) Selected = c; Revision++; return c; }
         void Let() { if (Paw.Action != HandAction.None && !Paw.Stop.HasValue) { Paw.Stop = Now; Revision++; } }
 
+        /// <summary>空手快收。已经在慢慢收的，从现在的位置接着快收。</summary>
+        void Hurry() { if (!CanRush) return; Let(); Paw.Rush = Now; Revision++; }
+
         // ================= 鼠标：点击选牌，上拖出牌 =================
 
         /// <summary>在一张牌上按下鼠标。右手在抽烟、摸下巴时也能点选，真的拖起来才要用到手。</summary>
@@ -228,7 +239,7 @@ namespace Paws.Core
         /// <summary>按住的牌开始拖动。右手正忙就先放下手里的动作，等手回来，下一帧再叫一次。</summary>
         public void BeginDrag(double now)
         {
-            Step(now); if (Touch == null || Dragging) return; if (IsBusy) { if (!IsReturning) { Say(new HandOp(HandOpKind.Drag, Now)); Let(); } return; }
+            Step(now); if (Touch == null || Dragging) return; if (IsBusy) { if (CanRush) { Say(new HandOp(HandOpKind.Drag, Now)); Hurry(); } return; }
             Say(new HandOp(HandOpKind.Drag, Now)); Revision++; Dragging = true; DragStart = Now; Selected = Touch; noticeUntil = 0;
         }
 
@@ -269,7 +280,7 @@ namespace Paws.Core
             if (!Follower && h.Card != null && !h.Stop.HasValue && Now - h.Start >= HandTiming.DropAt - 1e-6) { Falling = h.Card; FallFrom = h.Action; FallStart = h.Start + HandTiming.DropAt; h.Card = null; Revision++; }
             if (!Follower && Falling != null && Now - FallStart >= HandTiming.DropSeconds - 1e-6) Hide();
             if (h.Punching && Now - h.Start >= HandTiming.PunchHit - 1e-6 && Math.Abs(h.Start - landed) > HandTiming.PunchHit) { landed = h.Start; Landed?.Invoke(h.Target); }
-            if (h.Playing || h.Punching ? !IsBusy : h.Stop.HasValue && Progress <= 0) h.Clear();
+            if (h.Playing || h.Punching ? !IsBusy : Back >= 1) h.Clear();
         }
 
         void Hide()
@@ -300,7 +311,7 @@ namespace Paws.Core
         {
             w.Double(Now).Byte((Frozen ? 1 : 0) | (Dragging ? 2 : 0) | (FlightPlay ? 4 : 0) | (int)FallFrom << 4).Double(DragStart).Double(FlightStart).Double(FallStart);
             w.Ids(hand, owner).Ids(hidden, owner).Ids(played, true).Ids(drawn, false).Short(smokes).Short(emptyActs).Short(returned).Short(given).Byte(IdOf(Touch)).Byte(IdOf(Flight)).Byte(IdOf(Falling)).Byte(owner ? IdOf(Selected) : 0);
-            var h = Paw; w.Byte((int)h.Action | (h.Playing ? 8 : 0) | (h.Carry ? 16 : 0) | (h.Punching ? 64 : 0) | (h.Stop.HasValue ? 128 : 0)).Byte(IdOf(h.Card)).Double(h.Start).Float(h.From); if (h.Stop.HasValue) w.Double(h.Stop.Value); if (h.Punching) w.Byte(h.Target);
+            var h = Paw; w.Byte((int)h.Action | (h.Playing ? 8 : 0) | (h.Carry ? 16 : 0) | (h.Rush.HasValue ? 32 : 0) | (h.Punching ? 64 : 0) | (h.Stop.HasValue ? 128 : 0)).Byte(IdOf(h.Card)).Double(h.Start).Float(h.From); if (h.Stop.HasValue) w.Double(h.Stop.Value); if (h.Rush.HasValue) w.Double(h.Rush.Value); if (h.Punching) w.Byte(h.Target);
         }
 
         /// <summary>
@@ -313,7 +324,7 @@ namespace Paws.Core
             double at = r.Double(), shift = owner ? 0 : Now - at; if (owner) Now = at; int b = r.Byte(); if (b >> 4 > (int)HandAction.TouchChin) throw new WireException("没有这个动作"); Frozen = (b & 1) != 0; Dragging = (b & 2) != 0; FlightPlay = (b & 4) != 0; FallFrom = (HandAction)(b >> 4);
             DragStart = r.Double() + shift; FlightStart = r.Double() + shift; FallStart = r.Double() + shift; book.Read(r, owner, hand); book.Read(r, owner, hidden); book.Read(r, true, played); book.Read(r, false, drawn); smokes = r.Short(); emptyActs = r.Short(); returned = r.Short(); given = r.Short(); Touch = Card(); Flight = Card(); Falling = Card(); Selected = Card();
             var h = Paw; int f = r.Byte(); if ((f & 7) > (int)HandAction.TouchChin) throw new WireException("没有这个动作"); h.Action = (HandAction)(f & 7); h.Playing = (f & 8) != 0; h.Carry = (f & 16) != 0;
-            h.Card = Card(); h.Start = r.Double() + shift; h.From = r.Float(); h.Stop = (f & 128) != 0 ? r.Double() + shift : (double?)null; h.Target = (f & 64) != 0 ? r.Byte() : -1;
+            h.Card = Card(); h.Start = r.Double() + shift; h.From = r.Float(); h.Stop = (f & 128) != 0 ? r.Double() + shift : (double?)null; h.Rush = (f & 32) != 0 ? r.Double() + shift : (double?)null; h.Target = (f & 64) != 0 ? r.Byte() : -1;
             if (Dragging && Touch == null) Dragging = false; Revision++;
         }
 
@@ -350,7 +361,7 @@ namespace Paws.Core
         {
             get
             {
-                var h = Paw; if (Falling != null) return Lang.T("再等半秒"); if (IsBusy) return IsReturning ? Lang.T("正在回位") : h.Card != null ? Lang.T("按满 2 秒，松开取消") : Lang.T("松开收手");
+                var h = Paw; if (Falling != null) return Lang.T("再等半秒"); if (IsBusy) return IsReturning ? h.Card != null ? Lang.T("还没放回去，小心") : Lang.T("正在回位") : h.Card != null ? Lang.T("按满 2 秒，松开取消") : Lang.T("松开收手");
                 return Ended ? Lang.T("按住做动作") : !CanHide ? Lang.T("警长不能藏牌") : Selected != null ? Lang.F("按住 S 或 D 藏{0}", Selected.Face.DisplayName) : Lang.T("按住做动作");
             }
         }
@@ -370,7 +381,7 @@ namespace Paws.Core
         }
 
         /// <summary>进度条长度：离藏好还有多久。空手时也一样走，免得旁边的人从屏幕上看出来。</summary>
-        public float Meter => Falling != null ? Clamp((Now - FallStart + HandTiming.DropAt) / HandTiming.ActionSeconds) : Paw.Action == HandAction.None ? 0 : Paw.Stop.HasValue ? Progress : Clamp(HeldSeconds / HandTiming.ActionSeconds);
+        public float Meter => Falling != null ? Clamp((Now - FallStart + HandTiming.DropAt) / HandTiming.ActionSeconds) : Paw.Action == HandAction.None ? 0 : Paw.Stop.HasValue ? Raised * (1 - Back) : Clamp(HeldSeconds / HandTiming.ActionSeconds);
 
         static float Clamp(double v) => v < 0 ? 0 : v > 1 ? 1 : (float)v;
         static float Mix(float a, float b, float t) => a + (b - a) * t;

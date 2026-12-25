@@ -12,14 +12,17 @@ namespace Paws.Core
         Holding,    // 闲着，扶着牌扇
         Exposed,    // 0–2 秒，手往嘴边或下巴走；夹着牌的话，这段时间警长吹哨就抓得到
         Settled,    // 满 2 秒；夹着的牌已经滑下去藏好
-        Returning   // 松开后 0.12 秒收手，或者刚出完牌
+        Returning   // 松开后半秒收手，或者刚出完牌
     }
 
     public static class HandTiming
     {
         /// <summary>藏一张牌一共多久，所有人、两种动作都一样。前面是手的动作，最后 DropSeconds 是牌往下掉。</summary>
         public const float ActionSeconds = 2.0f, DropSeconds = 0.5f, DropAt = ActionSeconds - DropSeconds;
-        public const float ReturnSeconds = 0.12f;
+        /// <summary>松手以后，手多久才回到牌扇，制作人 2026-12-25 定的半秒。夹着牌的话，这半秒里还算在藏，警长吹哨照样抓得到。空手也一样慢，免得看收手快慢就知道真假。</summary>
+        public const float ReturnSeconds = 0.5f;
+        /// <summary>空着的手正在抽烟、摸下巴，忽然要出牌或揍人：快点收完，不耽误操作。夹着牌时没有这一条。</summary>
+        public const float RushSeconds = 0.12f;
         public const int StartingCards = 7;
         /// <summary>揍人：整个动作多久，出手后多久打到脸上，淤青留多久。</summary>
         public const float PunchSeconds = 0.95f, PunchHit = 0.26f, BruiseSeconds = 3f;

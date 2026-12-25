@@ -81,7 +81,7 @@ namespace Paws.App
         public void Advance(float dt)
         {
             foreach (var h in hands) if (h.Value.Performer != null && h.Value.Performer.Foes == null) { int self = h.Key; h.Value.Performer.Foes = hands.Keys.Where(s => s != self).ToArray(); }
-            if (want >= 0) { var m = hands[me].Model; if (!m.IsReturning && (m.Punch(want, m.Now) || !m.IsBusy)) want = -1; else if ((wantFor -= dt) <= 0) want = -1; }
+            if (want >= 0) { var m = hands[me].Model; if ((!m.IsReturning || m.CanRush) && (m.Punch(want, m.Now) || !m.IsBusy)) want = -1; else if ((wantFor -= dt) <= 0) want = -1; }
             foreach (var f in faces.Values) f?.Advance(dt); star += dt;
         }
         /// <summary>火星朝着镜头。淤青要跟着头走，所以放在大家都动完以后再推一次位置。</summary>

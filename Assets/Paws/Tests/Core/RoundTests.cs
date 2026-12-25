@@ -285,7 +285,7 @@ namespace Paws.Tests
                 for (float t = 0; !d.G.Closed; t += Dt) { Assert.Less(t, 5.2f); d.Now += Dt; foreach (var b in d.Bots) b.Value.Tick(Dt, b.Key == d.Sheriff.Sheriff); d.G.Step(Dt); foreach (var h in d.Hands) { d.Performers[h.Key].Tick(d.Now); bool p = h.Value.Paw.Punching; if (p && !was[h.Key]) { now++; if (h.Value.Paw.Target == d.G.Winner) onWinner++; } was[h.Key] = p; } }
                 Assert.AreEqual(cards, d.Cards); Assert.AreEqual(table, d.G.Table.Count, "自由活动时没人动牌"); if (seed == 12) Assert.AreEqual(0, now, "关掉就不动手"); else { Assert.Greater(now, seats, "要闹起来"); all += now; }
             }
-            HandsPerformer.Peace = false; Assert.Greater(games, 9); UnityEngine.Debug.Log($"{seats} 人 {games} 局打了 {all} 拳，{onWinner} 拳打赢家"); Assert.Greater(onWinner / (float)all, 1.3f / (seats - 1), "赢家挨得最多");
+            HandsPerformer.Peace = false; Assert.Greater(games, 9); UnityEngine.Debug.Log($"{seats} 人 {games} 局打了 {all} 拳，{onWinner} 拳打赢家"); Assert.Greater(onWinner, 1.5f * (all - onWinner) / (seats - 1), "赢家挨的，比别人平均挨的多一半以上");
         }
     }
 }

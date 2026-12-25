@@ -23,6 +23,12 @@ namespace Paws.Tests.App
         [TestCase(Chin, 1.93f, SheriffVerdict.Right)] [TestCase(Smoke, 2.1f, SheriffVerdict.Wrong)]
         public void CountsFromThePress_UntilHidden(HandAction a, float at, SheriffVerdict want) { Carry(hands[2], a); Run(at); Assert.AreEqual(want, Judge(2)); Assert.AreEqual(at > 2 ? 1 : 0, hands[2].Hidden.Count); }
 
+        /// <summary>抬起牌马上松手，半秒内吹哨都抓得到，牌回到他手里；过了半秒就晚了。</summary>
+        [Test] public void LettingGo_IsStillCaught_ForHalfASecond([Values(.05f, .8f, 1.4f)] float held, [Values(.05f, .25f, .45f, .55f)] float after)
+        {
+            var m = hands[2]; Carry(m); Run(held); m.Release(Chin, true, m.Now); Run(after); Assert.AreEqual(after < .5f ? SheriffVerdict.Right : SheriffVerdict.Wrong, Judge(2)); Assert.AreEqual(7, m.Hand.Count); Assert.AreEqual(0, m.Hidden.Count); EveryCardOnce();
+        }
+
         /// <summary>抓对了，那张牌要回到他自己手里。联机时哨声往回补一点，刚藏完的也要收回来。</summary>
         [TestCase(1f, 0, SheriffVerdict.Right)] [TestCase(2.1f, .35, SheriffVerdict.Right)] [TestCase(2.1f, 0, SheriffVerdict.Wrong)] [TestCase(2.6f, .35, SheriffVerdict.Wrong)]
         public void Caught_CardGoesBackToTheirHand(float at, double late, SheriffVerdict want)
@@ -41,7 +47,7 @@ namespace Paws.Tests.App
         [Test] public void Whistle_SendsEveryHandHome_AndHoldsThem()
         {
             Carry(hands[2]); hands[0].Press(Smoke, false, 0); hands[1].Press(Chin, false, 0); hands[3].BeginTouch(hands[3].Hand[0].Id, 0); hands[3].BeginDrag(0); Run(1);
-            Assert.IsTrue(g.Blow(0)); Run(.4f);
+            Assert.IsTrue(g.Blow(0)); Run(.6f);
             foreach (var h in hands.Values)
             {
                 Assert.IsTrue(h.Frozen); Assert.AreEqual(7, h.Hand.Count, "牌都还在手里"); Assert.IsNull(h.Touch); Assert.IsNull(h.Flight); Assert.IsNull(h.Hiding);
@@ -52,7 +58,7 @@ namespace Paws.Tests.App
         }
         [Test] public void AlreadyHiddenAndPlayedCards_StayWhereTheyAre()
         {
-            var m = hands[2]; Carry(m); Run(2.1f); m.Release(Chin, true, m.Now); Run(.3f); m.BeginTouch(m.Hand[0].Id, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); g.Blow(0); Run(.5f); Assert.AreEqual(1, m.Hidden.Count); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(5, m.Hand.Count);
+            var m = hands[2]; Carry(m); Run(2.1f); m.Release(Chin, true, m.Now); Run(.6f); m.BeginTouch(m.Hand[0].Id, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); g.Blow(0); Run(.5f); Assert.AreEqual(1, m.Hidden.Count); Assert.AreEqual(1, m.Played.Count); Assert.AreEqual(5, m.Hand.Count);
         }
 
         [Test] public void OnlyTheSheriff_OnlyOnce_AndOnlyWhilePointing()

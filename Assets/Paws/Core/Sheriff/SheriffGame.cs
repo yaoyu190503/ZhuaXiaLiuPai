@@ -152,6 +152,8 @@ namespace Paws.Core
         /// <summary>看出来以后多久才按哨；两次吹哨至少隔多久；想多久才指。秒。</summary>
         /// <summary>手离开牌扇多久才看得出来。规则上一按下就算，但陪练也得先看见。</summary>
         const float SeeAfter = 0.35f;
+        /// <summary>手抬到几成才看得出来。松手收回的那半秒里，只要还抬着就照样看得到。</summary>
+        const float SeeRaised = 0.1f;
         const double ReactMin = 0.20, ReactMax = 0.90, RestMin = 5, RestMax = 12, ThinkMin = 0.9, ThinkMax = 1.9, HoldArm = 0.8;
 
         readonly SheriffGame game; readonly Random random; readonly Dictionary<int, double> seen = new Dictionary<int, double>();
@@ -190,7 +192,7 @@ namespace Paws.Core
             foreach (int s in game.Seats)
             {
                 if (s == game.Sheriff) continue; var m = game.Hands(s);
-                if (m.Phase != HandPhase.Exposed || m.HeldSeconds < SeeAfter || seen.TryGetValue(s, out var at) && at == m.Paw.Start) continue; seen[s] = m.Paw.Start;   // 每个动作只判断一次
+                if (m.Paw.Action == HandAction.None || m.Phase == HandPhase.Settled || m.Now - m.Paw.Start < SeeAfter || m.Progress < SeeRaised || seen.TryGetValue(s, out var at) && at == m.Paw.Start) continue; seen[s] = m.Paw.Start;   // 每个动作只判断一次
                 if (blowAt < 0 && now >= restUntil && random.NextDouble() < (m.IsCatchable ? s == Eye ? Notice : Glimpse : Fooled)) { blowAt = now + Range(ReactMin, ReactMax); suspect = s; }
             }
             if (blowAt >= 0 && now >= blowAt) { blowAt = -1; game.Blow(game.Sheriff); }

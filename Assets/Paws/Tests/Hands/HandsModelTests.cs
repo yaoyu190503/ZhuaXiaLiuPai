@@ -26,15 +26,15 @@ namespace Paws.Tests.Hands
             var m = New(); Pick(m, 2, 0); var card = m.Selected; Assert.IsTrue(m.Press(a, true, 0)); Assert.AreSame(card, m.Paw.Card); Assert.AreSame(card, m.Hiding, "一按下就算在藏"); Assert.AreEqual(HandPhase.Exposed, m.Phase);
             m.Step(1.49); Assert.AreSame(card, m.Paw.Card); Assert.IsNull(m.Falling); m.Step(1.5); Assert.IsNull(m.Paw.Card, "脱手了"); Assert.AreSame(card, m.Falling); Assert.AreEqual(a, m.FallFrom); Assert.IsTrue(m.IsCatchable, "掉的时候也抓得到"); Assert.AreEqual(7, m.Hand.Count);
             m.Step(1.99); Assert.AreEqual(0, m.Hidden.Count); m.Step(2.0); Assert.AreSame(card, m.Hidden.Single()); Assert.IsFalse(m.IsCatchable); Assert.AreEqual(HandPhase.Settled, m.Phase); Assert.AreEqual(1, m.Meter);
-            m.Release(a, true, 2.5); Assert.AreEqual(HandPhase.Returning, m.Phase); m.Step(2.63); Assert.AreEqual(HandPhase.Holding, m.Phase); Check(m);
+            m.Release(a, true, 2.5); Assert.AreEqual(HandPhase.Returning, m.Phase); m.Step(2.99); Assert.AreEqual(HandPhase.Returning, m.Phase); m.Step(3.01); Assert.AreEqual(HandPhase.Holding, m.Phase); Check(m);
         }
         [Test] public void LettingGo_BeforeTheDrop_BringsItBack()
         {
-            var m = New(); Pick(m, 0, 0); m.Press(Chin, true, 0); m.Release(Chin, true, 1.45); m.Step(1.5); Assert.IsTrue(m.IsCatchable, "牌还没回到牌扇"); m.Step(1.6); Assert.IsFalse(m.IsCatchable); m.Step(4); Assert.AreEqual(7, m.Hand.Count); Assert.IsNotNull(m.Selected); Check(m);
+            var m = New(); Pick(m, 0, 0); m.Press(Chin, true, 0); m.Release(Chin, true, 1.45); m.Step(1.94); Assert.IsTrue(m.IsCatchable, "牌还没回到牌扇"); Assert.IsNull(m.Falling, "松了手就不会再掉"); m.Step(1.96); Assert.IsFalse(m.IsCatchable); m.Step(4); Assert.AreEqual(7, m.Hand.Count); Assert.IsNotNull(m.Selected); Check(m);
         }
         [Test] public void LettingGo_AfterTheDrop_StillHides()
         {
-            var m = New(); Pick(m, 0, 0); m.Press(Smoke, true, 0); m.Release(Smoke, true, 1.55); m.Step(1.8); Assert.IsFalse(m.IsBusy, "手已经回来"); Assert.IsNotNull(m.Falling); Assert.IsFalse(m.BeginTouch(m.Hand[3].Id, 1.8), "掉完再拿下一张"); m.Step(2.01); Assert.AreEqual(1, m.Hidden.Count); Check(m);
+            var m = New(); Pick(m, 0, 0); m.Press(Smoke, true, 0); m.Release(Smoke, true, 1.55); m.Step(1.8); Assert.IsTrue(m.IsBusy, "手还在回来"); Assert.IsNotNull(m.Falling); Assert.IsFalse(m.BeginTouch(m.Hand[3].Id, 1.8), "掉完再拿下一张"); m.Step(2.01); Assert.AreEqual(1, m.Hidden.Count); m.Step(2.06); Assert.IsFalse(m.IsBusy); Check(m);
         }
         [Test] public void Punch_LandsOnce_AndTouchesNoCard()
         {
@@ -46,7 +46,7 @@ namespace Paws.Tests.Hands
             var m = New(); m.Press(Smoke, false, 0); m.Step(.5); Assert.IsFalse(m.Punch(1, .5), "先放下烟"); m.Step(.7); Assert.IsTrue(m.Punch(1, .7)); m.Step(2); Pick(m, 0, 2); m.Press(Chin, true, 2); Assert.IsFalse(m.Punch(1, 2.5)); Assert.IsNotNull(m.Paw.Card); m.Step(2.7); Assert.IsNotNull(m.Paw.Card, "藏牌没被打断"); m.Step(5); m.Release(Chin, true, 5); m.Step(6);
             m.Freeze(6); Assert.IsFalse(m.Punch(1, 6)); m.Thaw(); Assert.IsTrue(m.Punch(1, 6.5)); m.Freeze(6.6); m.Step(9); Assert.IsFalse(m.IsBusy); Check(m);
         }
-        [Test] public void EmptyHanded_IsNeverHiding([Values(Smoke, Chin)] HandAction a) { var m = New(); Pick(m, 1, 0); Assert.IsTrue(m.Press(a, false, 0)); m.Step(1.6); Assert.IsFalse(m.IsCatchable); m.Step(9); Assert.AreEqual(0, m.Hidden.Count); m.Release(a, false, 9); m.Step(9.2); Assert.AreEqual(7, m.Hand.Count); Check(m); }
+        [Test] public void EmptyHanded_IsNeverHiding([Values(Smoke, Chin)] HandAction a) { var m = New(); Pick(m, 1, 0); Assert.IsTrue(m.Press(a, false, 0)); m.Step(1.6); Assert.IsFalse(m.IsCatchable); m.Step(9); Assert.AreEqual(0, m.Hidden.Count); m.Release(a, false, 9); m.Step(9.6); Assert.IsFalse(m.IsBusy); Assert.AreEqual(7, m.Hand.Count); Check(m); }
 
         [Test] public void LastCard_CannotHide_ButCanBePlayed()
         {
@@ -64,10 +64,26 @@ namespace Paws.Tests.Hands
         {
             var m = New(); Pick(m, 0, 0); m.Press(Smoke, false, 0); m.Step(.5); Assert.IsFalse(m.Press(Chin, false, .5)); Assert.AreEqual("先松开 W", m.TopText()); Assert.IsFalse(m.Press(Smoke, true, .6), "空手抽烟到一半不能变出一张牌"); m.Release(Smoke, true, .6); Assert.IsNull(m.Paw.Stop, "松开的是别的键"); Assert.IsFalse(m.Press(Smoke, false, .7)); Assert.AreEqual(0, m.Paw.Start); Assert.IsNull(m.Hiding);
         }
-        [Test] public void ReleaseTakes120ms_AndCanBeCaughtHalfway()
+        [Test] public void ReleaseTakesHalfASecond_AndCanBeCaughtAllTheWay()
         {
-            var m = New(); Pick(m, 0, 0); m.Press(Chin, true, 0); m.Release(Chin, true, 1); m.Step(1.06); float mid = m.Progress; Assert.AreEqual(.25f, mid, 1e-3); var card = m.Paw.Card; Assert.IsFalse(m.Press(Chin, false, 1.06), "换成空手要等手回来");
-            Assert.IsTrue(m.Press(Chin, true, 1.06)); Assert.AreEqual(mid, m.Progress, 1e-3); Assert.AreSame(card, m.Paw.Card); m.Step(2.55); Assert.IsNull(m.Falling, "接着做也要重新等满 1.5 秒"); m.Step(2.57); Assert.IsNotNull(m.Falling); m.Step(3.07); Assert.AreEqual(1, m.Hidden.Count); Check(m);
+            var m = New(); Pick(m, 0, 0); m.Press(Chin, true, 0); m.Release(Chin, true, 1); m.Step(1.25); float mid = m.Progress; Assert.AreEqual(.25f, mid, 1e-3); var card = m.Paw.Card; Assert.IsTrue(m.IsCatchable); Assert.AreEqual("还没放回去，小心", m.TipText); Assert.IsFalse(m.Press(Chin, false, 1.25), "换成空手要等手回来"); Assert.IsFalse(m.Punch(1, 1.25), "揍人也要等"); Assert.IsFalse(m.BeginTouch(m.Hand[3].Id, 1.25), "出牌也要等"); Assert.AreEqual(mid, m.Progress, 1e-3, "这些都不能让手收得更快");
+            Assert.IsTrue(m.Press(Chin, true, 1.25)); Assert.AreEqual(mid, m.Progress, 1e-3); Assert.AreSame(card, m.Paw.Card); m.Step(2.74); Assert.IsNull(m.Falling, "接着做也要重新等满 1.5 秒"); m.Step(2.76); Assert.IsNotNull(m.Falling); m.Step(3.26); Assert.AreEqual(1, m.Hidden.Count); Check(m);
+        }
+        /// <summary>抬起牌马上松手：不管按得多短，都要半秒才算放回去。</summary>
+        [Test] public void QuickTap_StaysCatchableForHalfASecond([Values(Smoke, Chin)] HandAction a, [Values(0, .02, .3, 1.49)] double held)
+        {
+            var m = New(); Pick(m, 1, 0); var c = m.Selected; m.Press(a, true, 0); m.Release(a, true, held); float last = 1; for (double t = held; t < held + .49; t += .01) { m.Step(t); Assert.AreSame(c, m.Hiding, "松手后 " + (t - held) + " 秒"); Assert.LessOrEqual(m.Progress, last + 1e-4f); last = m.Progress; } m.Step(held + .51); Assert.IsNull(m.Hiding); Assert.IsFalse(m.IsBusy); Assert.AreEqual(7, m.Hand.Count); Assert.AreEqual(0, m.Hidden.Count); Check(m);
+        }
+        /// <summary>空手的动作收得一样慢，看收手快慢分不出真假。</summary>
+        [Test] public void EmptyHand_ComesBackJustAsSlowly([Values(.3, 1.2)] double held)
+        {
+            float[] Back(bool carry) { var m = New(); Pick(m, 1, 0); m.Press(Smoke, carry, 0); m.Release(Smoke, carry, held); return Enumerable.Range(0, 55).Select(i => { m.Step(held + i * .01); return m.Progress; }).ToArray(); } CollectionAssert.AreEqual(Back(true), Back(false));
+        }
+        /// <summary>空着的手要出牌、要揍人时快收，不用干等半秒；从现在的位置接着收，不会跳。</summary>
+        [Test] public void EmptyHand_HurriesWhenNeeded([Values(true, false)] bool punch, [Values(true, false)] bool letGo)
+        {
+            var m = New(); m.Press(Smoke, false, 0); m.Step(1); if (letGo) { m.Release(Smoke, false, 1); m.Step(1.2); } double t = m.Now; float was = Math.Min(m.Progress, .75f); if (punch) Assert.IsFalse(m.Punch(1, t)); else { Assert.IsTrue(m.BeginTouch(m.Hand[2].Id, t)); m.BeginDrag(t); Assert.IsFalse(m.Dragging); } Assert.AreEqual(was, m.Progress, 1e-3); m.Step(t + .04); Assert.IsTrue(m.IsBusy); Assert.Greater(m.Progress, 0); m.Step(t + HandTiming.RushSeconds + .01); Assert.IsFalse(m.IsBusy);
+            if (punch) Assert.IsTrue(m.Punch(1, m.Now)); else { m.BeginDrag(m.Now); Assert.IsTrue(m.Dragging); m.EndTouch(true, m.Now); Assert.AreEqual(1, m.Played.Count); } Check(m);
         }
 
         [Test] public void Drag_PlaysOrReturns()
@@ -91,7 +107,7 @@ namespace Paws.Tests.Hands
         }
         [Test] public void Freeze_CatchesTheCardInMidAir() { var m = New(); Pick(m, 0, 0); var c = m.Selected; m.Press(Smoke, true, 0); m.Step(1.8); Assert.IsNotNull(m.Falling); m.Freeze(1.8); Assert.IsNull(m.Hiding); m.Step(3); Assert.IsTrue(m.Hand.Contains(c)); Assert.AreEqual(0, m.Hidden.Count); Assert.IsFalse(m.Press(Smoke, false, 3)); m.Thaw(); Assert.IsTrue(m.Press(Smoke, false, 3)); Check(m); }
         [Test] public void OpeningTheMenu_DoesNotSaveAFallingCard() { var m = New(); Pick(m, 0, 0); m.Press(Smoke, true, 0); m.CancelAll(1.7); m.Step(2.1); Assert.AreEqual(1, m.Hidden.Count); Check(m); }
-        [Test] public void CancelAll_LetsGoOfEverything() { var m = New(); m.BeginTouch(m.Hand[0].Id, 1); m.BeginDrag(1); m.CancelAll(1.5); m.Step(2); Assert.IsNull(m.Touch); m.Press(Smoke, false, 2); m.CancelAll(3); m.Step(3.2); Assert.AreEqual(HandPhase.Holding, m.Phase); Assert.AreEqual(7, m.Hand.Count); Check(m); }
+        [Test] public void CancelAll_LetsGoOfEverything() { var m = New(); m.BeginTouch(m.Hand[0].Id, 1); m.BeginDrag(1); m.CancelAll(1.5); m.Step(2); Assert.IsNull(m.Touch); m.Press(Smoke, false, 2); m.CancelAll(3); m.Step(3.6); Assert.AreEqual(HandPhase.Holding, m.Phase); Assert.AreEqual(7, m.Hand.Count); Check(m); }
 
         [Test] public void Reset_GivesEverythingBack()
         {

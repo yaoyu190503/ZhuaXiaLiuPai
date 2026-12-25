@@ -19,6 +19,14 @@ namespace Paws.App.Editor
         static Camera Done(TableScene t, int seat) { t.Sheriff.Game.Accuse(seat); Run(t, .6f); return t.Cam.Camera; }
 
         [PawsShot("sheriff_a_watch")] static Camera Watch() { var t = Make(4); Run(t, .3f); Hide(t, 2); Run(t, 1.2f); return t.Cam.Camera; }
+        /// <summary>对面抬起牌 1 秒就松手，松开后每 0.1 秒一张：手慢慢回去，牌一直看得见。</summary>
+        static Camera Back(float after) { var t = Make(4); Run(t, .3f); Hide(t, 2); Run(t, 1f); var m = ((HandsController)t.Hands[2]).Model; m.Release(HandAction.TouchChin, true, m.Now); if (after > 0) Run(t, after); return t.Cam.Camera; }
+        [PawsShot("back_0")] static Camera Back0() => Back(0);
+        [PawsShot("back_1")] static Camera Back1() => Back(.1f);
+        [PawsShot("back_2")] static Camera Back2() => Back(.2f);
+        [PawsShot("back_3")] static Camera Back3() => Back(.3f);
+        [PawsShot("back_4")] static Camera Back4() => Back(.4f);
+        [PawsShot("back_5")] static Camera Back5() => Back(.55f);
         [PawsShot("sheriff_b_shout")] static Camera Shout() { var t = Blown(4, 2); Run(t, .5f); return t.Cam.Camera; }
         [PawsShot("sheriff_c_point4")] static Camera Point4() => Aimed(4, 2, 2).Cam.Camera;
         [PawsShot("sheriff_c_point6")] static Camera Point6() => Aimed(6, 2, 2).Cam.Camera;
