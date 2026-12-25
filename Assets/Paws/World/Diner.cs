@@ -28,8 +28,7 @@ namespace Paws.World
         }
 
         // 以下每一段的局部坐标都一样：原点在墙脚，+Z 朝屋里，+X 沿着墙
-        static Transform Box(string n, Transform p, float x, float y, float z, float w, float h, float d, Material m, float corner = .02f, bool shadow = false)
-        { corner = Mathf.Min(corner, Mathf.Min(w, d) * .49f); return Shapes.Put(n, p, Shapes.Block(w, h, d, corner, Mathf.Min(corner * .8f, h * .4f)), m, new Vector3(x, y, z), shadow: shadow); }
+        static Transform Box(string n, Transform p, float x, float y, float z, float w, float h, float d, Material m, float corner = .02f, bool shadow = false) => Props.Box(n, p, x, y, z, w, h, d, m, corner, shadow);
 
         static void Wall(string n, Transform p, Vector3 at, float yaw, float w)
         {
@@ -125,13 +124,5 @@ namespace Paws.World
                 else { Dot(0, -.045f, .15f, .12f); Dot(-.10f, .040f, .055f, .075f); Dot(-.037f, .085f, .058f, .082f); Dot(.037f, .085f, .058f, .082f); Dot(.10f, .040f, .055f, .075f); }
             }
         }
-    }
-
-    /// <summary>让雨痕慢慢往下流。打开“减少晃动”时停住。</summary>
-    sealed class RainDrift : MonoBehaviour
-    {
-        Material m; void Start() => m = GetComponent<Renderer>().sharedMaterial;
-        float at;
-        void Update() { if (Core.GameSettings.Current.ReduceShake) return; at = Mathf.Repeat(at + Time.deltaTime * .06f, 1f); m.SetTextureOffset("_BaseMap", new Vector2(0, at)); }
     }
 }

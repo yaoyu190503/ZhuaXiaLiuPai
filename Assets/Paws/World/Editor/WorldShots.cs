@@ -9,10 +9,12 @@ namespace Paws.World.Editor
     /// <summary>环境组的检查截图。动物用当前登记的工厂，动物组没合进来时就是占位身体。</summary>
     static class WorldShots
     {
+        static string place = "";
+        static T At<T>(string where, System.Func<T> f) { place = where; try { return f(); } finally { place = ""; } }
         static ISeatCamera Sit(int count, int local = 0, float yaw = 0, float pitch = 0, Vector3[] acting = null)
         {
             var s = TableSession.Default(count, local); string[] names = { "我", "阿布", "雨夜水獭", "一只很长名字的狐狸呀", "Momo", "老板" };
-            var table = PawsFactories.Table(null, count); ISeatCamera cam = null;
+            var table = PawsFactories.Table(null, count, place); ISeatCamera cam = null;
             foreach (var p in s.Players)
             {
                 var rig = PawsFactories.Characters.Create(p.AnimalId, table.SeatRoot(p.Seat), p.Seat); table.SetNamePlate(p.Seat, names[p.Seat]); rig.SetFirstPerson(p.Seat == local); if (acting == null || p.Seat == local) HoldFan(rig); else { Paw(rig, HandSide.Right, acting[p.Seat % acting.Length], new Vector3(-.15f, -.2f, 1f), new Vector3(0, 1, .1f), 18, true); Paw(rig, HandSide.Left, SeatMetrics.PalmRest + Vector3.up * .02f, new Vector3(-.1f, 0, 1f), Vector3.up, 8); }
@@ -80,6 +82,28 @@ namespace Paws.World.Editor
         [PawsShot("world_top_6")] static Camera Top() { var c = Free(new Vector3(0, 4.0f, -1.5f), new Vector3(0, .6f, -.1f), 46, 6); GameObject.Find("Lamp/Body").SetActive(false); GameObject.Find("Lamp/Cord").SetActive(false); return c; }
         [PawsShot("world_room")] static Camera Room() => Free(new Vector3(-1.75f, 1.42f, 2.75f), new Vector3(.62f, 1.02f, -.6f), 66);
         [PawsShot("world_room_back")] static Camera RoomBack() => Free(new Vector3(1.1f, 1.9f, -2.7f), new Vector3(-.35f, .95f, .8f), 66);
+        // “开一局”页上的小图：没有人的空桌子。拍好以后用 tools/places.sh 放进 Resources
+        static Camera Thumb(string where, Vector3 at, Vector3 to, float fov) => At(where, () => { PawsFactories.Table(null, 5, where); var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = at; c.transform.LookAt(to); c.fieldOfView = fov; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = WorldTuning.Ink; return c; });
+        [PawsShot("thumb_diner", Width = 1024, Height = 512)] static Camera ThumbDiner() => Thumb("diner", new Vector3(1.35f, 1.70f, -2.55f), new Vector3(-.35f, 1.18f, .8f), 54);
+        [PawsShot("thumb_train", Width = 1024, Height = 512)] static Camera ThumbTrain() => Thumb("train", new Vector3(-2.7f, 1.62f, -1.15f), new Vector3(.9f, 1.12f, .6f), 50);
+        [PawsShot("thumb_terrace", Width = 1024, Height = 512)] static Camera ThumbTerrace() => Thumb("terrace", new Vector3(.9f, 1.62f, -2.5f), new Vector3(-.35f, 1.22f, .8f), 52);
+        [PawsShot("thumb_hotel", Width = 1024, Height = 512)] static Camera ThumbHotel() => Thumb("hotel", new Vector3(-1.9f, 1.75f, -2.6f), new Vector3(.45f, 1.22f, .9f), 54);
+        // 三个新地方：坐着看、往两边看、抬头看、从屋角看、低画质没有的东西不拍
+        [PawsShot("place_train_fp")] static Camera TrainFp() => At("train", () => Sit(5).Camera);
+        [PawsShot("place_train_side")] static Camera TrainSide() => At("train", () => Sit(6, 0, -1, .1f).Camera);
+        [PawsShot("place_train_seat2")] static Camera TrainSeat() => At("train", () => Sit(5, 2, 0, .8f).Camera);
+        [PawsShot("place_train_room")] static Camera TrainRoom() => At("train", () => Free(new Vector3(-3.0f, 1.75f, -1.2f), new Vector3(.9f, 1.0f, .55f), 66));
+        [PawsShot("place_terrace_fp")] static Camera TerraceFp() => At("terrace", () => Sit(5).Camera);
+        [PawsShot("place_terrace_side")] static Camera TerraceSide() => At("terrace", () => Sit(6, 0, 1, .1f).Camera);
+        [PawsShot("place_terrace_seat2")] static Camera TerraceSeat() => At("terrace", () => Sit(5, 2, 0, .8f).Camera);
+        [PawsShot("place_terrace_room")] static Camera TerraceRoom() => At("terrace", () => Free(new Vector3(-1.9f, 1.85f, -2.3f), new Vector3(.5f, 1.05f, .8f), 66));
+        [PawsShot("place_hotel_fp")] static Camera HotelFp() => At("hotel", () => Sit(5).Camera);
+        [PawsShot("place_hotel_side")] static Camera HotelSide() => At("hotel", () => Sit(6, 0, 1, .1f).Camera);
+        [PawsShot("place_hotel_seat2")] static Camera HotelSeat() => At("hotel", () => Sit(5, 2, 0, .8f).Camera);
+        [PawsShot("place_hotel_room")] static Camera HotelRoom() => At("hotel", () => Free(new Vector3(-2.6f, 1.95f, -2.6f), new Vector3(.7f, 1.05f, .8f), 66));
+        [PawsShot("place_zz_train", Width = 64, Height = 36)] static Camera BudgetTrain() => At("train", Budget);
+        [PawsShot("place_zz_terrace", Width = 64, Height = 36)] static Camera BudgetTerrace() => At("terrace", Budget);
+        [PawsShot("place_zz_hotel", Width = 64, Height = 36)] static Camera BudgetHotel() => At("hotel", Budget);
         [PawsShot("world_close")] static Camera Close() => Free(new Vector3(.52f, 1.12f, -.62f), new Vector3(.03f, .72f, -.13f), 48, 4);
         [PawsShot("world_place")] static Camera Place() { var c = Free(new Vector3(0, 1.30f, -1.02f), new Vector3(.03f, .72f, -.52f), 46, 4); foreach (var r in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (r != c) r.transform.parent.gameObject.SetActive(false); return c; }
     }

@@ -21,22 +21,22 @@ namespace Paws.World
         });
 
         /// <summary>只有外形，吧台上方的小灯也用它。</summary>
-        public static Transform Shade(string name, Transform parent, Vector3 rim, float scale, float glow)
+        public static Transform Shade(string name, Transform parent, Vector3 rim, float scale, float glow, float ceiling = WorldTuning.Ceiling)
         {
             var t = Prim.Node(name, parent, rim); var k = Prim.Node("Body", t); k.localScale = Vector3.one * scale;
             Shapes.Put("Shade", k, Shell(false), PawsMat.Lit(WorldTuning.Ink, .42f), shadow: false);
             Shapes.Put("Lining", k, Shell(true), WorldTuning.Glow("#E8962E", glow * .75f), shadow: false);
             Shapes.Put("Bulb", k, Shapes.Turned("Bulb", 24, true, true, new Vector3(.004f, -.012f), new Vector3(.046f, -.012f, .040f), new Vector3(.046f, .070f, .040f), new Vector3(.014f, .076f)), WorldTuning.Glow("#FFE3AE", glow * 1.2f), shadow: false);
             Shapes.Put("Socket", k, Shapes.Turned("Socket", 24, true, false, new Vector3(.018f, .062f), new Vector3(.024f, .064f, .003f), new Vector3(.024f, .15f)), PawsMat.Lit(WorldTuning.Ink, .3f), shadow: false);
-            float cord = WorldTuning.Ceiling - rim.y - (H + .01f) * scale;
+            float cord = ceiling - rim.y - (H + .01f) * scale;
             Shapes.Put("Cord", t, Shapes.Turned("Cord" + cord.ToString("F3"), 10, false, false, new Vector3(.005f, 0), new Vector3(.005f, cord)), PawsMat.Lit(WorldTuning.Ink, .2f), new Vector3(0, (H + .01f) * scale, 0), shadow: false);
-            Shapes.Put("Canopy", t, Shapes.Turned("Canopy", 32, true, false, new Vector3(.03f, 0), new Vector3(.055f, .004f, .01f), new Vector3(.062f, .03f)), PawsMat.Lit(WorldTuning.Ink, .3f), new Vector3(0, WorldTuning.Ceiling - rim.y - .03f, 0), shadow: false);
+            Shapes.Put("Canopy", t, Shapes.Turned("Canopy", 32, true, false, new Vector3(.03f, 0), new Vector3(.055f, .004f, .01f), new Vector3(.062f, .03f)), PawsMat.Lit(WorldTuning.Ink, .3f), new Vector3(0, ceiling - rim.y - .03f, 0), shadow: false);
             return t;
         }
 
-        public static void Build(Transform parent)
+        public static void Build(Transform parent, float ceiling = WorldTuning.Ceiling)
         {
-            var root = Shade("Lamp", parent, new Vector3(0, WorldTuning.LampRim, 0), 1f, 1.35f);
+            var root = Shade("Lamp", parent, new Vector3(0, WorldTuning.LampRim, 0), 1f, 1.35f, ceiling);
             var key = Spot("Key", root, new Vector3(0, WorldTuning.LampLift, 0), Vector3.down, WorldTuning.LampInner, WorldTuning.LampOuter, WorldTuning.LampRange, WorldTuning.LampPower, WorldTuning.LampColor);
             key.shadows = LightShadows.Soft; key.shadowStrength = .82f; key.cullingMask = NotLamp; key.shadowNearPlane = .2f; key.shadowBias = WorldTuning.ShadowBias; key.shadowNormalBias = WorldTuning.ShadowNormalBias;
             key.gameObject.AddComponent<UniversalAdditionalLightData>().usePipelineSettings = false;

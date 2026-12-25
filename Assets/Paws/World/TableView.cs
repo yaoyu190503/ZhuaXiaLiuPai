@@ -8,7 +8,7 @@ using M = Paws.Shared.SeatMetrics;
 
 namespace Paws.World
 {
-    /// <summary>牌桌：圆桌、中央账盘和桌铃、每席的桌垫、烟灰缸、铭牌和椅子，外加吊灯和餐馆外壳。</summary>
+    /// <summary>牌桌：圆桌、中央账盘和桌铃、每席的桌垫、烟灰缸、铭牌和椅子，外加吊灯和外面的房间。摆在哪里由 PlaceStyle 决定，桌子大小和灯光都一样。</summary>
     public sealed class TableView : ITableView
     {
         readonly List<Transform> seats = new List<Transform>(); readonly List<Text[]> plates = new List<Text[]>();
@@ -18,9 +18,10 @@ namespace Paws.World
         public Transform SeatRoot(int index) => seats[index];
         public void SetNamePlate(int seat, string text) { foreach (var t in plates[seat]) Label.Write(t, text ?? ""); }
 
-        public static ITableView Create(Transform parent, int count)
+        PlaceStyle look;
+        public static ITableView Create(Transform parent, int count, string place = "")
         {
-            var v = new TableView { Root = Prim.Node("Table", parent) }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root); Diner.Build(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
+            var v = new TableView { Root = Prim.Node("Table", parent), look = PlaceStyle.Of(place) }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root, v.look.Ceiling); v.look.Shell(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
         }
 
         /// <summary>每次都重新摆，座位下面原来的动物和东西会一起清掉。</summary>
@@ -31,7 +32,7 @@ namespace Paws.World
             for (int i = 0; i < count; i++)
             {
                 var p = M.Seat(i, count); var s = Prim.Node("Seat" + i, Root, p.position, p.rotation); seats.Add(s);
-                var fixedPart = Prim.Node("Furniture", s); BuildChair(fixedPart, T.Cushions[i % T.Cushions.Length]); BuildPlace(fixedPart); Shapes.Weld("Seat", fixedPart); plates.Add(BuildPlate(s));
+                var fixedPart = Prim.Node("Furniture", s); BuildChair(fixedPart, look.Cushions[i % look.Cushions.Length]); BuildPlace(fixedPart); Shapes.Weld("Seat" + look.Id, fixedPart); plates.Add(BuildPlate(s));
             }
         }
         static void Remove(GameObject g)
@@ -52,14 +53,14 @@ namespace Paws.World
         // ── 圆桌 ──
         void BuildTable()
         {
-            const float R = M.TableRadius, H = M.TableThickness; var t = Prim.Node("RoundTable", Root); Material dark = PawsMat.Lit(T.WoodDark, .3f);
+            const float R = M.TableRadius, H = M.TableThickness; var t = Prim.Node("RoundTable", Root); Material dark = PawsMat.Lit(look.WoodDark, .3f);
             var top = Shapes.Cached("TableTop", () => Shapes.Loft(Shapes.Circle(96), Shapes.Side(new Vector3(R - .05f, 0), new Vector3(R - .012f, .004f, .02f), new Vector3(R, H * .55f, .016f), new Vector3(R, H, .012f), new Vector3(R - .02f, H)), true, true, null, .5f / R));
-            Shapes.Put("Top", t, top, Paint.Planks(), new Vector3(0, M.TableTop - H, 0));
+            Shapes.Put("Top", t, top, Paint.Planks(look.Id, look.Wood, look.WoodDark, look.WoodLight), new Vector3(0, M.TableTop - H, 0));
             // 桌沿一圈深色嵌线，让桌子边界在暗处也清楚
             Shapes.Put("Inlay", t, Ring("Inlay", R - .021f, R - .013f, .0012f), dark, new Vector3(0, M.TableTop - .0002f, 0), shadow: false);
             Shapes.Put("Apron", t, Shapes.Turned("Apron", 72, false, false, new Vector3(R - .13f, 0), new Vector3(R - .10f, .05f, .02f), new Vector3(R - .10f, .07f)), dark, new Vector3(0, M.TableTop - H - .07f, 0));
             Shapes.Put("Pedestal", t, Shapes.Turned("Pedestal", 40, true, false, new Vector3(.30f, 0), new Vector3(.335f, 0, .015f), new Vector3(.335f, .035f, .02f), new Vector3(.12f, .075f, .06f), new Vector3(.065f, .15f, .05f), new Vector3(.095f, .27f, .08f), new Vector3(.055f, .40f, .06f), new Vector3(.06f, .52f, .03f), new Vector3(.26f, .60f)), dark);
-            Shapes.Weld("Table", t);
+            Shapes.Weld("Table" + look.Id, t);
         }
         static Mesh Ring(string key, float r0, float r1, float h) => Shapes.Turned("Ring" + key, 96, false, false, new Vector3(r1, 0), new Vector3(r1, h), new Vector3(r0, h), new Vector3(r0, 0));
 
@@ -67,9 +68,9 @@ namespace Paws.World
         void BuildCentre()
         {
             var c = Prim.Node("Centre", Root, new Vector3(0, M.TableTop, 0)); Material ink = PawsMat.Lit(T.Ink, .35f), cream = PawsMat.Lit(T.Cream, .25f);
-            Shapes.Put("ClothTrim", c, Shapes.Turned("ClothTrim", 64, false, true, new Vector3(T.ClothRadius, 0), new Vector3(T.ClothRadius, .0012f), new Vector3(T.ClothRadius - .001f, .0014f)), PawsMat.Lit(T.MatTrim, .05f), shadow: false);
-            Shapes.Put("Cloth", c, Shapes.Turned("Cloth", 64, false, true, new Vector3(T.ClothRadius - .006f, 0), new Vector3(T.ClothRadius - .006f, .0018f), new Vector3(T.ClothRadius - .007f, .0020f)), PawsMat.Lit(T.Mat, .05f), shadow: false);
-            Shapes.Put("PileMat", c, Shapes.Block(M.CardWidth + .040f, .0022f, M.CardHeight + .040f, .016f, .001f), PawsMat.Lit(T.MatTrim, .1f), shadow: false);
+            Shapes.Put("ClothTrim", c, Shapes.Turned("ClothTrim", 64, false, true, new Vector3(T.ClothRadius, 0), new Vector3(T.ClothRadius, .0012f), new Vector3(T.ClothRadius - .001f, .0014f)), PawsMat.Lit(look.MatTrim, .05f), shadow: false);
+            Shapes.Put("Cloth", c, Shapes.Turned("Cloth", 64, false, true, new Vector3(T.ClothRadius - .006f, 0), new Vector3(T.ClothRadius - .006f, .0018f), new Vector3(T.ClothRadius - .007f, .0020f)), PawsMat.Lit(look.Mat, .05f), shadow: false);
+            Shapes.Put("PileMat", c, Shapes.Block(M.CardWidth + .040f, .0022f, M.CardHeight + .040f, .016f, .001f), PawsMat.Lit(look.MatTrim, .1f), shadow: false);
             Shapes.Put("PileMatInner", c, Shapes.Block(M.CardWidth + .032f, .0028f, M.CardHeight + .032f, .013f, .001f), PawsMat.Lit("#3E3350", .1f), shadow: false);
             PlayPile = Prim.Node("PlayPile", Root, new Vector3(0, M.TableTop + .0036f, 0));
 
@@ -77,7 +78,7 @@ namespace Paws.World
             Shapes.Put("Base", bell, Shapes.Turned("BellBase", 40, true, true, new Vector3(.040f, 0), new Vector3(.046f, 0, .003f), new Vector3(.046f, .007f, .003f), new Vector3(.036f, .011f, .003f), new Vector3(.030f, .011f)), ink);
             Shapes.Put("Dome", bell, Shapes.Turned("BellDome", 40, true, true, new Vector3(.034f, 0), new Vector3(.039f, 0, .002f), new Vector3(.039f, .004f, .002f), new Vector3(.033f, .026f, .018f), new Vector3(.010f, .032f, .006f), new Vector3(.004f, .032f)), PawsMat.Lit(T.Brass, .5f), new Vector3(0, .013f, 0));
             Shapes.Put("Button", bell, Shapes.Turned("BellButton", 20, false, true, new Vector3(.0035f, 0), new Vector3(.0035f, .006f), new Vector3(.0085f, .007f, .002f), new Vector3(.0085f, .011f, .003f), new Vector3(.002f, .012f)), cream, new Vector3(0, .044f, 0));
-            Shapes.Weld("Centre", c); foreach (var t in c.GetComponentsInChildren<Transform>()) t.gameObject.layer = PendantLamp.CentreLayer;
+            Shapes.Weld("Centre" + look.Id, c); foreach (var t in c.GetComponentsInChildren<Transform>()) t.gameObject.layer = PendantLamp.CentreLayer;
         }
         /// <summary>桌垫的弧形毡片。inset 是比桌垫小多少，负数是大一圈。</summary>
         static Mesh Felt(string key, float inset, float h)
@@ -87,18 +88,18 @@ namespace Paws.World
         }
 
         // ── 每席：桌垫、浅缝、手掌停点、烟灰缸、铭牌 ──
-        static void BuildPlace(Transform seat)
+        void BuildPlace(Transform seat)
         {
             var place = Prim.Node("Place", seat, new Vector3(0, M.TableTop, M.SeatDistance), Quaternion.Euler(0, 180, 0));   // 原点在桌心，+Z 朝着自己
-            Shapes.Put("MatTrim", place, Felt("Trim", 0, .0022f), PawsMat.Lit(T.MatTrim, .05f), shadow: false);
-            Shapes.Put("Mat", place, Felt("Main", .006f, .0030f), PawsMat.Lit(T.Mat, .05f), shadow: false);
+            Shapes.Put("MatTrim", place, Felt("Trim", 0, .0022f), PawsMat.Lit(look.MatTrim, .05f), shadow: false);
+            Shapes.Put("Mat", place, Felt("Main", .006f, .0030f), PawsMat.Lit(look.Mat, .05f), shadow: false);
             var lip = Shapes.Cached("SlotLip", () => Shapes.Loft(Shapes.RoundRect(.142f, .020f, .008f, 5, 8), Shapes.Side(new Vector3(.008f, 0), new Vector3(.008f, .0045f, .002f), new Vector3(.005f, .0045f)), false, true, Shapes.Arc(T.SlotRadius)));
             var slit = Shapes.Cached("Slot", () => Shapes.Loft(Shapes.RoundRect(.124f, .0056f, .0026f, 4, 8), Shapes.Side(new Vector3(.0028f, 0), new Vector3(.0028f, .0050f)), false, true, Shapes.Arc(T.SlotRadius)));
-            Shapes.Put("SlotLip", place, lip, PawsMat.Lit(T.MatTrim, .1f)); Shapes.Put("Slot", place, slit, PawsMat.Lit("#120E16", 0f), shadow: false);
+            Shapes.Put("SlotLip", place, lip, PawsMat.Lit(look.MatTrim, .1f)); Shapes.Put("Slot", place, slit, PawsMat.Lit("#120E16", 0f), shadow: false);
 
             foreach (HandSide h in new[] { HandSide.Left, HandSide.Right })
             {
-                var p = M.For(M.PalmRest, h); var paw = Prim.Node("PalmRest" + h, seat, new Vector3(p.x, M.TableTop + .0026f, p.z), Quaternion.Euler(0, h == HandSide.Right ? 6 : -6, 0)); var ink = PawsMat.Lit(T.MatPrint, .05f);
+                var p = M.For(M.PalmRest, h); var paw = Prim.Node("PalmRest" + h, seat, new Vector3(p.x, M.TableTop + .0026f, p.z), Quaternion.Euler(0, h == HandSide.Right ? 6 : -6, 0)); var ink = PawsMat.Lit(look.MatPrint, .05f);
                 void Bean(float x, float z, float w, float d) => Shapes.Put("Bean", paw, Shapes.Turned("Bean", 24, false, true, new Vector3(.5f, 0), new Vector3(.5f, .001f)), ink, new Vector3(x, 0, z) * .8f, shadow: false).localScale = new Vector3(w, 1, d) * .8f;
                 Bean(0, -.012f, .040f, .032f); Bean(-.026f, .013f, .014f, .019f); Bean(-.0095f, .024f, .015f, .021f); Bean(.0095f, .024f, .015f, .021f); Bean(.026f, .013f, .014f, .019f);
             }
@@ -127,9 +128,9 @@ namespace Paws.World
         }
 
         // ── 椅子：圆润的软垫、外撇的四条腿、低靠背（不挡后颈的动作） ──
-        static void BuildChair(Transform seat, Color cushion)
+        void BuildChair(Transform seat, Color cushion)
         {
-            var c = Prim.Node("Chair", seat, new Vector3(0, 0, -.03f)); Material wood = PawsMat.Lit(T.WoodDark, .3f), soft = PawsMat.Lit(cushion, .12f); const float Y = .40f;
+            var c = Prim.Node("Chair", seat, new Vector3(0, 0, -.03f)); Material wood = PawsMat.Lit(look.WoodDark, .3f), soft = PawsMat.Lit(cushion, .12f); const float Y = .40f;
             Shapes.Put("Frame", c, Shapes.Block(.40f, .035f, .38f, .10f, .010f), wood, new Vector3(0, Y - .075f, 0)); Shapes.Put("Cushion", c, Shapes.Block(.42f, .065f, .40f, .12f, .030f), soft, new Vector3(0, Y - .045f, 0));
             var leg = Shapes.Turned("ChairLeg", 16, true, false, new Vector3(.010f, 0), new Vector3(.014f, 0, .003f), new Vector3(.021f, .34f));
             for (int i = 0; i < 4; i++) { float x = i % 2 == 0 ? 1 : -1, z = i < 2 ? 1 : -1; var foot = new Vector3(.195f * x, 0, .185f * z); Shapes.Put("Leg", c, leg, wood, foot, Quaternion.FromToRotation(Vector3.up, new Vector3(.150f * x, Y - .06f, .140f * z) - foot)); }

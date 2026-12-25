@@ -84,12 +84,12 @@ namespace Paws.Tests.Characters
             var plain = Make(id); var hats = Except(LookCatalog.Hats); string rings = "", tall = "";
             for (int i = 0; i < hats.Length; i++)
             {
-                float big = i % 2 == 0 ? 1 : 0; var l = AnimalLook.Clean(new AnimalLook { Hat = hats[i], Earring = Except(LookCatalog.Earrings)[i % 4], Glasses = Except(LookCatalog.Glasses)[i % 3], Neck = Except(LookCatalog.Necks)[i % 4], Outfit = LookCatalog.Outfits[(i + 1) % LookCatalog.Outfits.Count].Id, Eyes = big * 9, Nose = big * 9, Ears = big * 9 }); var r = Dressed(id, l);
-                foreach (var part in new[] { "Hat", "Earring", "Glasses", "Neck" }) if (part != "Neck" || l.Neck != "bare") Assert.IsTrue(r.Root.GetComponentsInChildren<MeshFilter>().Any(f => f.name == part && f.sharedMesh.vertexCount > 20), part + " 没戴上");
+                float big = i % 2 == 0 ? 1 : 0; var l = AnimalLook.Clean(new AnimalLook { Hat = hats[i], Earring = Except(LookCatalog.Earrings)[i % 4], Glasses = Except(LookCatalog.Glasses)[i % 3], Neck = Except(LookCatalog.Necks)[i % 6], Outfit = LookCatalog.Outfits[(i + 1) % LookCatalog.Outfits.Count].Id, Eyes = big * 9, Nose = big * 9, Ears = big * 9 }); var r = Dressed(id, l);
+                foreach (var part in new[] { "Hat", "Earring", "Glasses", "Neck" }) if (part != "Neck" || l.Neck != "bare") Assert.IsTrue(r.Root.GetComponentsInChildren<MeshFilter>().Any(f => f.name == (part == "Neck" && l.Neck == "scarf" ? "Scarf" : part) && f.sharedMesh.vertexCount > 20), part + " 没戴上");
                 { var halo = r.Anchor(RigAnchor.Halo); var hat = r.Root.GetComponentsInChildren<MeshFilter>().First(f => f.name == "Hat"); float brim = hat.sharedMesh.vertices.Max(v => hat.transform.TransformPoint(v).y); Assert.Greater(halo.position.y, brim + .01f, hats[i] + " 顶到光环了"); Assert.Less(halo.position.y, 1.62f); Assert.GreaterOrEqual(halo.position.y, plain.Anchor(RigAnchor.Halo).position.y - .001f); }
                 foreach (RigAnchor a in Enum.GetValues(typeof(RigAnchor))) { if (a == RigAnchor.Halo) continue; float off = (r.Anchor(a).position - plain.Anchor(a).position).magnitude; Assert.Less(off, .012f, hats[i] + " 让锚点跑了 " + a); }
                 float top = r.Root.GetComponentsInChildren<MeshFilter>().Max(f => { if (f.name == "Ear" || f.transform.parent.name == "Ear") return f.sharedMesh.vertices.Max(v => f.transform.TransformPoint(v).y); var b = f.sharedMesh.bounds; return Enumerable.Range(0, 8).Max(j => f.transform.TransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((j & 1) * 2 - 1, (j & 2) - 1, (j & 4) / 2 - 1))).y); }); tall += hats[i] + ":" + top.ToString("F2") + " "; Assert.Less(top, 1.50f, hats[i] + " 太高了"); foreach (var e in r.Root.GetComponentsInChildren<MeshFilter>().Where(f => f.name == "Earring")) { var p = r.Head.InverseTransformPoint(e.transform.position); if (i == 0) rings += p.ToString("F3"); Assert.Greater(Mathf.Abs(p.x), .03f); }
-                r.SetFirstPerson(true); Assert.IsFalse(r.Root.GetComponentsInChildren<Renderer>().Any(x => x.enabled && x.gameObject.activeInHierarchy && new[] { "Hat", "Earring", "Glasses", "Neck", "Shell" }.Contains(x.name)), "自己的画面里不能有帽子"); UnityEngine.Object.DestroyImmediate(r.Root.gameObject);
+                r.SetFirstPerson(true); Assert.IsFalse(r.Root.GetComponentsInChildren<Renderer>().Any(x => x.enabled && x.gameObject.activeInHierarchy && new[] { "Hat", "Earring", "Glasses", "Neck", "Scarf", "Shell" }.Contains(x.name)), "自己的画面里不能有帽子"); UnityEngine.Object.DestroyImmediate(r.Root.gameObject);
             }
             Debug.Log("PAWS look " + id + " " + tall + " ear " + rings);
         }
@@ -97,18 +97,18 @@ namespace Paws.Tests.Characters
         {
             for (int i = 0; i < 14; i++) { var r = Dressed("fox", new AnimalLook { Eyes = .8f + i % 10 * .05f, Nose = i < 10 ? 1 : 1.2f, Glasses = "round" }); UnityEngine.Object.DestroyImmediate(r.Root.gameObject); } Assert.Less(MeshBank.CustomCount(false), 40, "来回拖滑条不能越攒越多"); Assert.LessOrEqual(MeshBank.CustomCount(true), 64, "换衣服也不能越攒越多");
         }
-        /// <summary>每只动物轮着穿三件，九件都有人穿：手和胳膊一样长、身子不变胖、口袋前面没有毛盖住牌、袖子里不长毛。</summary>
+        /// <summary>每只动物轮着穿三件，每件都有人穿：手和胳膊一样长、身子不变胖、口袋前面没有毛盖住牌、袖子里不长毛。</summary>
         [Test] public void Outfits_FitEveryAnimal([ValueSource(nameof(Ids))] string id)
         {
-            int n = AnimalCatalog.Find(id).Number, all = LookCatalog.Outfits.Count; Assert.AreEqual(9, all); var plain = Make(id);
+            int n = AnimalCatalog.Find(id).Number, all = LookCatalog.Outfits.Count; Assert.AreEqual(15, all); var plain = Make(id);
             for (int k = 0; k < 3; k++)
             {
-                string wear = LookCatalog.Outfits[(n + k * 3) % all].Id; var r = Dressed(id, new AnimalLook { Outfit = wear, Neck = "bare" }); Mesh Named(string s, bool fur) => r.Root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh.name.StartsWith(s) && f.name == "Fur" == fur).Select(f => f.sharedMesh).FirstOrDefault();
+                string wear = LookCatalog.Outfits[(n + k * 5) % all].Id; var r = Dressed(id, new AnimalLook { Outfit = wear, Neck = "bare" }); Mesh Named(string s, bool fur) => r.Root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh.name.StartsWith(s) && f.name == "Fur" == fur).Select(f => f.sharedMesh).FirstOrDefault();
                 foreach (HandSide s in Enum.GetValues(typeof(HandSide))) { var a = r.Arm(s); var b = plain.Arm(s); Assert.Less((a.Wrist.position - b.Wrist.position).magnitude, 1e-4f); Assert.Less((a.CardGrip.position - b.CardGrip.position).magnitude, 1e-4f); }
                 var body = Named("body_torso", false); Assert.IsNotNull(body, wear); Assert.Less(body.vertices.Where(p => p.y > .74f).Max(p => Mathf.Abs(p.x)), .232f, wear + " 桌面以上太宽"); Assert.Less(Triangles(r.Root), 48000, wear); Assert.AreEqual(wear, new AnimalLook { Outfit = wear }.OutfitFor(AnimalCatalog.Find(id)));
                 var fur = Named("fur_torso", true); if (id == "frog") { Assert.IsNull(fur); UnityEngine.Object.DestroyImmediate(r.Root.gameObject); continue; }
                 if (fur != null) Assert.IsFalse(fur.vertices.Any(p => p.z > .05f && Mathf.Abs(p.x) < Tailor.PocketHalf - .012f && p.y > Tailor.PocketBottom + .012f && p.y < Tailor.PocketTop && BodyShapes.Torso.At(p) > .007f), id + " 的毛盖住了 " + wear + " 的口袋");
-                var up = Named("fur_upper", true); if (Tailor.SleeveOf(wear) == Sleeve.Long) Assert.IsNull(up, "长袖里不长毛"); else { Assert.IsNotNull(up, wear); if (Tailor.SleeveOf(wear) == Sleeve.Short) Assert.Greater(up.bounds.min.z, Tailor.SleeveEnd - .02f, "短袖里不长毛"); }
+                var up = Named("fur_upper", true); if (Tailor.SleeveOf(wear) >= Sleeve.Long) Assert.IsNull(up, "长袖里不长毛"); else { Assert.IsNotNull(up, wear); if (Tailor.SleeveOf(wear) == Sleeve.Short) Assert.Greater(up.bounds.min.z, Tailor.SleeveEnd - .02f, "短袖里不长毛"); }
                 UnityEngine.Object.DestroyImmediate(r.Root.gameObject);
             }
         }

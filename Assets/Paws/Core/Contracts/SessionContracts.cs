@@ -21,6 +21,8 @@ namespace Paws.Core
     {
         public int SeatCount = 4; public int LocalSeat = 0; public int Seed = 20261224;
         public List<SeatPlayer> Players = new List<SeatPlayer>();
+        /// <summary>在哪里打，见 PlaceCatalog。开局时已经定好，不会是“随机”。</summary>
+        public string Place = "";
         /// <summary>谁先当警长，-1 是本人。</summary>
         public int SheriffSeat = -1;
         /// <summary>抓对以后警徽交给被抓的人。</summary>

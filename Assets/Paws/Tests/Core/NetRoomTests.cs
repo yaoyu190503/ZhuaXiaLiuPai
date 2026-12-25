@@ -36,7 +36,18 @@ namespace Paws.Tests.Core
             Assert.AreEqual(5, a.Players.Count); Assert.AreEqual(3, a.Players.Count(p => p.Bot)); Assert.AreEqual((0, 1), (a.LocalSeat, b.LocalSeat)); Assert.IsTrue(a.Online && !a.Follows && b.Follows); CollectionAssert.AreEqual(a.Players.Select(p => p.Name + p.AnimalId + p.Bot), b.Players.Select(p => p.Name + p.AnimalId + p.Bot)); Assert.AreEqual(5, a.Players.Select(p => p.AnimalId).Distinct().Count());
             Assert.AreNotEqual(a.Seed, b.Seed, "洗牌的种子不给别人"); CollectionAssert.AreEqual(a.Deal.Hands[1].Select(c => c.Face.ArtName), b.Deal.Hands[1].Select(c => c.Face.ArtName)); Assert.IsTrue(b.Deal.Hands[0].All(c => !c.Known)); Assert.AreEqual(90 - 5 * 7, b.Deal.Pile.Count); Assert.IsTrue(b.FullRound);
         }
-        [Test] public void OneIsNotEnough() { var h = Host(); h.SetReady(true); Assert.AreEqual(RoomError.NotEnoughPlayers, h.StartCountdown().Error); }
+        /// <summary>电脑补位开着：一个人也能开，走不联机的那条路；打完房间还在，朋友还能进来。</summary>
+        [Test] public void OneIsEnoughWithBots_NotWithout()
+        {
+            var h = Host(5); TableSession a = null; h.Started += s => a = s; Assert.IsTrue(h.SetBots(false).Ok); Assert.AreEqual(RoomError.NotEnoughPlayers, h.StartCountdown().Error); Assert.IsTrue(h.SetBots(true).Ok); Assert.IsTrue(h.SetPlace("train").Ok); Assert.IsTrue(h.StartCountdown().Ok); Assert.IsTrue(Until(() => a != null, 2)); Assert.IsFalse(a.Online); Assert.AreEqual(5, a.Players.Count); Assert.AreEqual("train", a.Place);
+            Assert.AreEqual(RoomError.AlreadyStarted, Enter(New(), h.Room.Code).Error); h.ReturnToLobby(); Assert.AreEqual(2, Friend(h).Room.Players.Count);
+        }
+        /// <summary>房主改电脑补位和场景，客人马上看到；关着补位时空椅子撤走，两边座位号一样。</summary>
+        [Test] public void BotsAndPlace_ReachGuests_NoBotsClosesRanks()
+        {
+            var h = Host(6); var g = new[] { Friend(h, "一一"), Friend(h, "二二"), Friend(h, "三三") }; Assert.IsTrue(g[2].MoveTo(5).Ok); Assert.IsTrue(Until(() => h.Room.At(5) != null)); Assert.AreEqual(RoomError.NotHost, g[0].SetBots(false).Error); Assert.AreEqual(RoomError.NotHost, g[0].SetPlace("hotel").Error); h.SetBots(false); h.SetPlace("hotel"); Assert.IsTrue(Until(() => g.All(x => !x.Room.Bots && x.Room.Place == "hotel")));
+            var got = new Dictionary<NetRoomService, TableSession>(); foreach (var s in g.Append(h)) s.Started += t => got[s] = t; foreach (var s in g) s.SetReady(true); Assert.IsTrue(Until(() => h.Room.GuestsReady)); Assert.IsTrue(h.StartCountdown().Ok); Assert.IsTrue(Until(() => got.Count == 4, 6)); Assert.IsTrue(got.Values.All(t => t.SeatCount == 4 && t.Place == "hotel" && !t.Players.Any(p => p.Bot))); Assert.AreEqual(3, got[g[2]].LocalSeat); Assert.IsTrue(Until(() => g[2].Room.Me.Seat == 3 && g[2].Room.SeatCount == 4)); h.ReturnToLobby(); Assert.IsTrue(Until(() => g.All(x => x.Room.SeatCount == 6 && x.Room.Phase == RoomPhase.Lobby)));
+        }
         [Test] public void Full_Started_AndWrongCodes()
         {
             var h = Host(); var g = new[] { Friend(h, "一一"), Friend(h, "二二"), Friend(h, "三三") }; Assert.AreEqual(RoomError.Full, Enter(New(), h.Room.Code).Error); Assert.IsTrue(h.Kick(2).Ok); var all = new[] { h, g[0], g[2] }; Ready(all); h.StartCountdown(); Assert.IsTrue(Until(() => all.All(s => s.Room.Phase == RoomPhase.InGame), 6)); var late = New(); Assert.AreEqual(RoomError.AlreadyStarted, Enter(late, h.Room.Code).Error); Assert.IsNull(late.Room);

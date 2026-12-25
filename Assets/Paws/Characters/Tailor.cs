@@ -2,19 +2,20 @@ using UnityEngine;
 
 namespace Paws.Characters
 {
-    public enum Sleeve { None, Short, Long }
+    /// <summary>Long 卷到手肘，Full 一直到手腕。</summary>
+    public enum Sleeve { None, Short, Long, Full }
 
     /// <summary>
     /// 衣服的裁剪图。每件衣服是一个函数：大于 0 的地方是布，小于 0 时绝对值大约是离布边多远（米）。
     /// 躯干照它染色、抬高，毛照它在布边收短，两边永远对得上。编号见 LookCatalog.Outfits。
     /// </summary>
-    public static class Tailor
+    public static partial class Tailor
     {
         public const float ShirtLift = .0035f, ClothLift = .0065f, SleeveEnd = .138f;
         /// <summary>胸前口袋占的地方：半宽、下边、上边。</summary>
         public const float PocketHalf = .108f, PocketTop = .802f, PocketBottom = .668f;
 
-        public static Sleeve SleeveOf(string outfit) => outfit == "apron" || outfit == "sweater" ? Sleeve.Long : outfit == "tee" || outfit == "stripe" || outfit == "aloha" || outfit == "overtee" ? Sleeve.Short : Sleeve.None;
+        public static Sleeve SleeveOf(string outfit) => outfit is "suit" or "tux" or "tang" or "trench" or "pilot" ? Sleeve.Full : outfit == "apron" || outfit == "sweater" ? Sleeve.Long : outfit == "tee" || outfit == "stripe" || outfit == "aloha" || outfit == "overtee" ? Sleeve.Short : Sleeve.None;
         public static bool HasShirt(string outfit) => SleeveOf(outfit) != Sleeve.None;
 
         static float Flat(Vector3 p) => new Vector2(p.x, p.z).magnitude;
@@ -49,6 +50,9 @@ namespace Paws.Characters
                 case "bare": return Sling(p);
                 case "vest": return Mathf.Max(Vest(p), .600f - p.y);
                 case "overalls": return Overalls(p);
+                case "gown": return Gown(p);
+                case "suit": case "tux": case "trench": case "pilot": return Buttoned(p);
+                case "tang": return -Collar(p + Vector3.down * .062f); // 布一直接到立领里面
                 case "overtee": return Mathf.Max(Shirt(outfit, p), Overalls(p)); // 两层都算，背带压过领口的那一截也不能冒毛
                 default: return Shirt(outfit, p);
             }

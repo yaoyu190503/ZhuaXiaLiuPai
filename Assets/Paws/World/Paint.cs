@@ -38,27 +38,28 @@ namespace Paws.World
 
         static Material Once(string key, Func<Material> make) { if (mats.TryGetValue(key, out var m) && m != null) return m; m = make(); m.name = key; m.hideFlags = Keep; return mats[key] = m; }
 
-        /// <summary>桌面：几块并排的暖木板，板缝和刀痕顺着木纹。</summary>
-        public static Material Planks() => Once("Planks", () =>
+        /// <summary>桌面和木地板：几块并排的木板，板缝和刀痕顺着木纹。</summary>
+        public static Material Planks(string key, Color wood, Color dark, Color light, int boards = 7, float shine = .22f, bool repeat = false) => Once("Planks" + key, () =>
         {
-            const int S = 1024, N = 7; var g = new Page(S, S, 7); var tone = new float[N]; for (int i = 0; i < N; i++) tone[i] = g.R(-.09f, .09f);
+            const int S = 1024; int N = boards; var g = new Page(S, S, 7); var tone = new float[N]; for (int i = 0; i < N; i++) tone[i] = g.R(-.09f, .09f);
             g.Fill((x, y) =>
             {
-                float p = y / (float)S * N; int k = (int)p; float e = Mathf.Min(p - k, k + 1 - p) * S / N;
+                float p = y / (float)S * N; int k = Mathf.Min((int)p, N - 1); float e = Mathf.Min(p - k, k + 1 - p) * S / N;
                 float q = Mathf.PerlinNoise(x * .004f + k * 9.1f, y * .055f) - .5f, w = Mathf.PerlinNoise(x * .0016f + 40, y * .012f) - .5f;
-                var c = WorldTuning.Wood * (1 + tone[k] + q * .20f + w * .12f); return Color.Lerp(WorldTuning.WoodDark * .7f, c, Mathf.Clamp01(e / 2.2f)) + new Color(0, 0, 0, 1);
+                var c = wood * (1 + tone[k] + q * .20f + w * .12f); return Color.Lerp(dark * .7f, c, Mathf.Clamp01(e / 2.2f)) + new Color(0, 0, 0, 1);
             });
-            for (int i = 0; i < 520; i++) { bool dark = i % 5 < 3; g.Nick(new Vector2(g.R(0, S), g.R(0, S)), new Vector2(1, g.R(-.02f, .02f)), g.R(26, 120), g.R(.7f, 1.7f), dark ? WorldTuning.WoodDark : PawsMat.Hex("#B57A4C"), dark ? .55f : .34f); }
-            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Clamp), .22f));
+            for (int i = 0; i < 520; i++) { bool deep = i % 5 < 3; g.Nick(new Vector2(g.R(0, S), g.R(0, S)), new Vector2(1, g.R(-.02f, .02f)), g.R(26, 120), g.R(.7f, 1.7f), deep ? dark : light, deep ? .55f : .34f); }
+            return new Material(PawsMat.Textured(g.Bake(repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp), shine));
         });
 
         /// <summary>地砖：低对比的棋盘格，一张图是 2×2 块。</summary>
-        public static Material Tiles() => Once("Tiles", () =>
+        public static Material Tiles(string key = "", string one = "#3D3547", string two = "#574A55", string gap = "#2A2433", float shine = .3f, int veins = 0) => Once("Tiles" + key, () =>
         {
-            const int S = 512; var g = new Page(S, S, 11); Color a = PawsMat.Hex("#3D3547"), b = PawsMat.Hex("#574A55"), line = PawsMat.Hex("#2A2433");
+            const int S = 512; var g = new Page(S, S, 11); Color a = PawsMat.Hex(one), b = PawsMat.Hex(two), line = PawsMat.Hex(gap);
             g.Fill((x, y) => { int h = S / 2; float e = Mathf.Min(Mathf.Min(x % h, h - x % h), Mathf.Min(y % h, h - y % h)); var c = (x / h + y / h) % 2 == 0 ? a : b; c *= 1 + (Mathf.PerlinNoise(x * .012f, y * .012f) - .5f) * .16f; c.a = 1; return Color.Lerp(line, c, Mathf.Clamp01((e - 2f) / 2f)); });
             for (int i = 0; i < 26; i++) g.Nick(new Vector2(g.R(0, S), g.R(0, S)), new Vector2(1, g.R(-1, 1)), g.R(10, 30), 1.1f, line, .4f);
-            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Repeat), .3f));
+            for (int i = 0; i < veins; i++) { var p = new Vector2(g.R(0, S), g.R(0, S)); var d = new Vector2(1, g.R(.4f, 1.1f)); for (int k = 0; k < 4; k++) { float len = g.R(26, 60); g.Nick(p, d, len, g.R(.8f, 1.8f), Color.white, .16f); p += d.normalized * len * .8f; d += new Vector2(g.R(-.5f, .5f), g.R(-.5f, .5f)); } }   // 大理石纹
+            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Repeat), shine));
         });
 
         /// <summary>窗外的雨夜街景：远处的楼和虚掉的灯。自己发一点光，不受室内灯影响。</summary>
@@ -88,6 +89,59 @@ namespace Paws.World
                 for (int s = 0; s < len; s++) { float u = s / len; int yy = ((int)(y + s) % H + H) % H; for (int q = -4; q <= 4; q++) g.Mix((int)(x + s * .10f) + q, yy, drop, a * Mathf.Clamp01(w * (1 - u) * 1.2f - Mathf.Abs(q) + .5f)); }
             }
             var m = new Material(PawsMat.Clear(new Color(1, 1, 1, .6f))); m.SetTexture("_BaseMap", g.Bake(TextureWrapMode.Repeat)); m.SetTextureScale("_BaseMap", new Vector2(2.0f, 1.0f)); return m;
+        });
+
+        /// <summary>从下到上的一条渐变，自己发光。天空用它：图很小，太阳、云和月亮另外用小片拼，再近也是利落的边。</summary>
+        public static Material Gradient(string key, float power, params string[] stops) => Once("Gradient" + key, () =>
+        {
+            const int H = 256; var g = new Page(4, H, 1); var c = System.Array.ConvertAll(stops, PawsMat.Hex); g.Fill((x, y) => { float t = y / (H - 1f) * (c.Length - 1); int k = Mathf.Min((int)t, c.Length - 2); return Color.Lerp(c[k], c[k + 1], Mathf.SmoothStep(0, 1, t - k)); });
+            var m = new Material(PawsMat.Glow(Color.black, 1f)); m.SetColor("_EmissionColor", Color.white * power); m.SetTexture("_EmissionMap", g.Bake(TextureWrapMode.Clamp)); m.SetFloat("_Smoothness", 0); return m;
+        });
+
+        /// <summary>地毯：深底，一格一格的菱形，四边连得上。</summary>
+        public static Material Carpet(string key, string ground, string line, string dot) => Once("Carpet" + key, () =>
+        {
+            const int S = 512, C = 128; var g = new Page(S, S, 5); Color a = PawsMat.Hex(ground), b = PawsMat.Hex(line), d = PawsMat.Hex(dot);
+            g.Fill((x, y) =>
+            {
+                float u = Mathf.Abs(x % C - C / 2f) / (C / 2f), v = Mathf.Abs(y % C - C / 2f) / (C / 2f), k = u + v; var c = a * (1 + (Mathf.PerlinNoise(x * .35f, y * .35f) - .5f) * .16f);
+                c = Color.Lerp(c, b, Mathf.Clamp01(3.2f - Mathf.Abs(k - 1) * 34)); c = Color.Lerp(c, b, .7f * Mathf.Clamp01(2.0f - Mathf.Abs(k - .62f) * 34)); c = Color.Lerp(c, d, Mathf.Clamp01((.22f - k) * 14)); c.a = 1; return c;
+            });
+            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Repeat), .02f));
+        });
+
+        /// <summary>墙纸：一层一层的扇子，老酒店那种。颜色只差一点点，远看是暗纹。</summary>
+        public static Material Fans(string key, string ground, string line) => Once("Fans" + key, () =>
+        {
+            const int S = 512, C = 128; var g = new Page(S, S, 5); Color a = PawsMat.Hex(ground), b = PawsMat.Hex(line);
+            g.Fill((x, y) =>
+            {   // 下面一排盖住上面一排：从最靠下的扇子开始找，先碰到谁就是谁
+                float best = 0; for (int row = -1; row <= 2; row++)
+                {
+                    float cy = Mathf.Floor(y / (C / 2f)) * (C / 2f) - C / 2f + row * C / 2f; int odd = Mathf.RoundToInt(cy / (C / 2f)) & 1; float cx = (Mathf.Round((x - odd * C / 2f) / C) * C) + odd * C / 2f, r = new Vector2(x - cx, y - cy).magnitude / (C / 2f); if (r > 1 || y < cy) continue;
+                    float q = r * 4; best = Mathf.Clamp01(1.6f - Mathf.Abs(q - Mathf.Round(q)) * 9) * (r > .16f ? 1 : 0); break;
+                }
+                var c = Color.Lerp(a, b, best); c.a = 1; return c;
+            });
+            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Repeat), .12f));
+        });
+
+        /// <summary>车窗外的山或者近处的树，透明底，左右连得上，自己往后退。near 是近处那层：树更高、更密，隔一段一根电线杆。</summary>
+        public static Material Hills(bool near) => Once(near ? "Trees" : "Hills", () =>
+        {
+            const int W = 1024, H = 256; var g = new Page(W, H, near ? 9 : 4); Color c = PawsMat.Hex(near ? "#141B30" : "#33456F"), lamp = PawsMat.Hex("#FFC766"); g.Fill((x, y) => new Color(c.r, c.g, c.b, 0));
+            float Wave(int x, float k, float at) => Mathf.Sin((x / (float)W * k + at) * Mathf.PI * 2);
+            for (int x = 0; x < W; x++) { float top = near ? 26 + 9 * Wave(x, 3, .1f) + 5 * Wave(x, 7, .4f) : 92 + 34 * Wave(x, 2, .2f) + 16 * Wave(x, 5, .7f) + 5 * Wave(x, 11, .1f); for (int y = 0; y < H; y++) if (y < top + 1) g.Mix(x, y, c, Mathf.Clamp01(top - y + .5f)); }
+            if (near) for (int i = 0; i < 30; i++)
+            {   // 一棵棵松树：三层尖尖的
+                float x = i * W / 30f + g.R(-12, 12), h = g.R(54, 118), w = h * g.R(.17f, .23f); for (int y = 0; y < h; y++) { float t = y / h, k = t * 3 - Mathf.Floor(t * 3), half = w * (1 - t) * (1.05f - k * .42f); for (int q = -Mathf.CeilToInt(half) - 1; q <= half + 1; q++) g.Mix((int)x + q, 20 + y, c, Mathf.Clamp01(half - Mathf.Abs(q) + .5f)); }
+            }
+            if (near) { for (int y = 0; y < 206; y++) for (int q = -2; q <= 2; q++) g.Mix(300 + q, y, c, 1); foreach (int y0 in new[] { 176, 194 }) for (int q = -20; q <= 20; q++) for (int k = 0; k < 4; k++) g.Mix(300 + q, y0 + k, c, 1); for (int x = 0; x < W; x++) foreach (int y0 in new[] { 180, 198 }) { float s = Mathf.Repeat(x - 300, W) / W * 2 - 1; g.Mix(x, y0 - Mathf.RoundToInt(26 * (1 - s * s)), c, .9f); } }
+            else for (int i = 0; i < 7; i++)
+            {   // 山脚下几座亮着灯的小屋
+                int x = (int)g.R(0, W), y = 34 + i * 17 % 30; for (int a = -9; a <= 9; a++) for (int b = 0; b < 11 + Mathf.Max(0, 8 - Mathf.Abs(a)); b++) g.Mix(x + a, y + b, PawsMat.Hex("#1D2848"), 1); for (int a = -4; a <= 0; a++) for (int b = 3; b < 8; b++) g.Mix(x + a, y + b, lamp, 1);
+            }
+            var m = new Material(PawsMat.Clear(Color.white)); m.SetTexture("_BaseMap", g.Bake(TextureWrapMode.Repeat)); m.SetFloat("_Smoothness", 0); return m;
         });
     }
 }

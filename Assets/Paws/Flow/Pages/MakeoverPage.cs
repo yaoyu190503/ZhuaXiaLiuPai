@@ -16,7 +16,7 @@ namespace Paws.Flow
     {
         static string[] Tabs => new[] { Lang.T("装饰"), Lang.T("五官"), Lang.T("衣服"), Lang.T("毛色") };
         readonly AnimalRecord animal; readonly AnimalLook was; readonly string confirm, called; readonly Action<AnimalLook, string> done; readonly Action back; NameField name;
-        string typed; AnimalLook look; int tab; RectTransform body; readonly List<PawsButton> tabs = new List<PawsButton>();
+        string typed; AnimalLook look; int tab; readonly List<Action> own = new List<Action>(); RectTransform body; readonly List<PawsButton> tabs = new List<PawsButton>();
         /// <summary>现在的打扮。</summary>
         public AnimalLook Current => look;
 
@@ -36,11 +36,11 @@ namespace Paws.Flow
 
         void Open(int k)
         {
-            tab = k; Preview.Focus(k != 2); for (int i = 0; i < tabs.Count; i++) tabs[i].Chosen = i == k; Ui.Clear(body);
+            tab = k; Preview.Focus(k != 2); for (int i = 0; i < tabs.Count; i++) tabs[i].Chosen = i == k; Ui.Clear(body); own.Clear();
             if (k == 0)
             {
-                float y = 14; y = Chips(Lang.T("帽子"), LookCatalog.Hats, () => look.Hat, v => look.Hat = v, y, "hat"); y = Chips(Lang.T("耳环"), LookCatalog.Earrings, () => look.Earring, v => look.Earring = v, y, "earring"); y = Chips(Lang.T("眼镜"), LookCatalog.Glasses, () => look.Glasses, v => look.Glasses = v, y, "glasses");
-                y = Chips(Lang.T("脖子"), LookCatalog.Necks, () => look.Neck, v => look.Neck = v, y, "neck"); Swatches(Lang.T("帽子和围巾的颜色"), LookCatalog.ClothColors, animal.Scarf, () => look.Trim, v => look.Trim = v, y + 2, 16, "trim");
+                float y = 14; y = Chips(Lang.T("帽子"), LookCatalog.Hats, () => look.Hat, v => look.Hat = v, y, "hat", 52); y = Chips(Lang.T("耳环"), LookCatalog.Earrings, () => look.Earring, v => look.Earring = v, y, "earring", 52); y = Chips(Lang.T("眼镜"), LookCatalog.Glasses, () => look.Glasses, v => look.Glasses = v, y, "glasses", 52);
+                y = Chips(Lang.T("脖子"), LookCatalog.Necks, () => look.Neck, v => look.Neck = v, y, "neck", 52); Swatches(Lang.T("帽子、围巾和领带的颜色"), LookCatalog.ClothColors, () => animal.Scarf, () => look.Trim, v => look.Trim = v, y + 2, 16, "trim");
             }
             else if (k == 1)
             {
@@ -49,31 +49,31 @@ namespace Paws.Flow
             }
             else if (k == 2)
             {
-                float y = Chips(Lang.T("款式"), LookCatalog.Outfits, () => look.OutfitFor(animal), v => look.Outfit = v, 18, "outfit"); y = Swatches(Lang.T("衣服颜色"), LookCatalog.ClothColors, animal.Cloth, () => look.Cloth, v => look.Cloth = v, y + 4, 8, "cloth"); Swatches(Lang.T("帽子和围巾的颜色"), LookCatalog.ClothColors, animal.Scarf, () => look.Trim, v => look.Trim = v, y + 8, 16, "trim");
+                float y = Chips(Lang.T("款式"), LookCatalog.Outfits, () => look.OutfitFor(animal), v => look.Outfit = v, 18, "outfit"); y = Swatches(Lang.T("衣服颜色"), LookCatalog.ClothColors, () => look.OwnCloth(animal), () => look.Cloth, v => look.Cloth = v, y + 4, 8, "cloth"); Swatches(Lang.T("帽子、围巾和领带的颜色"), LookCatalog.ClothColors, () => animal.Scarf, () => look.Trim, v => look.Trim = v, y + 8, 16, "trim");
             }
             else
             {
-                float y = Swatches(animal.Id == "frog" ? Lang.T("皮肤颜色（头、身体和手）") : Lang.T("毛色（头、身体和手）"), LookCatalog.FurColors, animal.Fur, () => look.Fur, v => look.Fur = v, 18, 8, "fur"); Swatches(animal.Id == "frog" ? Lang.T("肚皮颜色") : Lang.T("脸颊和肚子的浅色毛"), LookCatalog.FurColors, animal.FurLight, () => look.Light, v => look.Light = v, y + 10, 8, "light");
+                float y = Swatches(animal.Id == "frog" ? Lang.T("皮肤颜色（头、身体和手）") : Lang.T("毛色（头、身体和手）"), LookCatalog.FurColors, () => animal.Fur, () => look.Fur, v => look.Fur = v, 18, 8, "fur"); Swatches(animal.Id == "frog" ? Lang.T("肚皮颜色") : Lang.T("脸颊和肚子的浅色毛"), LookCatalog.FurColors, () => animal.FurLight, () => look.Light, v => look.Light = v, y + 10, 8, "light");
             }
         }
 
         /// <summary>一排文字选项，一行五个。返回下一排的位置。</summary>
-        float Chips(string title, IReadOnlyList<LookItem> items, Func<string> get, Action<string> set, float y, string id)
+        float Chips(string title, IReadOnlyList<LookItem> items, Func<string> get, Action<string> set, float y, string id, float h = 56)
         {
-            const float w = 138, h = 56, gap = 9; Ui.Label(body, title, 30, y, 90, h, 27, FlowStyle.Cream); var made = new List<PawsButton>();
+            const float w = 138, gap = 9; Ui.Label(body, title, 30, y, 90, h, 27, FlowStyle.Cream); var made = new List<PawsButton>();
             for (int i = 0; i < items.Count; i++) { var it = items[i]; int k = i; made.Add(Ui.Button(body, it.Name, 124 + i % 5 * (w + gap), y + i / 5 * (h + gap), w, h, Look.Night, () => { set(it.Id); for (int j = 0; j < made.Count; j++) made[j].Chosen = j == k; Changed(); }, 23, id + "_" + i)); made[i].Chosen = it.Id == get(); }
             return y + (items.Count + 4) / 5 * (h + gap) + 12;
         }
 
         /// <summary>色板，第一格是动物自己的颜色。perRow 决定大格还是小格。</summary>
-        float Swatches(string title, IReadOnlyList<LookItem> colours, string own, Func<string> get, Action<string> set, float y, int perRow, string id)
+        float Swatches(string title, IReadOnlyList<LookItem> colours, Func<string> mine, Func<string> get, Action<string> set, float y, int perRow, string id)
         {
-            float gap = perRow > 8 ? 7 : 12, w = (798 - (perRow - 1) * gap) / perRow, h = perRow > 8 ? 46 : 72; var made = new List<PawsButton>(); Ui.Label(body, title, 30, y, 460, 40, 25, FlowStyle.Cream); var name = Ui.Label(body, "", 500, y, 328, 40, 23, FlowStyle.LampLight, TextAnchor.MiddleRight); y += 44;
+            float gap = perRow > 8 ? 7 : 12, w = (798 - (perRow - 1) * gap) / perRow, h = perRow > 8 ? 46 : 62; var made = new List<PawsButton>(); Ui.Label(body, title, 30, y, 460, 40, 25, FlowStyle.Cream); var name = Ui.Label(body, "", 500, y, 328, 40, 23, FlowStyle.LampLight, TextAnchor.MiddleRight); y += 44;
             var all = new List<LookItem> { new LookItem("", Lang.T("本色")) }; all.AddRange(colours); void Mark() { for (int j = 0; j < made.Count; j++) { bool on = all[j].Id == get(); made[j].Chosen = on; if (on) name.text = all[j].Name; } }
             for (int i = 0; i < all.Count; i++)
             {
-                var c = all[i]; var b = Ui.Button(body, null, 30 + i % perRow * (w + gap), y + i / perRow * (h + gap), w, h, Look.Card, () => { set(c.Id); Mark(); Changed(); }, 20, id + "_" + i); made.Add(b); float q = perRow > 8 ? 7 : 9; var fill = Shared.PawsMat.Hex(i == 0 ? own : c.Id);
-                Ui.Rect(b.Body, q, q, w - q * 2, h - q * 2, fill, 0, 4); if (i == 0) Ui.Label(b.Body, perRow > 8 ? Lang.T("本") : Lang.T("本色"), 2, 0, w - 4, h, perRow > 8 ? 20 : 23, fill.grayscale > .5f ? FlowStyle.Ink : FlowStyle.Cream, TextAnchor.MiddleCenter);
+                var c = all[i]; var b = Ui.Button(body, null, 30 + i % perRow * (w + gap), y + i / perRow * (h + gap), w, h, Look.Card, () => { set(c.Id); Mark(); Changed(); }, 20, id + "_" + i); made.Add(b); float q = perRow > 8 ? 7 : 9; var fill = Shared.PawsMat.Hex(i == 0 ? mine() : c.Id);
+                var patch = Ui.Rect(b.Body, q, q, w - q * 2, h - q * 2, fill, 0, 4); if (i == 0) { var word = Ui.Label(b.Body, perRow > 8 ? Lang.T("本") : Lang.T("本色"), 2, 0, w - 4, h, perRow > 8 ? 20 : 23, fill.grayscale > .5f ? FlowStyle.Ink : FlowStyle.Cream, TextAnchor.MiddleCenter); own.Add(() => { var now = Shared.PawsMat.Hex(mine()); patch.color = now; word.color = now.grayscale > .5f ? FlowStyle.Ink : FlowStyle.Cream; }); }
             }
             Mark(); return y + (all.Count + perRow - 1) / perRow * (h + gap) + 6;
         }
@@ -88,7 +88,7 @@ namespace Paws.Flow
 
         /// <summary>打扮和名字一起存。名字不合格就先别走。</summary>
         void Accept() { string n = name.Accept(); if (n == null) { App.Toast(name.Check.Message); return; } done(look, n); }
-        void Changed() => Preview.Show(animal, look);
+        void Changed() { foreach (var a in own) a(); Preview.Show(animal, look); }   // 换了款式，“本色”那一格也跟着变
         void Reset() { look = new AnimalLook(); Open(tab); Changed(); }
         /// <summary>随机一身：不是每样都戴，免得每次都像圣诞树。</summary>
         void Shuffle()

@@ -50,6 +50,19 @@ namespace Paws.Tests.World
             Assert.Less(Vector3.Dot(t[0].transform.forward, t[1].transform.forward), 0);
             for (int i = 0; i < table.SeatCount; i++) { var x = table.SeatRoot(i).GetComponentInChildren<Text>().transform; Assert.Less(Vector3.Angle(x.forward, x.position - cam.Camera.transform.position), 25f, "座位 " + i + " 的铭牌没有正对本人"); }
         }
+        /// <summary>每个地方：外壳在、桌子和座位一模一样、主灯一样亮、没有碰撞体挡鼠标、零件数量有数、拆掉不留东西。</summary>
+        [Test] public void EveryPlace_SameTable_DifferentRoom([Values("diner", "train", "terrace", "hotel")] string id)
+        {
+            var other = new GameObject("Other"); try
+            {
+                var t = TableView.Create(other.transform, 6, id); table.SetSeatCount(6); for (int i = 0; i < 6; i++) Assert.Less((t.SeatRoot(i).localPosition - table.SeatRoot(i).localPosition).magnitude, 1e-5f); Assert.Less((t.PlayPile.localPosition - table.PlayPile.localPosition).magnitude, 1e-5f);
+                string shell = new[] { "Diner", "Train", "Terrace", "Hotel" }.Single(n => t.Root.Find(n) != null); Assert.AreEqual(id, shell.ToLower()); Assert.AreEqual(0, other.GetComponentsInChildren<Collider>(true).Length);
+                Light Key(GameObject g) => g.GetComponentsInChildren<Light>().Single(l => l.name == "Key"); var a = Key(host); var b = Key(other); Assert.AreEqual(a.intensity, b.intensity); Assert.AreEqual(a.color, b.color); Assert.AreEqual(a.shadows, b.shadows); Assert.LessOrEqual(other.GetComponentsInChildren<Light>().Length, 9);
+                var all = other.GetComponentsInChildren<MeshFilter>(); int tris = all.Sum(m => (int)m.sharedMesh.GetIndexCount(0) / 3); Debug.Log($"PAWS 场景 {id} {tris} 个三角形 {all.Length} 个零件"); Assert.Less(tris, 260000); Assert.Less(all.Length, 230); foreach (var m in all) foreach (var v in m.sharedMesh.vertices) Assert.IsFalse(float.IsNaN(v.x + v.y + v.z), m.name + " 有坏点");
+            }
+            finally { Object.DestroyImmediate(other); }
+        }
+        [Test] public void UnknownPlace_IsTheDiner() { var o = new GameObject("Other"); try { Assert.IsNotNull(TableView.Create(o.transform, 4, "月球").Root.Find("Diner")); Assert.IsNotNull(table.Root.Find("Diner")); } finally { Object.DestroyImmediate(o); } }
         [Test] public void LongName_ShrinksToFit() { table.SetNamePlate(0, "一二三四五六七八九十甲乙"); var x = table.SeatRoot(0).GetComponentInChildren<Text>(); Assert.LessOrEqual(x.preferredWidth, ((RectTransform)x.transform.parent).sizeDelta.x * 1.03f); }
 
         [Test] public void Look_FollowsTheMouse_AndStaysInsideLimits()

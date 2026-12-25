@@ -134,6 +134,12 @@ namespace Paws.Characters.Editor
         [PawsShot("body_usual_a", Width = 1920, Height = 1000)] static Camera UsualA() => Bodies(0, 12, i => null);
         [PawsShot("body_usual_b", Width = 1920, Height = 1000)] static Camera UsualB() => Bodies(10, 12, i => null);
         static readonly string[] wearers = { "fox", "cat", "bear", "raccoon", "panda", "wolf", "shiba", "rabbit", "sheep", "frog" };
+        /// <summary>六件正装，每件穿在两只动物身上，脖子跟着衣服配。</summary>
+        static AnimalLook Smart(int i) => new AnimalLook { Outfit = LookCatalog.Outfits[9 + (i < 5 ? i : i - 5 + (i == 5 ? 5 : -1)) % 6].Id, Hat = i == 1 || i == 7 ? "tophat" : "", Cloth = i == 0 ? "#2F4C7A" : i == 2 ? "#A23B4E" : i == 3 ? "#B8392E" : "" };
+        static readonly string[] smart = { "fox", "cat", "rabbit", "panda", "raccoon", "bear", "sheep", "otter", "frog", "goat" };
+        [PawsShot("body_smart", Width = 1920, Height = 1000)] static Camera SmartFront() => Bodies(0, 0, Smart, i => smart[i], false);
+        [PawsShot("body_smart_rest", Width = 1920, Height = 1000)] static Camera SmartRest() => Bodies(0, 24, Smart, i => smart[i]);
+        [PawsShot("body_smart_back", Width = 1920, Height = 1000)] static Camera SmartBack() => Bodies(0, 180, Smart, i => smart[i]);
         static AnimalLook Wear(int i) => new AnimalLook { Outfit = LookCatalog.Outfits[i % LookCatalog.Outfits.Count].Id, Neck = "bare" };
         [PawsShot("body_wear", Width = 1920, Height = 1000)] static Camera WearFront() => Bodies(0, 14, Wear, i => wearers[i]);
         [PawsShot("body_wear_back", Width = 1920, Height = 1000)] static Camera WearBack() => Bodies(0, 160, Wear, i => wearers[i]);

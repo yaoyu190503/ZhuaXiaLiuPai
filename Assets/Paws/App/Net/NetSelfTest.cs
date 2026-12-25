@@ -69,7 +69,7 @@ namespace Paws.App
 
         IEnumerator EnterTable(string mark)
         {
-            yield return Click("Ready"); yield return Until("大家都准备好了" + mark, () => app.Rooms.Room != null && (app.Rooms.Room.AllReady || app.Rooms.Room.Phase != RoomPhase.Lobby), 20); if (host) yield return Click("Start");
+            if (!host) yield return Click("Ready"); yield return Until("大家都准备好了" + mark, () => app.Rooms.Room != null && (app.Rooms.Room.GuestsReady && app.Rooms.Room.Players.Count == 2 || app.Rooms.Room.Phase != RoomPhase.Lobby), 20); if (host) yield return Click("Start");
             yield return Until("牌桌摆好了" + mark, () => (T = FindFirstObjectByType<TableScene>()) != null && T.Net != null && app.AtTable, 45); yield return Until("等到对方坐好才开始" + mark, () => !T.Round.Waiting && (host || T.Net.Guest.Synced), 30);
         }
 
@@ -78,7 +78,7 @@ namespace Paws.App
             app.BootReady(); yield return Until("启动", () => app.Page != null, 15); app.Me.Name = host ? "房主老周" : "朋友阿珍"; app.Me.AnimalId = host ? "fox" : "cat"; app.Me.Look = host ? new AnimalLook { Hat = "fedora" } : new AnimalLook { Glasses = "round" }; app.SaveProfile(); GameSettings.Current.Voice = 1; GameSettings.Current.VoiceVolume = .2f; app.Show(new MenuPage()); FakeMic.Speak = false;
             if (host)
             {
-                yield return Click("Btn_" + Lang.T("创建房间")); yield return Shot("开桌"); yield return Click("Seats4"); yield return Click("Go"); yield return Until("开好了，在候场", () => app.Page is LobbyPage, 5); Tell("code", app.Rooms.Room.Code); yield return Shot("候场_等人"); yield return Until("朋友进来了", () => app.Rooms.Room.Players.Count == 2, 40);
+                yield return Click("Btn_" + Lang.T("开一局")); yield return Click("Seats4"); yield return Click("Place_terrace"); yield return Shot("开桌"); yield return Click("Go"); yield return Until("开好了，在候场", () => app.Page is LobbyPage, 5); Tell("code", app.Rooms.Room.Code); yield return Shot("候场_等人"); yield return Until("朋友进来了", () => app.Rooms.Room.Players.Count == 2, 40);
             }
             else
             {

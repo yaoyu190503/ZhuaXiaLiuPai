@@ -25,8 +25,8 @@ namespace Paws.Core
         /// <summary>房主：重新看看这台电脑有哪些网络，更新房间码。</summary>
         void FindDoors();
 
-        /// <summary>look 是自定义的打扮，不填就是动物本来的样子。</summary>
-        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null);
+        /// <summary>look 是自定义的打扮，不填就是动物本来的样子。place 是在哪里打，bots 是空座位要不要电脑补。</summary>
+        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null, string place = "", bool bots = true);
         void Join(string code, string name, string animalId, Action<RoomReply> done, AnimalLook look = null);
         void CancelPending();
         void Leave();
@@ -36,6 +36,9 @@ namespace Paws.Core
         /// <summary>look 不填就保持现在的打扮。</summary>
         RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null);
         RoomReply Kick(int seat);
+        /// <summary>房主：空座位要不要电脑补，在哪里打。</summary>
+        RoomReply SetBots(bool on);
+        RoomReply SetPlace(string id);
         RoomReply StartCountdown();
         RoomReply CancelCountdown();
         /// <summary>一局结束后回到候场。</summary>

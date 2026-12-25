@@ -9,7 +9,7 @@ namespace Paws.Flow
 {
     /// <summary>
     /// 玩法介绍，三页：每种牌有什么用、怎么操作、出牌规则。顶上的页签随时切换。
-    /// 初始界面、练习弹窗和牌桌菜单都能打开，返回时回到来的地方。
+    /// 初始界面、“开一局”和牌桌菜单都能打开，返回时回到来的地方。
     /// </summary>
     public abstract class GuidePage : Page
     {

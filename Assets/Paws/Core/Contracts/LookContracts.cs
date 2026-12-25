@@ -19,6 +19,10 @@ namespace Paws.Core
 
         /// <summary>身上穿的是哪件：没挑过就是这只动物平常穿的。</summary>
         public string OutfitFor(AnimalRecord a) => Outfit != "" ? Outfit : a.Outfit;
+        /// <summary>脖子上戴的是哪样：没挑过就跟着衣服配，西服配领带，平常衣服配围巾。</summary>
+        public string NeckFor(AnimalRecord a) => Neck != "" ? Neck : LookCatalog.NeckWith(OutfitFor(a));
+        /// <summary>没挑颜色时衣服是什么颜色：礼服是黑的，风衣是卡其的，其他跟着动物。</summary>
+        public string OwnCloth(AnimalRecord a) { string tone = LookCatalog.ToneOf(OutfitFor(a)); return tone != "" ? tone : a.Cloth; }
 
         public AnimalLook Clone() => (AnimalLook)MemberwiseClone();
         /// <summary>两份打扮一样不一样，也用来判断要不要重新搭模型。</summary>
@@ -43,7 +47,7 @@ namespace Paws.Core
         /// <summary>把打扮里的颜色套到动物资料上，得到一份新的资料。3D 模型和 2D 头像都用它，颜色才对得上。</summary>
         public AnimalRecord Dress(AnimalRecord a)
         {
-            var r = a.Clone(); if (Light != "") r.FurLight = Light; if (Cloth != "") r.Cloth = Cloth; if (Trim != "") r.Scarf = Trim;
+            var r = a.Clone(); if (Light != "") r.FurLight = Light; r.Cloth = Cloth != "" ? Cloth : OwnCloth(a); if (Trim != "") r.Scarf = Trim;
             if (Fur != "") { r.Fur = Fur; r.Paw = PawFor(a, Fur); } return r;
         }
         /// <summary>换了毛色以后手的颜色：本来和身体一个色系的跟着变，本来就是深色“手套”的（狐狸、浣熊）留着。</summary>
@@ -63,12 +67,20 @@ namespace Paws.Core
     {
         static LookItem I(string id, string name) => new LookItem(id, name);
         public static readonly LookRange Eyes = new LookRange(.80f, 1.25f), Nose = new LookRange(.70f, 1.40f), Ears = new LookRange(.70f, 1.30f);
-        public static readonly IReadOnlyList<LookItem> Hats = new[] { I("", "不戴"), I("beret", "贝雷帽"), I("fedora", "礼帽"), I("chef", "厨师帽"), I("beanie", "毛线帽"), I("straw", "草帽"), I("crown", "小皇冠"), I("bow", "蝴蝶结"), I("flower", "小花") };
+        public static readonly IReadOnlyList<LookItem> Hats = new[] { I("", "不戴"), I("beret", "贝雷帽"), I("fedora", "礼帽"), I("chef", "厨师帽"), I("beanie", "毛线帽"), I("straw", "草帽"), I("crown", "小皇冠"), I("bow", "蝴蝶结"), I("flower", "小花"), I("tophat", "高礼帽") };
         public static readonly IReadOnlyList<LookItem> Earrings = new[] { I("", "不戴"), I("hoop", "金耳环"), I("pearl", "珍珠"), I("star", "星星"), I("bell", "铃铛") };
         public static readonly IReadOnlyList<LookItem> Glasses = new[] { I("", "不戴"), I("round", "圆眼镜"), I("shades", "墨镜"), I("monocle", "单片镜") };
-        public static readonly IReadOnlyList<LookItem> Necks = new[] { I("", "围巾"), I("bowtie", "领结"), I("tie", "领带"), I("collar", "铃铛圈"), I("bare", "不戴") };
+        /// <summary>空的是“配衣服”：平常衣服配围巾，正装各有各的，见 NeckWith。</summary>
+        public static readonly IReadOnlyList<LookItem> Necks = new[] { I("", "配衣服"), I("scarf", "围巾"), I("bowtie", "领结"), I("tie", "领带"), I("pearls", "项链"), I("collar", "铃铛圈"), I("bare", "不戴") };
         /// <summary>衣服没有“空”这一项：存档里是空的就穿动物平常那件（AnimalRecord.Outfit）。</summary>
-        public static readonly IReadOnlyList<LookItem> Outfits = new[] { I("overalls", "背带裤"), I("tee", "T 恤"), I("stripe", "条纹 T 恤"), I("aloha", "花衬衫"), I("overtee", "T 恤背带裤"), I("vest", "马甲"), I("apron", "围裙"), I("sweater", "毛衣"), I("bare", "不穿") };
+        public static readonly IReadOnlyList<LookItem> Outfits = new[] { I("overalls", "背带裤"), I("tee", "T 恤"), I("stripe", "条纹 T 恤"), I("aloha", "花衬衫"), I("overtee", "T 恤背带裤"), I("vest", "马甲"), I("apron", "围裙"), I("sweater", "毛衣"), I("bare", "不穿"), I("suit", "西服"), I("tux", "礼服"), I("gown", "晚礼裙"), I("tang", "唐装"), I("trench", "风衣"), I("pilot", "飞行夹克") };
+        /// <summary>正装自己的讲究：脖子配什么、本来是什么颜色（空的就跟着动物）。没写在这里的配围巾。</summary>
+        static readonly Dictionary<string, (string Neck, string Tone)> manners = new Dictionary<string, (string, string)>
+        {
+            ["suit"] = ("tie", ""), ["tux"] = ("bowtie", "#2B2430"), ["gown"] = ("pearls", ""), ["tang"] = ("bare", ""), ["trench"] = ("tie", "#A98755"), ["pilot"] = ("bare", "#6B4229"),
+        };
+        public static string NeckWith(string outfit) => manners.TryGetValue(outfit, out var m) ? m.Neck : "scarf";
+        public static string ToneOf(string outfit) => manners.TryGetValue(outfit, out var m) ? m.Tone : "";
         /// <summary>色板。每一行第一格是“本色”，界面自己加。</summary>
         public static readonly IReadOnlyList<LookItem> FurColors = new[]
         {

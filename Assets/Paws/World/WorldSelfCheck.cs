@@ -37,7 +37,7 @@ namespace Paws.World
             Directory.CreateDirectory(dir); Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { bad++; Say("报错 " + m + "\n" + s); } }; StartCoroutine(Guard());
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; foreach (var d in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToList()) InputSystem.DisableDevice(d);
             mouse = InputSystem.AddDevice<Mouse>();
-            var makeTable = PawsFactories.Table; PawsFactories.Table = (p, n) => table = makeTable(p, n); var makeCam = PawsFactories.SeatCamera; PawsFactories.SeatCamera = r => { var c = makeCam(r); cam = (SeatCameraView)c; return c; };
+            var makeTable = PawsFactories.Table; PawsFactories.Table = (p, n, where) => table = makeTable(p, n, where); var makeCam = PawsFactories.SeatCamera; PawsFactories.SeatCamera = r => { var c = makeCam(r); cam = (SeatCameraView)c; return c; };
             yield return new WaitForSecondsRealtime(1.5f); TableSession.Current = TableSession.Default(6); SceneManager.LoadScene(PawsScenes.Table); yield return new WaitForSecondsRealtime(2f); Say("窗口 " + Screen.width + "×" + Screen.height + "，显卡 " + SystemInfo.graphicsDeviceName);
             if (!Environment.GetCommandLineArgs().Contains("-worldPerfOnly")) { yield return Look(); yield return Rain(); }
             yield return Perf();

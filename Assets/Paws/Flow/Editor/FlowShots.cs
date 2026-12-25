@@ -30,6 +30,7 @@ namespace Paws.Flow.Editor
         [PawsShot("net_03_unreachable")] static Camera N03() => Online(Unreachable);
         [PawsShot("net_04_lobby_host")] static Camera N04() => Online(a => HostRoom(a, 2));
         [PawsShot("net_04_lobby_host_alone")] static Camera N05() => Online(a => HostRoom(a, 0, true, false, 6));
+        [PawsShot("net_04_lobby_no_bots")] static Camera N09() => Online(a => { HostRoom(a, 2, true, true, 6); a.Rooms.SetBots(false); a.Rooms.SetPlace("terrace"); });
         [PawsShot("net_04_lobby_host_bigtext")] static Camera N06() => Online(a => { GameSettings.Current.TextSize = 2; HostRoom(a, 1, false, false, 4); });
         [PawsShot("net_05_lobby_guest")] static Camera N07() => Online(GuestRoom);
         [PawsShot("net_06_lost")] static Camera N08() => Online(a => { a.Show(new MenuPage()); a.Ask(Lang.T("房主走了，这桌散了"), Lang.T("已经回到主菜单。可以再输入一次房间码，或者自己开一桌。"), (Lang.T("知道了"), Look.Lamp, null)); });
@@ -60,7 +61,6 @@ namespace Paws.Flow.Editor
         [PawsShot("turn_right_3")] static Camera T3() => Make(a => Turning(a, "AnimalNext", .60f));
         [PawsShot("turn_right_4")] static Camera T4() => Make(a => Turning(a, "AnimalNext", .80f));
         [PawsShot("turn_left_2")] static Camera T5() => Make(a => Turning(a, "AnimalPrev", .36f));
-        static void Practice(FlowApp a) { a.Show(new MenuPage()); Click("Btn_" + Lang.T("练习")); }
         static void SameName(FlowApp a) { Lobby(a, 12f, 4); a.Me.Name = a.Rooms.Room.Players.First(p => !p.IsLocal).Name; a.Rooms.ChangeProfile(a.Me.Name, a.Me.AnimalId); a.Rooms.SetReady(true); }
         static void BigLobby(FlowApp a) { GameSettings.Current.TextSize = 2; a.Rooms.Create("十二个字的名字也要放得下", "otter", 5, RoomAccess.InviteOnly, _ => { }); Run(a, .5f); a.Show(new LobbyPage()); Run(a, 6); }
 
@@ -89,7 +89,6 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_03_role_bigtext")] static Camera S03D() => Make(a => { GameSettings.Current.TextSize = 2; a.Me.Look = smart; Roles(a); }, .8f, "十二个字的名字也要放得下", "hedgehog");
         [PawsShot("flow_04_menu")] static Camera S04() => Make(a => a.Show(new MenuPage()));
         [PawsShot("flow_04_menu_otter")] static Camera S04C() => Make(a => a.Show(new MenuPage()), .8f, "老周", "otter");
-        [PawsShot("flow_04_practice")] static Camera S04B() => Make(Practice);
         [PawsShot("flow_05_create")] static Camera S05() => Make(a => a.Show(new CreatePage()));
         [PawsShot("flow_06_join")] static Camera S06() => Make(a => a.Show(new JoinPage()));
         [PawsShot("flow_06_join_busy")] static Camera S06B() => Make(a => { a.JoinText = "PAWS22"; a.Show(new JoinPage()); Click("Join"); Run(a, .4f); });
@@ -112,7 +111,7 @@ namespace Paws.Flow.Editor
         static void Makeover(FlowApp a, int tab, AnimalLook l = null, string animal = "fox") => a.Show(new MakeoverPage(animal, l ?? smart, a.Me.Name, Lang.T("完成"), (_, n) => { }, () => { }, tab));
         [PawsShot("flow_16_makeover_wear")] static Camera S20() => Make(a => Makeover(a, 0));
         [PawsShot("flow_16_makeover_face")] static Camera S21() => Make(a => Makeover(a, 1, new AnimalLook { Eyes = 1.25f, Nose = 1.4f, Ears = 1.3f, Hat = "crown" }, "cat"));
-        [PawsShot("flow_16_makeover_cloth")] static Camera S22() => Make(a => Makeover(a, 2, new AnimalLook { Outfit = "sweater", Neck = "bare", Hat = "beanie", Cloth = "#A23B4E", Trim = "#E5BE46" }, "sheep"));
+        [PawsShot("flow_16_makeover_cloth")] static Camera S22() => Make(a => Makeover(a, 2, new AnimalLook { Outfit = "tux", Hat = "tophat", Trim = "#A23B4E" }, "cat"));
         [PawsShot("flow_16_makeover_fur")] static Camera S23() => Make(a => Makeover(a, 3, new AnimalLook { Fur = "#7FB2D9", Hat = "straw", Glasses = "shades" }, "frog"));
         [PawsShot("flow_16_makeover_bigtext", Width = 1440, Height = 900)] static Camera S24() => Make(a => { GameSettings.Current.TextSize = 2; Makeover(a, 0, null, "capybara"); }, .9f);
         [PawsShot("flow_16_lobby_dressed")] static Camera S25() => Make(a => { a.Me.Look = smart; Lobby(a, 5.5f); });
@@ -122,6 +121,11 @@ namespace Paws.Flow.Editor
         {
             Ui.Fill(a.BackLayer, "Bg").gameObject.AddComponent<UnityEngine.UI.Image>().color = FlowStyle.Night; string P(System.Collections.Generic.IReadOnlyList<LookItem> l, int i) => l[i % l.Count].Id;
             for (int i = 0; i < 20; i++) AnimalPortrait.Draw(a.PageLayer, AnimalCatalog.All[i], 80 + i % 5 * 314, 40 + i / 5 * 245, 190, false, new AnimalLook { Hat = P(LookCatalog.Hats, i + 1), Glasses = P(LookCatalog.Glasses, i + 1), Earring = P(LookCatalog.Earrings, i), Neck = P(LookCatalog.Necks, i) });
+        }, 1);
+        /// <summary>2D 头像穿上每一件衣服，脖子跟着衣服配。</summary>
+        [PawsShot("flow_16_portraits_clothes", Width = 1600, Height = 1000)] static Camera S28() => Make(a =>
+        {
+            Ui.Fill(a.BackLayer, "Bg").gameObject.AddComponent<UnityEngine.UI.Image>().color = FlowStyle.Night; for (int i = 0; i < 15; i++) AnimalPortrait.Draw(a.PageLayer, AnimalCatalog.All[i], 60 + i % 5 * 314, 50 + i / 5 * 310, 240, false, new AnimalLook { Outfit = LookCatalog.Outfits[(i + 9) % 15].Id, Hat = i == 1 ? "tophat" : "" });
         }, 1);
         [PawsShot("flow_14_broken_save")] static Camera S15() => Make(a =>
         {
@@ -137,7 +141,6 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_w_02_name", Width = 1440, Height = 900)] static Camera W02() => Make(a => a.Show(new NamePage()), .9f);
         [PawsShot("flow_w_03_role", Width = 1440, Height = 900)] static Camera W03() => Make(Roles, .9f);
         [PawsShot("flow_w_04_menu", Width = 1440, Height = 900)] static Camera W04() => Make(a => a.Show(new MenuPage()), .9f);
-        [PawsShot("flow_w_04_practice", Width = 1440, Height = 900)] static Camera W04B() => Make(Practice, .9f);
         [PawsShot("flow_w_05_create", Width = 1440, Height = 900)] static Camera W05() => Make(a => a.Show(new CreatePage()), .9f);
         [PawsShot("flow_w_07_join_error", Width = 1440, Height = 900)] static Camera W07() => Make(a => JoinWith(a, "FULL66"), .9f);
         [PawsShot("flow_w_08_lobby_same_name", Width = 1440, Height = 900)] static Camera W08() => Make(SameName, .9f);

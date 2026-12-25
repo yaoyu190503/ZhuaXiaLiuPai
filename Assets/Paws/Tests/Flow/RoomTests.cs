@@ -32,7 +32,7 @@ namespace Paws.Tests.Flow
         [SetUp] public void Up() { started = null; notes.Clear(); s = new LocalRoomService(5); s.Started += t => started = t; s.Notice += notes.Add; }
         void Run(float sec) { for (float t = 0; t < sec; t += .05f) s.Tick(.05f); }
         RoomError Join(string code) { RoomReply r = null; s.Join(code, "我", "fox", x => r = x); Run(1.5f); Assert.IsNotNull(r, "没有回音"); if (!r.Ok) { Assert.IsNotEmpty(r.Reason); Assert.IsNotEmpty(r.NextStep); Assert.IsNull(s.Room); } return r.Error; }
-        void Host(int seats = 6) { s.Create("我", "fox", seats, RoomAccess.Code, null); Run(.5f); Assert.IsNotNull(s.Room); }
+        void Host(int seats = 6) { s.Create("我", "fox", seats, RoomAccess.Code, null, bots: false); Run(.5f); Assert.IsNotNull(s.Room); }
         void HostReady(int seats = 6) { Host(seats); Run(40); s.SetReady(true); Assert.IsTrue(s.Room.AllReady); }
 
         [TestCase("", RoomError.CodeEmpty)] [TestCase("PAW", RoomError.CodeTooShort)] [TestCase("PAWS2222", RoomError.CodeTooLong)] [TestCase("PAWS2!", RoomError.CodeBadFormat)] [TestCase("PAWS10", RoomError.CodeBadFormat)] [TestCase("房间码二二", RoomError.CodeBadFormat)]
@@ -52,7 +52,23 @@ namespace Paws.Tests.Flow
         [Test] public void Start_NeedsFourAndAllReady()
         {
             Host(); s.SetReady(true); Assert.AreEqual(RoomError.NotEnoughPlayers, s.StartCountdown().Error);
-            Run(40); s.SetReady(false); Assert.AreEqual(RoomError.NotAllReady, s.StartCountdown().Error);
+            Run(40); s.Room.At(2).Ready = false; Assert.AreEqual(RoomError.NotAllReady, s.StartCountdown().Error); s.Room.At(2).Ready = true; s.SetReady(false); Assert.IsTrue(s.StartCountdown().Ok, "房主点开局就算准备好了"); Assert.IsTrue(s.Room.AllReady);
+        }
+
+        /// <summary>电脑补位开着：一个人也能开，空位由电脑坐，座位不动，不用数三下。</summary>
+        [TestCase(4)] [TestCase(5)] [TestCase(6)] public void Bots_OnePersonIsEnough(int seats)
+        {
+            s.Create("我", "fox", seats, RoomAccess.Code, null, null, "hotel"); Run(.4f); s.MoveTo(2); Assert.IsTrue(s.StartCountdown().Ok); Run(1); Assert.IsNotNull(started); Assert.AreEqual(seats, started.Players.Count); Assert.AreEqual(2, started.LocalSeat); Assert.AreEqual(seats - 1, started.Players.Count(p => p.Bot)); Assert.AreEqual(seats, started.Players.Select(p => p.AnimalId).Distinct().Count()); Assert.AreEqual("hotel", started.Place);
+        }
+        /// <summary>电脑补位关着：空椅子撤走，坐紧了再开；打完椅子摆回来。</summary>
+        [Test] public void NoBots_EmptyChairsGoAway()
+        {
+            HostReady(6); s.Kick(1); s.Kick(3); s.SetReady(true); Assert.IsTrue(s.StartCountdown().Ok); Run(3.2f); Assert.AreEqual(4, started.SeatCount); CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, started.Players.Select(p => p.Seat)); Assert.IsFalse(started.Players.Any(p => p.Bot)); CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, s.Room.Players.Select(p => p.Seat).OrderBy(x => x), "房间里的座位和牌桌上一样"); Assert.IsTrue(s.ReturnToLobby().Ok); Assert.AreEqual(6, s.Room.SeatCount);
+        }
+        [Test] public void BotsAndPlace_HostOnly_InLobbyOnly()
+        {
+            Join("PAWS22"); Assert.AreEqual(RoomError.NotHost, s.SetBots(true).Error); Assert.AreEqual(RoomError.NotHost, s.SetPlace("train").Error); Assert.AreEqual("diner", s.Room.Place);
+            HostReady(); s.StartCountdown(); Assert.IsTrue(s.SetBots(true).Ok); Assert.AreEqual(RoomPhase.Lobby, s.Room.Phase, "换规则要重新数"); Assert.IsTrue(notes.Contains("电脑补位打开了")); Assert.IsTrue(s.SetPlace("月球").Ok); Assert.AreEqual("diner", s.Room.Place); s.StartCountdown(); Run(3.2f); Assert.AreEqual(RoomError.WrongPhase, s.SetBots(false).Error); Assert.AreEqual(RoomError.WrongPhase, s.SetPlace("train").Error);
         }
 
         [Test] public void Countdown_StopsOnUnready_Move_Kick_Leave()

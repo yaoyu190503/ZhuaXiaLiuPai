@@ -22,6 +22,11 @@ namespace Paws.Core
         public float VoiceVolume = 1f;                // 0–1，别人说话的音量
         public bool VoiceParrot = true;               // 还没联机时，让对面的陪练把我的话学一遍
 
+        // 上次开桌选的
+        public int Seats = RoomState.MaxPlayers;      // 几个座位
+        public string Place = PlaceCatalog.Diner;     // 在哪里打
+        public bool Bots = true;                      // 空座位由电脑补
+
         public const float LookMin = 0.3f, LookMax = 2f, FovMin = 50f, FovMax = 80f;
 
         public static GameSettings Current = new GameSettings();
@@ -42,7 +47,7 @@ namespace Paws.Core
             var d = new GameSettings();
             Quality = Math.Max(0, Math.Min(2, Quality)); TextSize = Math.Max(0, Math.Min(2, TextSize));
             if (Width < 800 || Height < 450 || Width > 16000 || Height > 9000) { Width = d.Width; Height = d.Height; }
-            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Music = In(Music, 0, 1, d.Music); Volume = In(Volume, 0, 1, d.Volume); Voice = Math.Max(0, Math.Min(2, Voice)); VoiceVolume = In(VoiceVolume, 0, 1, d.VoiceVolume); Mic = Mic ?? ""; Language = Lang.Has(Language) ? Language : "";
+            LookSpeed = In(LookSpeed, LookMin, LookMax, d.LookSpeed); FieldOfView = In(FieldOfView, FovMin, FovMax, d.FieldOfView); Smoke = In(Smoke, 0, 1, d.Smoke); Music = In(Music, 0, 1, d.Music); Volume = In(Volume, 0, 1, d.Volume); Voice = Math.Max(0, Math.Min(2, Voice)); VoiceVolume = In(VoiceVolume, 0, 1, d.VoiceVolume); Mic = Mic ?? ""; Seats = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, Seats)); Place = PlaceCatalog.Clean(Place); Language = Lang.Has(Language) ? Language : "";
         }
         static float In(float v, float lo, float hi, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : Math.Max(lo, Math.Min(hi, v));
     }

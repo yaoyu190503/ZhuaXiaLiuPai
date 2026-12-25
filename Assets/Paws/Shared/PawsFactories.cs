@@ -32,11 +32,14 @@ namespace Paws.Shared
     /// <summary>本人的第一人称镜头。</summary>
     public interface ISeatCamera { Camera Camera { get; } void SitAt(ICharacterRig rig); bool InputBlocked { get; set; } }
 
+    /// <summary>摆一张桌子。place 是哪个地方，见 PlaceCatalog，空的是雨夜餐馆。</summary>
+    public delegate ITableView MakeTable(Transform parent, int count, string place = "");
+
     /// <summary>各组把自己的实现登记到这里；没登记时用占位版，所以各组可以分头开工。</summary>
     public static class PawsFactories
     {
         public static ICharacterFactory Characters = new StubCharacterFactory();
-        public static Func<Transform, int, ITableView> Table = StubTable.Create;
+        public static MakeTable Table = StubTable.Create;
         public static Func<ICharacterRig, ISeatCamera> SeatCamera;
         public static Func<HandsSetup, IHandsDriver> Hands;
         /// <summary>牌桌上的暂停菜单。参数：取结算数据；菜单开关时通知外面。</summary>

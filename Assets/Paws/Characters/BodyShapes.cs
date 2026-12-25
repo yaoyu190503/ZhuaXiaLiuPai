@@ -7,7 +7,7 @@ using Paws.Shared;
 namespace Paws.Characters
 {
     /// <summary>身体、手臂和手的形状。先做一整只有花纹的光身子，衣服再当成一层布盖上去，盖住的地方不长毛。体型大家一样，可调的尺寸都在最上面。</summary>
-    public static class BodyShapes
+    public static partial class BodyShapes
     {
         // ---------- 可调的尺寸（米） ----------
         const float PocketHalf = Tailor.PocketHalf, PocketTop = Tailor.PocketTop, PocketBottom = Tailor.PocketBottom, PocketGap = .047f; // 胸前口袋
@@ -37,10 +37,10 @@ namespace Paws.Characters
             var rows = new[] { .425f, .46f, .50f, .54f, .575f, .61f, .645f, .68f, .715f, .75f, .785f, .82f, .855f, .885f, .915f, .94f, .963f, .985f, 1.01f, 1.04f, 1.08f, 1.12f }; if (around > 40) rows = rows.SelectMany((y, i) => i > 4 && i < rows.Length - 3 ? new[] { y, (y + rows[i + 1]) / 2 } : new[] { y }).ToArray(); // 有印花的切细一点
             var s = Shape.Wrap(Ink.Fur, Torso, around, rows); foreach (var m in body.Torso) s.Paint(m.Key, m.Value, Skin); return s;
         }
-        /// <summary>躯干。outfit 是衣服的编号（LookCatalog.Outfits）；胸前的大口袋每一件都有，牌要插在里面，不穿衣服时是斜挎的牌兜。</summary>
+        /// <summary>躯干。outfit 是衣服的编号（LookCatalog.Outfits）；平常衣服胸前都有一只大口袋，不穿衣服时是斜挎的牌兜；正装没有，见 BodyFormal。</summary>
         public static Shape BuildTorso(BodyPlan body, string outfit)
         {
-            bool print = outfit == "stripe" || outfit == "aloha"; var s = Bare(body, outfit == "aloha" ? 42 : print ? 38 : 32); float lift = ApronLift; Ink legs = Ink.Trousers; Ink[] All(params Ink[] more) { var l = new List<Ink>(Skin); l.AddRange(more); return l.ToArray(); }
+            bool print = outfit == "stripe" || outfit == "aloha"; bool pouch = Tailor.HasPouch(outfit); var s = Bare(body, outfit == "aloha" ? 42 : print ? 38 : pouch ? 32 : 36); float lift = ApronLift; Ink legs = Ink.Trousers; Ink[] All(params Ink[] more) { var l = new List<Ink>(Skin); l.AddRange(more); return l.ToArray(); }
             float Seen(Vector3 p, float f) => p.y < .630f ? -.01f : f; // 裤腰以下的花纹会被盖掉，不用画，省一大半的面
             switch (outfit)
             {
@@ -49,6 +49,7 @@ namespace Paws.Characters
                 case "vest": s.Paint(Ink.Apron, Tailor.Vest, Skin); s.Paint(Ink.Trousers, p => .60f - p.y).Raise(Ink.Apron, ApronLift); Buttons(.840f, .816f); break;
                 case "apron": s.Paint(Ink.Shirt, p => Tailor.Shirt(outfit, p), Skin).Paint(Ink.Trousers, p => .60f - p.y); Apron(); s.Raise(Ink.Shirt, Tailor.ShirtLift); break;
                 case "bare": s.Paint(Ink.Apron, Tailor.Sling, Skin).Raise(Ink.Apron, ApronLift); legs = Ink.Fur; lift = .003f; break;
+                case "suit": case "tux": case "gown": case "tang": case "trench": case "pilot": Formal(s, outfit); if (outfit == "gown") legs = Ink.Apron; break;
                 default: // 套头的上衣
                     s.Paint(outfit == "stripe" ? Ink.Shirt : Ink.Apron, p => Tailor.Shirt(outfit, p), Skin); var cloth = new[] { Ink.Shirt, Ink.Apron, Ink.Trim, Ink.HatPale, Ink.Gold };
                     if (outfit == "tee") s.Paint(Ink.Trim, p => Tailor.Collar(p) + .013f, Ink.Apron).Paint(Ink.Trim, Paw, Ink.Apron);
@@ -57,7 +58,7 @@ namespace Paws.Characters
                     else if (outfit == "aloha") s.Paint(Ink.HatPale, p => Seen(p, Tailor.Flower(AnimalBodies.Around(p), p.y, out _)), Ink.Apron).Paint(Ink.Gold, p => { Tailor.Flower(AnimalBodies.Around(p), p.y, out float h); return Seen(p, h); }, Ink.HatPale).Paint(Ink.Trim, p => Tailor.OpenCollar(p) + .020f, cloth);
                     s.Paint(Ink.Trousers, p => .640f - p.y, cloth); foreach (var c in cloth) s.Raise(c, c == Ink.Trim && outfit == "aloha" ? ApronLift + .003f : ApronLift); if (outfit == "aloha") Buttons(.862f, .826f); break;
             }
-            s.Raise(Ink.Trousers, .003f); Legs(); Pocket(); if (body.Spines) Spines(); return s;
+            s.Raise(Ink.Trousers, .003f); Legs(); if (pouch) Pocket(); if (body.Spines) Spines(); return s;
 
             // 离布边 8 毫米的一圈缝线
             void Stitch() => s.Paint(Ink.Pocket, p => p.y < .66f || p.y > .97f ? -.05f : .0016f - Mathf.Abs(Tailor.Overalls(p) - .0065f), Ink.Apron);
@@ -155,10 +156,10 @@ namespace Paws.Characters
                 return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
             }), body, 0);
         }
-        static Shape BareFore(BodyPlan body, bool elbow)
+        static Shape BareFore(BodyPlan body, bool elbow, float from = .045f)
         {
             float L = SeatMetrics.ForeArm, r0 = ElbowR - .001f; float R(float z) => z < 0 ? Mathf.Sqrt(Mathf.Max(0, r0 * r0 - z * z)) : Mathf.Lerp(r0, .0312f, Mathf.SmoothStep(0, 1, z / L)) + .004f * Mathf.Sin(z / L * Mathf.PI);
-            return PaintArm(Shape.Sheet(Ink.Fur, 18, 14, true, (u, v) => { float a = u * Mathf.PI * 2, z = elbow ? v < .2f ? -Mathf.Cos(v / .2f * Mathf.PI * .5f) * r0 : Mathf.Lerp(0, L + .010f, (v - .2f) / .8f) : Mathf.Lerp(.045f, L + .010f, v), r = R(z); return new Vector3(Mathf.Cos(a) * r * 1.04f, Mathf.Sin(a) * r * .96f, z); }), body, SeatMetrics.UpperArm);
+            return PaintArm(Shape.Sheet(Ink.Fur, 18, 14, true, (u, v) => { float a = u * Mathf.PI * 2, z = elbow ? v < .2f ? -Mathf.Cos(v / .2f * Mathf.PI * .5f) * r0 : Mathf.Lerp(0, L + .010f, (v - .2f) / .8f) : Mathf.Lerp(from, L + .010f, v), r = R(z); return new Vector3(Mathf.Cos(a) * r * 1.04f, Mathf.Sin(a) * r * .96f, z); }), body, SeatMetrics.UpperArm);
         }
 
         /// <summary>袖子的颜色跟着衣服走。</summary>
@@ -171,6 +172,8 @@ namespace Paws.Characters
                 case "tee": return s.Paint(Ink.Apron, p => 1, Ink.Shirt).Paint(Ink.Trim, p => p.z - Tailor.SleeveEnd + .012f, Ink.Apron);
                 case "overtee": return s.Paint(Ink.Trim, p => p.z - Tailor.SleeveEnd + .010f, Ink.Shirt);
                 case "aloha": return s.Paint(Ink.Apron, p => 1, Ink.Shirt).Paint(Ink.HatPale, p => Tailor.Flower(Mathf.Atan2(p.x, p.y) * .062f, p.z, out _), Ink.Apron).Paint(Ink.Gold, p => { Tailor.Flower(Mathf.Atan2(p.x, p.y) * .062f, p.z, out float h); return h; }, Ink.HatPale);
+                case "suit": case "tux": case "trench": case "tang": return s.Paint(Ink.Apron, p => 1, Ink.Shirt);
+                case "pilot": return s.Paint(Ink.Hide, p => 1, Ink.Shirt);
                 default: return s;
             }
         }
@@ -187,7 +190,7 @@ namespace Paws.Characters
             }
             // 长袖：肩头是圆的，袖子往手肘略收，肘弯处有两道褶
             const float r0 = .060f, r1 = .056f; float L = SeatMetrics.UpperArm;
-            return Dye(Shape.Sheet(Ink.Shirt, 13, 11, true, (u, v) =>
+            var s = Dye(Shape.Sheet(Ink.Shirt, 13, 11, true, (u, v) =>
             {
                 float a = u * Mathf.PI * 2, z, r;
                 if (v < .36f) { float b = v / .36f * Mathf.PI * .5f; z = -Mathf.Cos(b) * r0; r = Mathf.Sin(b) * r0; }
@@ -195,10 +198,11 @@ namespace Paws.Characters
                 else { float k = (v - .36f) / .36f; z = k * L; r = Mathf.Lerp(r0, r1, k) + .003f * Mathf.Sin(k * Mathf.PI); }
                 r *= 1 + .035f * Mathf.Sin(z * 95 + Mathf.Sin(a) * 1.6f) * Mathf.InverseLerp(.10f, .22f, z); return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
             }), outfit, 0);
+            if (outfit == "tang") Medallions(s, z => Mathf.Lerp(r0, r1, z / L) + .003f * Mathf.Sin(z / L * Mathf.PI) + .0016f, .040f, L - .030f, 1, 1); return s;
         }
         public static Shape BuildFore(BodyPlan body, string outfit)
         {
-            if (Tailor.SleeveOf(outfit) != Sleeve.Long) return BareFore(body, true); var s = new Shape();
+            var sleeve = Tailor.SleeveOf(outfit); if (sleeve == Sleeve.Full) return FullFore(body, outfit); if (sleeve != Sleeve.Long) return BareFore(body, true); var s = new Shape();
             // 卷到手肘的袖口。靠手肘那头比上臂的肘球细一圈，弯起来藏在里面，不会互相穿花
             s.Add(Shape.Sheet(Ink.Shirt, 14, 7, true, (u, v) =>
             {
@@ -270,7 +274,7 @@ namespace Paws.Characters
         /// <summary>脖子的毛。围巾遮着时看不见，不戴围巾才长；长毛的动物会有一圈毛领。</summary>
         public static Coat BuildNeckCoat(CoatPlan plan, BodyPlan body, string outfit)
         {
-            var c = new Coat(14); if (plan.Kind == CoatKind.None) return c; var s = Bare(body, 32); if (outfit != "bare") s.Paint(Ink.Apron, p => Tailor.Cloth(outfit, p), Skin); float Here(Vector3 p) => Smooth(.985f, 1.015f, p.y) * Smooth(.150f, .115f, new Vector2(p.x, p.z).magnitude) * Mathf.Lerp(.12f, 1, Mathf.InverseLerp(.002f, .034f, -Tailor.Cloth(outfit, p))); // 垂下来的毛不能盖住背带和领口
+            var c = new Coat(14); if (plan.Kind == CoatKind.None) return c; var s = Bare(body, 32); if (outfit != "bare") s.Paint(Ink.Apron, p => Tailor.Cloth(outfit, p), Skin); float Here(Vector3 p) => Smooth(.985f, 1.015f, p.y) * Smooth(.150f, .115f, new Vector2(p.x, p.z).magnitude) * (Tailor.LineOf(outfit) > Neckline.Shirt ? .5f * Mathf.InverseLerp(.012f, .040f, -Tailor.Cloth(outfit, p)) : Mathf.Lerp(.12f, 1, Mathf.InverseLerp(.002f, .034f, -Tailor.Cloth(outfit, p)))); // 正装的领子高，脖子的毛要短；垂下来的毛不能盖住背带和领口
             c.Shells(s, Skin, plan.Layers, (p, n) => plan.Under * Here(p), Down, plan.Lie); if (plan.Long > 0) c.Strands(s, Skin, (p, n) => (plan.Kind == CoatKind.Long ? .038f : plan.Long) * Here(p), Down, plan.Cover, plan.Clump, plan.Rise, plan.Droop, 3, plan.Thick); return c;
         }
 
@@ -278,7 +282,7 @@ namespace Paws.Characters
         /// <summary>上臂的毛，往手肘倒。短袖里面不长，长袖整条不长。</summary>
         public static Coat BuildUpperCoat(CoatPlan plan, BodyPlan body, Sleeve sleeve)
         {
-            var c = new Coat(22); if (plan.Kind == CoatKind.None || sleeve == Sleeve.Long) return c; float L = SeatMetrics.UpperArm; var arm = BareUpper(body); Vector3 Along(Vector3 p, Vector3 n) => Vector3.forward;
+            var c = new Coat(22); if (plan.Kind == CoatKind.None || sleeve >= Sleeve.Long) return c; float L = SeatMetrics.UpperArm; var arm = BareUpper(body); Vector3 Along(Vector3 p, Vector3 n) => Vector3.forward;
             float Clear(Vector3 p) => (sleeve == Sleeve.Short ? Mathf.InverseLerp(Tailor.SleeveEnd - .004f, Tailor.SleeveEnd + .020f, p.z) : Mathf.Lerp(.55f, 1, Mathf.InverseLerp(-.05f, .01f, p.z))) * Mathf.Lerp(1, .45f, Mathf.InverseLerp(L - .01f, L + .035f, p.z));
             c.Shells(arm, Skin, plan.Layers, (p, n) => plan.Under * Clear(p), Along, plan.Lie); if (plan.Long > 0) c.Strands(arm, Skin, (p, n) => plan.Arm * 1.05f * Clear(p), Along, plan.Cover * .52f, plan.Clump, plan.Rise * .75f, 0, 3, plan.Thick * 1.35f); // 上臂离得远，毛少一点、粗一点，看着一样密
             if (body.Wool) for (float z = sleeve == Sleeve.Short ? Tailor.SleeveEnd + .012f : -.030f; z < L; z += .0245f) Roll(c, z, z < 0 ? Mathf.Sqrt(ArmTop * ArmTop - z * z) : Mathf.Lerp(ArmTop, ElbowR, z / L), .0180f); return c;
@@ -291,11 +295,11 @@ namespace Paws.Characters
         /// <summary>前臂的毛，往手腕倒。越靠近手越短，盖过毛和手掌的交界。</summary>
         public static Coat BuildForeCoat(CoatPlan plan, BodyPlan body, Sleeve sleeve)
         {
-            var c = new Coat(11); if (plan.Kind == CoatKind.None) return c; bool cuff = sleeve == Sleeve.Long; var arm = BareFore(body, !cuff); Vector3 Along(Vector3 p, Vector3 n) => Vector3.forward;
-            float Clear(Vector3 p) => cuff ? Mathf.InverseLerp(.066f, .092f, p.z) : Mathf.Lerp(.45f, 1, Mathf.InverseLerp(-.03f, .02f, p.z)); // 袖口里面不长，免得从布里戳出来
+            var c = new Coat(11); if (plan.Kind == CoatKind.None) return c; bool cuff = sleeve >= Sleeve.Long, full = sleeve == Sleeve.Full; var arm = BareFore(body, !cuff, full ? .200f : .045f); Vector3 Along(Vector3 p, Vector3 n) => Vector3.forward;
+            float Clear(Vector3 p) => full ? Mathf.InverseLerp(CuffEnd - .004f, CuffEnd + .012f, p.z) : cuff ? Mathf.InverseLerp(.066f, .092f, p.z) : Mathf.Lerp(.45f, 1, Mathf.InverseLerp(-.03f, .02f, p.z)); // 袖口里面不长，免得从布里戳出来
             c.Shells(arm, Skin, plan.Layers, (p, n) => Mathf.Lerp(plan.Under, Mathf.Min(plan.Under, .0060f) * .6f, Smooth(.200f, .255f, p.z)) * Clear(p), Along, plan.Lie);
             if (plan.Long > 0) c.Strands(arm, Skin, (p, n) => plan.Arm * Clear(p) * Mathf.Lerp(1, .45f, Smooth(.140f, .240f, p.z)), Along, plan.Cover * .78f, plan.Clump, plan.Rise * .75f, 0, 3, plan.Thick * 1.2f);
-            if (body.Wool) for (int ring = 0; ring < 4; ring++) { float z = (cuff ? .086f : -.012f) + ring * .0205f; Roll(c, z, cuff ? .043f : ElbowR - .001f, .0160f); }
+            if (body.Wool && !full) for (int ring = 0; ring < 4; ring++) { float z = (cuff ? .086f : -.012f) + ring * .0205f; Roll(c, z, cuff ? .043f : ElbowR - .001f, .0160f); }
             return c;
         }
         /// <summary>手背的毛。长毛的动物手背上也有一撮长的，往指节倒。掌心、肉垫和指根不长，不会顶到牌。</summary>

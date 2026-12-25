@@ -103,16 +103,25 @@ namespace Paws.World
             m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateNormals(); m.RecalculateBounds(); return m;
         });
 
+        /// <summary>一张曲面：f 给出每一处的位置，u 往右、v 往上时正面朝 +Z。</summary>
+        public static Mesh Grid(string key, int nu, int nv, Func<float, float, Vector3> f) => Cached("Grid" + key, () =>
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); int w = nu + 1;
+            for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++) { var q = new Vector2((float)i / nu, (float)j / nv); uv.Add(q); v.Add(f(q.x, q.y)); }
+            for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) { int a = j * w + i; t.Add(a); t.Add(a + 1); t.Add(a + w); t.Add(a + 1); t.Add(a + w + 1); t.Add(a + w); }
+            var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        });
+
         /// <summary>
         /// 把 root 下面不会动的零件按材质焊成几块，少很多次绘制。key 相同就共用同一份网格，所以同一个 key 的零件和顺序必须一样。
-        /// 会动的东西（雨、要转向的铭牌）先别放进来，或者焊完再加。
+        /// 会动的东西（雨、火）挂了 Alive，会自动跳过；要转向的铭牌焊完再加。
         /// </summary>
         public static void Weld(string key, Transform root)
         {
             var groups = new List<(Material mat, UnityEngine.Rendering.ShadowCastingMode shadow, int layer, List<MeshFilter> parts)>();
             foreach (var f in root.GetComponentsInChildren<MeshFilter>())
             {
-                if (f.GetComponent<RainDrift>() != null) continue; var r = f.GetComponent<MeshRenderer>(); int i = groups.FindIndex(x => x.mat == r.sharedMaterial && x.shadow == r.shadowCastingMode && x.layer == f.gameObject.layer);
+                if (f.GetComponentInParent<Alive>() != null) continue; var r = f.GetComponent<MeshRenderer>(); int i = groups.FindIndex(x => x.mat == r.sharedMaterial && x.shadow == r.shadowCastingMode && x.layer == f.gameObject.layer);
                 if (i < 0) { i = groups.Count; groups.Add((r.sharedMaterial, r.shadowCastingMode, f.gameObject.layer, new List<MeshFilter>())); } groups[i].parts.Add(f);
             }
             for (int i = 0; i < groups.Count; i++)

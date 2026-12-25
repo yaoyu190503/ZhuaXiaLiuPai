@@ -13,7 +13,9 @@ namespace Paws.Characters
         Hat, HatBand, HatPale, Straw, Gold, Pearl, Frame, Lens,
         // 手指，可以和手掌不同色
         Toe,
-        Tongue
+        Tongue,
+        // 正装：翻领的缎面、皮夹克的皮
+        Lapel, Hide
     }
 
     /// <summary>代码生成的网格。先做出形状，再按函数上色、鼓起或抬高，最后变成 Mesh。</summary>

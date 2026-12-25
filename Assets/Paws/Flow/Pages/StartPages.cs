@@ -80,8 +80,8 @@ namespace Paws.Flow
         {
             Scene(FlowStyle.Night, Mid + 28, 150, -9, 1.3f, 760); bool latin = Lang.Latin;
             Ui.Title(Root, Lang.T("爪下留牌"), 96, 40, latin ? 500 : 640, 140, 104, FlowStyle.Cream, TextAnchor.MiddleLeft, 8); Ui.Seal(Root, Lang.T("打烊"), latin ? 620 : 560, 58, 46, -7); Ui.Languages(App, FlowStyle.W - 40 - Ui.LanguagesWide, 34);
-            float y = 206; PawsButton B(string t, Look k, System.Action a, float h = 68) { var b = Ui.Button(Root, t, 100, y, 420, h, k, a, 29); y += h + 12; return b; }
-            First = B(Lang.T("创建房间"), Look.Lamp, () => App.Show(new CreatePage()), 86); B(Lang.T("输入房间码"), Look.Cream, () => App.Show(new JoinPage())); B(Lang.T("练习"), Look.Night, AskPractice); B(Lang.T("玩法介绍"), Look.Cream, () => App.Show(new CardsPage(() => App.Show(new MenuPage())))); B(Lang.T("个人资料"), Look.Night, () => App.Show(new ProfilePage())); B(Lang.T("设置"), Look.Night, () => App.Show(new SettingsPage(() => App.Show(new MenuPage())))); B(Lang.T("退出"), Look.Night, GoBack, 56);
+            float y = 214; PawsButton B(string t, Look k, System.Action a, float h = 72) { var b = Ui.Button(Root, t, 100, y, 420, h, k, a, 29); y += h + 14; return b; }
+            First = B(Lang.T("开一局"), Look.Lamp, () => App.Show(new CreatePage()), 104); B(Lang.T("输入房间码"), Look.Cream, () => App.Show(new JoinPage()), 76); B(Lang.T("玩法介绍"), Look.Cream, () => App.Show(new CardsPage(() => App.Show(new MenuPage())))); B(Lang.T("个人资料"), Look.Night, () => App.Show(new ProfilePage())); B(Lang.T("设置"), Look.Night, () => App.Show(new SettingsPage(() => App.Show(new MenuPage())))); B(Lang.T("退出"), Look.Night, GoBack, 56);
 
             // 这就是你坐下后的样子。换一只马上存好
             pick = new AnimalPick(Root, Mid, 204, CardWide, 560, App.Me.Name, App.Me.AnimalId, App.Me.Look, (id, look) => { App.Me.AnimalId = id; App.Me.Look = look; App.SaveProfile(); }); Preview = pick.Preview;
@@ -93,8 +93,6 @@ namespace Paws.Flow
         public override void Closed() => pick?.Cards.Finish();
         /// <summary>翻牌动画，截图用。</summary>
         public CardTurn Cards => pick.Cards;
-        void AskPractice() => App.Ask(Lang.T("练习"), Lang.T("直接坐下，不用等人。开局先抽身份，抽到警长的先出牌，也能吹哨抓人：抓对了，警徽交给被抓的那位；抓错了，罚摸 1 张牌。有人打出响铃牌，大家抢按 空格，最慢的多摸 1 张。陪练会随机抽烟、藏牌、做假动作。要几个人的桌子？"), (Lang.T("4 人桌"), Look.Lamp, () => App.Practice(4)), (Lang.T("5 人桌"), Look.Lamp, () => App.Practice(5)), (Lang.T("6 人桌"), Look.Lamp, () => App.Practice(6)), (Lang.T("怎么操作"), Look.Cream, () => App.Show(new HelpPage(() => { App.Show(new MenuPage()); AskPracticeAgain(); }))), (Lang.T("算了"), Look.Night, null));
-        void AskPracticeAgain() => ((MenuPage)App.Page).AskPractice();
         public override void GoBack() => App.Ask(Lang.T("要走了吗？"), Lang.T("名字、动物、打扮和设置都已经存好了。"), (Lang.T("退出游戏"), Look.Brick, App.Quit), (Lang.T("再坐会儿"), Look.Night, null));
     }
 }

@@ -24,7 +24,7 @@ namespace Paws.Characters
             return Shape.Sheet(ink, around, n - 1, true, (u, v) => { int j = Mathf.RoundToInt(v * (n - 1)); float a = u * Mathf.PI * 2, r = profile[j * 2]; return V(Mathf.Sin(a) * r, profile[j * 2 + 1] - mid, Mathf.Cos(a) * r); }).Move(V(0, mid, 0));
         }
         /// <summary>一个圈，圈面朝 +Z。</summary>
-        static Shape Hoop(Ink ink, float rx, float ry, float thick, int around = 22) => Shape.Sheet(ink, around, 6, true, (u, v) =>
+        internal static Shape Hoop(Ink ink, float rx, float ry, float thick, int around = 22) => Shape.Sheet(ink, around, 6, true, (u, v) =>
         {
             float a = u * Mathf.PI * 2, b = v * Mathf.PI * 2; var d = V(Mathf.Cos(a), Mathf.Sin(a), 0); return V(d.x * rx, d.y * ry, 0) + d * (Mathf.Cos(b) * thick) + V(0, 0, Mathf.Sin(b) * thick);
         });
@@ -63,6 +63,8 @@ namespace Paws.Characters
                     for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3, k = r * (1 + .054f * 2.2f); s.Add(Shape.Ball(Ink.Gold, V(Mathf.Sin(a) * k, .058f, Mathf.Cos(a) * k), Vector3.one * .0062f, 9, 6)); a += Mathf.PI / 6; s.Add(Shape.Ball(Ink.Hat, V(Mathf.Sin(a) * (r + .004f), .014f, Mathf.Cos(a) * (r + .004f)), Vector3.one * .0058f, 9, 6)); }
                     break;
                 }
+                case "tophat": // 高礼帽：直筒，腰收一点点，两侧帽檐往上卷
+                    s.Add(Lathe(Ink.Hat, 32, 0, .102f, .070f, .1015f, .0795f, .099f, .0808f, .092f, .0765f, .062f, .0750f, .034f, .0785f, -.004f)); s.Add(Brim(Ink.Hat, .074f, .122f, .0048f, (x, z) => 1.25f * x * x - .35f * z * z)); s.Add(Lathe(Ink.HatBand, 32, .0750f, .034f, .0785f, .031f, .0812f, .004f, .0790f, -.002f)); break;
                 case "bow": s.Add(Bow(Ink.Hat, Ink.HatBand, 1.15f)).Move(V(0, .020f, 0)); break;
                 case "flower": // 一朵小花，别在耳朵边
                     for (int i = 0; i < 6; i++) s.Add(Shape.Ball(Ink.Hat, V(0, .026f, 0), V(.0165f, .0185f, .0062f), 10, 7).Move(Vector3.zero, new Vector3(12, 0, i * 60))); // 花瓣
@@ -93,8 +95,8 @@ namespace Paws.Characters
                 if (id == "bow") return Matrix4x4.TRS(p + up * (hair * .7f + h.Plan.HatLift), Quaternion.LookRotation(Vector3.Cross(Vector3.Cross(up, Vector3.forward), up), up) * Quaternion.Euler(-14, 0, -6), Vector3.one); return Matrix4x4.TRS(p + up * hair, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.forward, up), up) * Quaternion.Euler(16, 0, 0), Vector3.one);
             }
             float r = Mathf.Clamp(h.Plan.Skull.Size.x * .60f, .068f, .094f) * (top != null ? 1.16f : 1), z0 = h.Plan.Skull.At.z + .004f, y = 0; const int n0 = 10; for (int i = 0; i < n0; i++) { float a = i * Mathf.PI * 2 / n0; y += Down(Mathf.Sin(a) * r * .92f, z0 + Mathf.Cos(a) * r * .92f).y / n0; }
-            if (id == "straw" || id == "fedora") for (int i = 0; i < 48; i++) { float a = i % 16 * Mathf.PI / 8, k = r * (1.1f + i / 16 * .3f); y = Mathf.Max(y, Down(Mathf.Sin(a) * k, z0 + Mathf.Cos(a) * k).y + (id == "straw" ? .004f : 0)); } // 宽帽檐要架在鼓起来的眼睛上面，不能切过去
-            float slope = Mathf.Atan2(Down(0, z0 - r * .9f).y - Down(0, z0 + r * .9f).y, r * 1.8f) * Mathf.Rad2Deg; var lean = id == "beret" ? new Vector3(0, 0, -9) : id == "fedora" ? new Vector3(3, 0, -5) : id == "crown" ? new Vector3(-3, 0, 6) : id == "straw" ? new Vector3(3, 0, 3) : Vector3.zero;
+            if (id == "straw" || id == "fedora" || id == "tophat") for (int i = 0; i < 48; i++) { float a = i % 16 * Mathf.PI / 8, k = r * (1.1f + i / 16 * (id == "tophat" ? .18f : .3f)); y = Mathf.Max(y, Down(Mathf.Sin(a) * k, z0 + Mathf.Cos(a) * k).y + (id == "straw" ? .004f : 0)); } // 宽帽檐要架在鼓起来的眼睛上面，不能切过去
+            float slope = Mathf.Atan2(Down(0, z0 - r * .9f).y - Down(0, z0 + r * .9f).y, r * 1.8f) * Mathf.Rad2Deg; var lean = id == "beret" ? new Vector3(0, 0, -9) : id == "fedora" ? new Vector3(3, 0, -5) : id == "crown" ? new Vector3(-3, 0, 6) : id == "straw" ? new Vector3(3, 0, 3) : id == "tophat" ? new Vector3(-2, 0, -4) : Vector3.zero;
             return Matrix4x4.TRS(V(0, y + hair, z0), Quaternion.Euler(Mathf.Clamp(slope, -14, 14) + lean.x, 0, lean.z), Vector3.one * (r / Ring));
         }
 
@@ -153,25 +155,36 @@ namespace Paws.Characters
         }
 
         // ---------- 脖子。座位坐标，和围巾一样 ----------
-        public static Shape Neck(string id, bool shirt = false)
+        public static Shape Neck(string id, Neckline line = Neckline.None)
         {
-            if (id == "") return BodyShapes.BuildScarf(); var s = new Shape(); var T = BodyShapes.Torso; float Front(float y) => T.Hit(V(0, y, .5f), Vector3.back).z;
+            if (id == "scarf") return BodyShapes.BuildScarf(); var s = new Shape(); var T = BodyShapes.Torso; float Front(float y) => T.Hit(V(0, y, .5f), Vector3.back).z; bool shirt = line is Neckline.Shirt or Neckline.Linen or Neckline.Tucked;
             Shape Band(Ink ink, float y, float rx, float rz, float thick, float tall, float dip) => Shape.Sheet(ink, 26, 6, true, (u, v) => { float a = u * Mathf.PI * 2, b = v * Mathf.PI * 2; var d = V(Mathf.Sin(a), 0, Mathf.Cos(a)); return V(d.x * rx, -dip * d.z, d.z * rz) + d * (Mathf.Cos(b) * thick) + Vector3.up * (Mathf.Sin(b) * tall); }).Move(V(0, y, 0));
-            if (id == "bare" ? shirt : id != "collar") // 衬衫领子：一圈立领，前面两片尖角
+            if (shirt || line == Neckline.None && id is "bowtie" or "tie") // 衬衫领子：一圈立领，前面两片尖角
             {
-                s.Add(Band(Ink.Shirt, 1.020f, .090f, .084f, .010f, .020f, .016f)); var tip = Shape.Sheet(Ink.Shirt, 8, 4, true, (u, v) => { float a = u * Mathf.PI * 2, k = 1 - v; return V(Mathf.Cos(a) * .024f * k + .010f * v, -.050f * v, Mathf.Sin(a) * .006f * (.4f + .6f * k)); }).Move(V(.036f, 1.016f, .098f), new Vector3(16, 10, 14)); s.Add(tip).Add(tip.Mirrored());
+                var white = line is Neckline.Linen or Neckline.Tucked ? Ink.HatPale : Ink.Shirt;
+                s.Add(Band(white, 1.020f, .090f, .084f, .010f, .020f, .016f)); var tip = Shape.Sheet(white, 8, 4, true, (u, v) => { float a = u * Mathf.PI * 2, k = 1 - v; return V(Mathf.Cos(a) * .024f * k + .010f * v, -.050f * v, Mathf.Sin(a) * .006f * (.4f + .6f * k)); }).Move(V(.036f, 1.016f, .098f), new Vector3(16, 10, 14)); s.Add(tip).Add(tip.Mirrored());
+            }
+            else if (line == Neckline.Stand) { s.Add(Band(Ink.Apron, 1.026f, .094f, .088f, .0080f, .026f, .014f)); s.Add(Band(Ink.Trim, 1.051f, .094f, .088f, .0094f, .0044f, .014f)); s.Add(Shape.Ball(Ink.Gold, V(0, 1.010f, .100f), V(.0066f, .0066f, .0050f), 10, 6)); }
+            else if (line == Neckline.Wool) // 一圈羊毛领，前面两片大尖角
+            {
+                float Fluff(float a, float b) => 1 + .075f * Mathf.Sin(a * 19 + Mathf.Sin(b * 2) * 1.4f) * Mathf.Cos(b * 5 + a * 3) + .045f * Mathf.Sin(a * 31 + b * 3);
+                s.Add(Shape.Sheet(Ink.HatPale, 84, 14, true, (u, v) => { float a = u * Mathf.PI * 2, b = v * Mathf.PI * 2, k = Fluff(a, b); var d = V(Mathf.Sin(a), 0, Mathf.Cos(a)); return V(d.x * .108f, -.030f * d.z, d.z * .094f) + d * (Mathf.Cos(b) * .0250f * k) + Vector3.up * (Mathf.Sin(b) * .0330f * k); }).Move(V(0, 1.016f, 0)));
+                var flap = Shape.Sheet(Ink.HatPale, 26, 16, true, (u, v) => { float a = u * Mathf.PI * 2, w = Mathf.Sqrt(Mathf.Sin(Mathf.PI * Mathf.Clamp01(v))) * Mathf.Lerp(1, .55f, v) * Fluff(a, v * 5); return V(Mathf.Cos(a) * .040f * w - .016f * v, -.112f * (v - .5f), Mathf.Sin(a) * .0150f * w); }).Move(V(.062f, .962f, Front(.950f) + .006f), new Vector3(24, 16, 12)); s.Add(flap).Add(flap.Mirrored());
             }
             switch (id)
             {
                 case "bowtie": s.Add(Bow(Ink.Scarf, Ink.ScarfDark, 1.05f).Move(V(0, .990f, Front(.985f) + .028f), new Vector3(8, 0, 0))); break;
                 case "tie":
                 {
-                    s.Add(Shape.Ball(Ink.Scarf, V(0, .988f, Front(.985f) + .020f), V(.0165f, .0150f, .0110f), 10, 7)); const float y0 = .982f, y1 = .822f; Vector3 P(float t) { float y = Mathf.Lerp(y0, y1, t); return V(0, y, Front(y) + Mathf.Lerp(.016f, .012f, t)); } var c = P(.5f);
+                    s.Add(Shape.Ball(Ink.Scarf, V(0, .988f, Front(.985f) + .020f), V(.0165f, .0150f, .0110f), 10, 7)); const float y0 = .982f; float y1 = line is Neckline.Tucked or Neckline.Wool ? .884f : .822f; Vector3 P(float t) { float y = Mathf.Lerp(y0, y1, t); return V(0, y, Front(y) + Mathf.Lerp(.016f, .012f, t)); } var c = P(.5f);
                     float W(float t) => t < .86f ? Mathf.Lerp(.0105f, .0270f, t / .86f) : Mathf.Lerp(.0270f, .0015f, (t - .86f) / .14f); float[] at = { 0, .001f, .2f, .4f, .6f, .8f, .86f, .90f, .95f, .999f, 1 };
                     var blade = Shape.Sheet(Ink.Scarf, 8, 10, true, (u, v) => { int j = Mathf.RoundToInt(v * 10); float t = at[j], a = u * Mathf.PI * 2, k = j == 0 || j == 10 ? 0 : 1; return P(t) - c + V(Mathf.Cos(a) * W(t) * k, 0, Mathf.Sin(a) * .0045f * k); }).Move(c);
                     s.Add(blade.Paint(Ink.ScarfDark, p => { float x = (p.y + p.x * .8f) / .040f; x -= Mathf.Floor(x); return .13f - Mathf.Abs(x - .5f); })); break;
                 }
-                case "collar": s.Add(Band(Ink.Scarf, 1.034f, .083f, .078f, .0065f, .0110f, .012f)); s.Add(Bell(.0165f).Move(V(0, 1.004f, .099f))); break;
+                case "pearls": // 一串珍珠，中间垂一颗大的
+                    for (int i = 0; i < 26; i++) { float a = i * Mathf.PI * 2 / 26; var d = V(Mathf.Sin(a), 0, Mathf.Cos(a)); var p = T.Hit(V(0, 1.048f - .058f * Mathf.Pow(Mathf.Max(0, d.z), 1.4f), 0) + d * .4f, -d); s.Add(Shape.Ball(Ink.Pearl, p + T.Normal(p) * (shirt || line != Neckline.None ? .016f : .006f), Vector3.one * (i == 0 ? .0100f : .0076f), 9, 6)); }
+                    { var p = T.Hit(V(0, .968f, .4f), Vector3.back); s.Add(Shape.Ball(Ink.Gold, p + V(0, 0, line != Neckline.None ? .017f : .007f), V(.0085f, .0115f, .0060f), 10, 6)); } break;
+                case "collar": s.Add(Band(Ink.Scarf, shirt || line == Neckline.Stand ? 1.052f : 1.034f, .083f, .078f, .0065f, .0110f, .012f)); s.Add(Bell(.0165f).Move(V(0, 1.004f, .099f))); break;
             }
             return s;
         }

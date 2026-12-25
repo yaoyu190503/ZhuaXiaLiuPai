@@ -30,8 +30,8 @@ namespace Paws.Tests.Flow
         }
         [Test] public void Menu_And_Settings_SwitchToo_ResetKeepsLanguage()
         {
-            app.Me.Name = "Momo"; app.Me.AnimalId = "fox"; app.Me.Done = true; app.Show(new MenuPage()); Click("Lang_de"); Assert.IsInstanceOf<MenuPage>(app.Page); Assert.IsTrue(Can("Btn_Raum erstellen")); Assert.AreEqual("fox", app.Me.AnimalId);
-            Click("Btn_Einstellungen"); Assert.IsInstanceOf<SettingsPage>(app.Page); Click("Lang_en"); Assert.IsInstanceOf<SettingsPage>(app.Page); GameSettings.Current.Smoke = .2f; Click("Btn_Reset all"); Click("Btn_Reset"); Assert.AreEqual(new GameSettings().Smoke, GameSettings.Current.Smoke); Assert.AreEqual("en", Lang.Now, "恢复默认不改语言"); app.Escape(); Assert.IsTrue(Can("Btn_Create a room"));
+            app.Me.Name = "Momo"; app.Me.AnimalId = "fox"; app.Me.Done = true; app.Show(new MenuPage()); Click("Lang_de"); Assert.IsInstanceOf<MenuPage>(app.Page); Assert.IsTrue(Can("Btn_Neues Spiel")); Assert.AreEqual("fox", app.Me.AnimalId);
+            Click("Btn_Einstellungen"); Assert.IsInstanceOf<SettingsPage>(app.Page); Click("Lang_en"); Assert.IsInstanceOf<SettingsPage>(app.Page); GameSettings.Current.Smoke = .2f; Click("Btn_Reset all"); Click("Btn_Reset"); Assert.AreEqual(new GameSettings().Smoke, GameSettings.Current.Smoke); Assert.AreEqual("en", Lang.Now, "恢复默认不改语言"); app.Escape(); Assert.IsTrue(Can("Btn_Start a game"));
         }
         [Test] public void FirstTime_FollowsTheSystem_OldSavesStayChinese()
         {
@@ -59,9 +59,9 @@ namespace Paws.Tests.Flow
             var bad = new List<string>(); GameSettings.Current.TextSize = textSize; app.Me.Name = "Momo"; app.Me.AnimalId = "hedgehog"; app.Me.Done = true; app.SetLanguage(id); Look("启动", bad); void See(Page p) { app.Show(p); Look(p.GetType().Name, bad); }
             See(new NamePage()); foreach (var a in AnimalCatalog.All) { app.Me.AnimalId = a.Id; See(new MenuPage()); See(new ProfilePage()); } Click("Dress"); See(new RolePage(new RolePage.Role { Animal = "capybara", Look = new AnimalLook(), Name = "Momo" }, Lang.T("就选它"), _ => { }));
             for (int tab = 0; tab < 4; tab++) See(new MakeoverPage("frog", new AnimalLook(), "Momo", Lang.T("完成"), (_, n) => { }, () => { }, tab)); See(new CardsPage(() => { })); See(new HelpPage(() => { })); See(new RulesPage(() => { })); See(new SettingsPage(() => { })); See(new VoicePage(() => { })); See(new ResultPage(new TableResult { Played = 13, Hidden = 12, Remaining = 2, Smokes = 4, EmptyActs = 11, CaughtRight = 2, CaughtWrong = 11, Seconds = 843 })); See(new ResultPage(new TableResult { Winner = "Momo", Won = true })); See(new ResultPage(new TableResult { Winner = "Kiki" }));
-            See(new MenuPage()); Click("Btn_" + Lang.T("练习")); Look("练习弹窗", bad); app.Escape(); See(new CreatePage()); Click("Btn_" + Lang.T("仅限邀请")); Look("仅限邀请", bad);
+            See(new CreatePage()); Click("Btn_" + Lang.T("仅限邀请")); Look("仅限邀请", bad);
             foreach (string code in new[] { "", "FULL66", "BUSY44", "MATE55", "NULL99", "PAW", "PAWS2!" }) { app.JoinText = code; app.Show(new JoinPage()); Click("Join"); Look("加入中", bad); Run(1.5f); Look("加入 " + code, bad); }
-            app.Rooms.Create("Momo", "fox", 6, RoomAccess.Code, _ => { }); Run(.6f); app.Show(new LobbyPage()); for (int i = 0; i < 28; i++) { Run(1); Look("候场", bad); } Click("Ready"); Click("Start"); Run(.5f); Look("倒计时", bad); app.Rooms.SetReady(false); Run(.2f); app.Escape(); Look("离开候场", bad); app.Escape(); app.Rooms.Leave();
+            app.Rooms.Create("Momo", "fox", 6, RoomAccess.Code, _ => { }); Run(.6f); app.Show(new LobbyPage()); for (int i = 0; i < 28; i++) { Run(1); Look("候场", bad); } foreach (var p in PlaceCatalog.Choices) { Click("Place"); Look("候场 换场景", bad); } Click("Bots"); Look("候场 不补位", bad); Click("Start"); Run(.5f); Look("倒计时", bad); app.Rooms.SetReady(false); Run(.2f); app.Escape(); Look("离开候场", bad); app.Escape(); app.Rooms.Leave();
             app.AttachTable(() => new TableResult(), _ => { }); app.OpenTableMenu(); Look("牌桌菜单", bad); Click("Leave"); Look("离开牌桌", bad); CollectionAssert.IsEmpty(bad.Distinct());
         }
     }

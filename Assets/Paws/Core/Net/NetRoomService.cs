@@ -9,7 +9,7 @@ namespace Paws.Core
     /// <summary>
     /// 真的联机房间。开房的那台电脑就是房主，朋友直接连过来，中间没有服务器。
     /// 房间里的事都由房主说了算，客人只是提出来；改完以后房主把整间房发给大家。
-    /// 空座位开局时由电脑补上，所以两个人也能玩。
+    /// 电脑补位开着时，空座位由电脑坐，一个人也能开。
     /// 语音走 UDP（快，丢了就丢了），走不通时改走 TCP。
     /// </summary>
     public sealed class NetRoomService : IRoomService, ITableWire
@@ -18,7 +18,7 @@ namespace Paws.Core
         const double ConnectSeconds = 6, HelloSeconds = 6, PingEvery = 1, SilentSeconds = 25, PokeEvery = .5, KeepPoke = 5;
         const int PokeTries = 12;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 8;
+        public const int Version = 9;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;
@@ -47,10 +47,10 @@ namespace Paws.Core
         public bool Ended { get; private set; }
 
         // ================= 开房 =================
-        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null)
+        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null, string place = "", bool bots = true)
         {
             Leave(); if (!Open()) { done?.Invoke(new RoomReply(RoomError.PortBusy)); return; }
-            Room = new RoomState { Bots = true, Access = RoomAccess.Code, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) }; FindDoors();
+            Room = new RoomState { Bots = bots, Place = PlaceCatalog.Clean(place), Access = RoomAccess.Code, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) }; FindDoors();
             Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true }); Changed?.Invoke(); done?.Invoke(RoomReply.Fine);
         }
         bool Open()
@@ -137,7 +137,7 @@ namespace Paws.Core
         void Hear(string zh, string[] with) { string s = Lang.Heard(zh, with); if (s != null) Notice?.Invoke(s); }
         void Share()
         {
-            foreach (var g in guests) if (g.In) { w.Clear().Byte(Room.SeatCount).Byte((int)Room.Phase).Float(Room.CountdownLeft).Short(g.Id).Byte(Room.Players.Count); foreach (var p in Room.Players) w.Player(p); g.Pipe.Send((int)M.Room, w); }
+            foreach (var g in guests) if (g.In) { w.Clear().Bool(Room.Bots).Text(Room.Place).Byte(Room.SeatCount).Byte((int)Room.Phase).Float(Room.CountdownLeft).Short(g.Id).Byte(Room.Players.Count); foreach (var p in Room.Players) w.Player(p); g.Pipe.Send((int)M.Room, w); }
             Changed?.Invoke();
         }
 
@@ -153,8 +153,10 @@ namespace Paws.Core
         }
         public RoomReply StartCountdown()
         {
-            if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost) return new RoomReply(RoomError.NotHost); var ok = Room.CanStart(); if (!ok.Ok) return ok; Room.Phase = RoomPhase.Countdown; Room.CountdownLeft = RoomState.CountdownSeconds; Share(); return ok;
+            if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost) return new RoomReply(RoomError.NotHost); var ok = Room.Begin(); if (ok.Ok) Share(); return ok;
         }
+        public RoomReply SetBots(bool on) { if (Room == null) return new RoomReply(RoomError.NotInRoom); var r = Room.SetBots(Room.Me, on); if (!r.Ok) return r; Tell(on ? /*zh*/"电脑补位打开了" : /*zh*/"电脑补位关掉了"); Share(); return r; }
+        public RoomReply SetPlace(string id) { if (Room == null) return new RoomReply(RoomError.NotInRoom); var r = Room.SetPlace(Room.Me, id); if (r.Ok) Share(); return r; }
         public RoomReply CancelCountdown() { if (Room == null) return new RoomReply(RoomError.NotInRoom); if (!IsHost) return new RoomReply(RoomError.NotHost); Room.StopCountdown(); Tell(/*zh*/"倒计时停了"); Share(); return RoomReply.Fine; }
         /// <summary>房主收了这一局，大家回候场。客人自己先回来也行，等房主。</summary>
         public RoomReply ReturnToLobby()
@@ -166,16 +168,18 @@ namespace Paws.Core
         // ================= 开局 =================
         void Begin()
         {
-            Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; Share(); var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); s.Deal = TableDeal.Shuffle(s.SeatCount); s.Wire = this; int looks = rng.Next(1, int.MaxValue);
+            Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); Share();
+            if (Room.Players.Count == 1) { Started?.Invoke(s); return; }   // 只有房主自己：和电脑玩，走不联机的那条路，不用等谁
+            s.Deal = TableDeal.Shuffle(s.SeatCount); s.Wire = this; int looks = rng.Next(1, int.MaxValue);
             foreach (var g in guests)
             {
-                if (!g.In) continue; int seat = s.Players.First(p => !p.Bot && p.Peer == g.Id).Seat; w.Clear().Byte(s.SeatCount).Byte(seat).Int(looks).Bool(s.PassBadge).Byte(s.FineCards); foreach (var p in s.Players) w.Player(p); s.Deal.Write(w, seat); g.Pipe.Send((int)M.Start, w);   // 真正的种子不发，发的是另一个只管好看的数
+                if (!g.In) continue; int seat = s.Players.First(p => !p.Bot && p.Peer == g.Id).Seat; w.Clear().Byte(s.SeatCount).Byte(seat).Int(looks).Bool(s.PassBadge).Byte(s.FineCards).Text(s.Place); foreach (var p in s.Players) w.Player(p); s.Deal.Write(w, seat); g.Pipe.Send((int)M.Start, w);   // 真正的种子不发，发的是另一个只管好看的数
             }
             Flush(); Started?.Invoke(s);
         }
         void Begin(WireReader r)
         {
-            var s = new TableSession { SeatCount = r.Byte(), LocalSeat = r.Byte(), Seed = r.Int(), PassBadge = r.Bool(), FineCards = r.Byte(), FullRound = true, Wire = this }; if (s.SeatCount < RoomState.MinPlayers || s.SeatCount > RoomState.MaxPlayers || s.LocalSeat >= s.SeatCount) throw new WireException("人数不对");
+            var s = new TableSession { SeatCount = r.Byte(), LocalSeat = r.Byte(), Seed = r.Int(), PassBadge = r.Bool(), FineCards = r.Byte(), Place = PlaceCatalog.Settle(r.Text(), 0), FullRound = true, Wire = this }; if (s.SeatCount < RoomState.MinPlayers || s.SeatCount > RoomState.MaxPlayers || s.LocalSeat >= s.SeatCount) throw new WireException("人数不对");
             for (int i = 0; i < s.SeatCount; i++) { var p = r.Player(); p.IsLocal = p.Seat == s.LocalSeat; s.Players.Add(p); } s.Deal = TableDeal.Read(r, s.LocalSeat); if (s.Players.Select(p => p.Seat).Distinct().Count() != s.SeatCount || s.Players.Any(p => !s.Deal.Hands.ContainsKey(p.Seat))) throw new WireException("座位不对");
             int bots = 0; foreach (var p in s.Players.OrderBy(p => p.Seat)) if (p.Bot) p.Name = Lang.F("陪练{0}", ++bots);   // 陪练的名字用自己这边的语言
             Ended = false; Started?.Invoke(s);
@@ -280,7 +284,7 @@ namespace Paws.Core
                 case M.Refuse: GiveUp((RoomError)r.Pick((int)RoomError.Last)); break;
                 case M.Welcome: myId = r.Short(); myToken = r.Long(); fastOk = false; pokes = 0; nextPoke = 0; try { fast = Udp(); fast.Connect(host.Socket.RemoteEndPoint); } catch (SocketException) { fast = null; } break;
                 case M.Room:
-                    var s = new RoomState { Bots = true, Code = joinCode, SeatCount = r.Byte(), Phase = (RoomPhase)r.Pick(2), CountdownLeft = r.Float() }; int me = r.Short(), n = r.Byte(); for (int i = 0; i < n; i++) { var p = r.Player(); p.IsLocal = p.Peer == me && !p.IsHost; s.Players.Add(p); } if (s.Me == null) throw new WireException("房间里没有我");
+                    var s = new RoomState { Bots = r.Bool(), Place = PlaceCatalog.Clean(r.Text()), Code = joinCode, SeatCount = r.Byte(), Phase = (RoomPhase)r.Pick(2), CountdownLeft = r.Float() }; int me = r.Short(), n = r.Byte(); for (int i = 0; i < n; i++) { var p = r.Player(); p.IsLocal = p.Peer == me && !p.IsHost; s.Players.Add(p); } if (s.Me == null) throw new WireException("房间里没有我");
                     Room = s; if (joinDone != null) { var d = joinDone; joinDone = null; Changed?.Invoke(); d(RoomReply.Fine); } else Changed?.Invoke(); break;
                 case M.Note: string zh = r.Text(); var with = new string[r.Pick(4)]; for (int i = 0; i < with.Length; i++) with[i] = r.Text(); Hear(zh, with); break;
                 case M.Start: Begin(r); break;

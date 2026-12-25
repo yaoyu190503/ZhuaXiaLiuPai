@@ -78,21 +78,25 @@ namespace Paws.Core
     /// <summary>房间里的全部状态和规则。界面只读，改动都经过 IRoomService。</summary>
     public sealed class RoomState
     {
-        public const int MinPlayers = 4, MaxPlayers = 6; public const float CountdownSeconds = 3f;
+        public const int MinPlayers = 4, MaxPlayers = 6; public const float CountdownSeconds = 3f, SoloSeconds = .8f;
 
-        /// <summary>联机：至少几个真人；空座位开局时由电脑补上。</summary>
-        public const int MinPeople = 2; public bool Bots;
+        /// <summary>电脑补位：开着时空座位由电脑坐，房主一个人也能开；关着时至少 4 个真人，空椅子开局时撤走。</summary>
+        public bool Bots;
+        /// <summary>在哪里打，见 PlaceCatalog。房主定。</summary>
+        public string Place = PlaceCatalog.Diner;
         /// <summary>联机时朋友从哪里进来，只有房主那边有。</summary>
         public readonly List<RoomDoor> Doors = new List<RoomDoor>();
-        public int Needed => Bots ? MinPeople : MinPlayers;
+        public int Needed => Bots ? 1 : MinPlayers;
 
-        public string Code = ""; public RoomAccess Access; public int SeatCount = MaxPlayers; public RoomPhase Phase; public float CountdownLeft;
+        public string Code = ""; public RoomAccess Access; public int SeatCount = MaxPlayers; int chairs; public RoomPhase Phase; public float CountdownLeft;
         public readonly List<SeatPlayer> Players = new List<SeatPlayer>();
 
         public SeatPlayer Me => Players.FirstOrDefault(p => p.IsLocal);
         public SeatPlayer At(int seat) => Players.FirstOrDefault(p => p.Seat == seat);
         public bool IAmHost => Me != null && Me.IsHost;
         public bool AllReady => Players.Count > 0 && Players.All(p => p.Ready);
+        /// <summary>房主不用点准备，他点开局就算准备好了。</summary>
+        public bool GuestsReady => Players.All(p => p.Ready || p.IsHost);
         public int FirstEmptySeat() { for (int i = 0; i < SeatCount; i++) if (At(i) == null) return i; return -1; }
 
         /// <summary>重名时加座号区分，例如“阿珍·3”。会发给别的电脑，所以不带文字。</summary>
@@ -102,7 +106,19 @@ namespace Paws.Core
         {
             if (Phase != RoomPhase.Lobby) return new RoomReply(RoomError.WrongPhase);
             if (Players.Count < Needed) return new RoomReply(RoomError.NotEnoughPlayers);
-            return AllReady ? RoomReply.Fine : new RoomReply(RoomError.NotAllReady);
+            return GuestsReady ? RoomReply.Fine : new RoomReply(RoomError.NotAllReady);
+        }
+        /// <summary>房主点了开局。没有别人要等的时候，不用数三下。</summary>
+        public RoomReply Begin()
+        {
+            var ok = CanStart(); if (!ok.Ok) return ok; foreach (var p in Players) p.Ready = true; Phase = RoomPhase.Countdown; CountdownLeft = Players.Count > 1 ? CountdownSeconds : SoloSeconds; return ok;
+        }
+        /// <summary>房主才能改的两样：电脑补不补位、在哪里打。</summary>
+        public RoomReply SetBots(SeatPlayer by, bool on) => ByHost(by, () => { if (Bots == on) return; Bots = on; StopCountdown(); });
+        public RoomReply SetPlace(SeatPlayer by, string id) => ByHost(by, () => Place = PlaceCatalog.Clean(id));
+        RoomReply ByHost(SeatPlayer by, System.Action change)
+        {
+            if (by == null) return new RoomReply(RoomError.NotInRoom); if (!by.IsHost) return new RoomReply(RoomError.NotHost); if (Phase == RoomPhase.InGame) return new RoomReply(RoomError.WrongPhase); change(); return RoomReply.Fine;
         }
 
         public RoomReply SetReady(SeatPlayer p, bool ready)
@@ -144,28 +160,22 @@ namespace Paws.Core
         public void StopCountdown() { if (Phase == RoomPhase.Countdown) { Phase = RoomPhase.Lobby; CountdownLeft = 0; } }
 
         /// <summary>再来一局：房间、座位、动物都留着，只清掉准备。</summary>
-        public void ResetForNextRound() { Phase = RoomPhase.Lobby; CountdownLeft = 0; foreach (var p in Players) p.Ready = false; }
+        public void ResetForNextRound() { if (chairs > 0) { SeatCount = chairs; chairs = 0; } Phase = RoomPhase.Lobby; CountdownLeft = 0; foreach (var p in Players) p.Ready = false; }
 
         /// <summary>抄一份，改了不影响原来的。</summary>
-        public RoomState Copy() { var c = new RoomState { Bots = Bots, Code = Code, Access = Access, SeatCount = SeatCount, Phase = Phase, CountdownLeft = CountdownLeft }; foreach (var p in Players) c.Players.Add(p.Clone()); return c; }
+        public RoomState Copy() { var c = new RoomState { Bots = Bots, Place = Place, Code = Code, Access = Access, SeatCount = SeatCount, Phase = Phase, CountdownLeft = CountdownLeft }; foreach (var p in Players) c.Players.Add(p.Clone()); return c; }
 
-        /// <summary>开局信息。本机假房间：空座位不上桌，座位按顺序收紧，几个人就是几人桌。联机：空座位由电脑坐，座位不动。</summary>
+        /// <summary>空椅子撤走，大家按顺序坐紧，几个人就是几人桌。打完回候场，椅子再摆回来。</summary>
+        void CloseRanks() { if (Players.Count == SeatCount) return; chairs = SeatCount; int i = 0; foreach (var p in Players.OrderBy(x => x.Seat).ToList()) p.Seat = i++; SeatCount = Players.Count; }
+
+        /// <summary>开局信息。电脑补位时座位不动，空的由电脑坐；不补位时空椅子先撤走。</summary>
         public TableSession ToSession(int seed, System.Random rng = null)
         {
-            if (Bots) return WithBots(seed, rng ?? new System.Random(seed));
-            var s = new TableSession { SeatCount = Players.Count, Seed = seed, FullRound = true }; int i = 0;
-            foreach (var p in Players.OrderBy(x => x.Seat))
-            {
-                var c = p.Clone(); c.Name = DisplayName(p); c.Seat = i++; if (c.IsLocal) s.LocalSeat = c.Seat; s.Players.Add(c);
-            }
-            return s;
-        }
-        TableSession WithBots(int seed, System.Random rng)
-        {
-            var s = new TableSession { SeatCount = SeatCount, Seed = seed, FullRound = true }; int n = 0;
+            var names = Players.ToDictionary(p => p, DisplayName); if (!Bots) CloseRanks(); rng = rng ?? new System.Random(seed);
+            var s = new TableSession { SeatCount = SeatCount, Seed = seed, FullRound = true, Place = PlaceCatalog.Settle(Place, seed) }; int n = 0;
             for (int i = 0; i < SeatCount; i++)
             {
-                var p = At(i)?.Clone(); if (p != null) { p.Name = DisplayName(At(i)); if (p.IsLocal) s.LocalSeat = i; }
+                var p = At(i)?.Clone(); if (p != null) { p.Name = names[At(i)]; if (p.IsLocal) s.LocalSeat = i; }
                 else p = new SeatPlayer { Seat = i, Name = Lang.F("陪练{0}", ++n), Bot = true, Ready = true, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
             }
             return s;

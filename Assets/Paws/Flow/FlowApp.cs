@@ -69,7 +69,7 @@ namespace Paws.Flow
         void Explain() { if (lost == null) return; string why = lost; lost = null; Ask(why, Lang.T("已经回到主菜单。可以再输入一次房间码，或者自己开一桌。"), (Lang.T("知道了"), Look.Lamp, null)); }
 
         /// <summary>牌桌上左上角写的：和谁在玩。</summary>
-        string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? Lang.T("和电脑练习") : TableSession.Current.Follows ? Lang.F("联机　来回 {0} 毫秒", TableSession.Current.Wire.Ping) : Lang.T("联机　你是房主");
+        string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? Lang.T("和电脑玩") : TableSession.Current.Follows ? Lang.F("联机　来回 {0} 毫秒", TableSession.Current.Wire.Ping) : Lang.T("联机　你是房主");
         Text demoText; float tagIn;
         RectTransform demoTag;
         /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给右手的按键面板。</summary>
@@ -152,9 +152,10 @@ namespace Paws.Flow
         public void SaveSettings() { GameSettings.Apply(GameSettings.Current); Store.SaveSettings(); }
 
         // ---- 牌桌 ----
+        /// <summary>和电脑玩：空位全由电脑坐，不用等人，也不用联网。</summary>
         public void Practice(int seats)
         {
-            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue), FullRound = true };
+            practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue), FullRound = true }; s.Place = PlaceCatalog.Settle(GameSettings.Current.Place, s.Seed);
             for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? Lang.F("陪练{0}", i) : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
             EnterTable(s);
         }

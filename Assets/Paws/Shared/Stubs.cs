@@ -69,7 +69,7 @@ namespace Paws.Shared
         public Transform SeatRoot(int i) => seats[i];
         public void SetNamePlate(int seat, string text) { }
         public void SetTurn(int seat) { }
-        public static ITableView Create(Transform parent, int count)
+        public static ITableView Create(Transform parent, int count, string place = "")
         {
             var t = new StubTable { Root = Prim.Node("StubTable", parent) };
             Prim.Make(PrimitiveType.Cylinder, "Top", t.Root, new Vector3(0, SeatMetrics.TableTop - SeatMetrics.TableThickness / 2, 0), new Vector3(SeatMetrics.TableRadius * 2, SeatMetrics.TableThickness / 2, SeatMetrics.TableRadius * 2), PawsMat.Lit("#8A5530"));

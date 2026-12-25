@@ -6,38 +6,52 @@ using Paws.Core;
 
 namespace Paws.Flow
 {
-    /// <summary>创建房间：几个座位、怎么加入。</summary>
+    /// <summary>开一局：几个座位、在哪里打，然后和电脑玩（马上坐下）或者和朋友玩（先开桌等人）。选过的下次还在。</summary>
     public sealed class CreatePage : Page
     {
-        int seats = RoomState.MaxPlayers; RoomAccess access = RoomAccess.Code; readonly List<PawsButton> seatBtns = new List<PawsButton>(); PawsButton byCode, byInvite, go; Text note;
+        RoomAccess access = RoomAccess.Code; readonly List<PawsButton> seatBtns = new List<PawsButton>(), placeBtns = new List<PawsButton>(); PawsButton byCode, byInvite, go; Text note;
+        static GameSettings Last => GameSettings.Current;
         public override void Build()
         {
-            Scene(FlowStyle.Green, 1180, 132, -14, 1.15f, 770); Header(Lang.T("开一桌"), Lang.T("开桌"));
-            Ui.Title(Root, Lang.T("几个座位"), 130, 140, 400, 60, 34, FlowStyle.Cream, TextAnchor.MiddleLeft, 4); seatBtns.Clear();
+            Scene(FlowStyle.Green, 1180, 132, -14, 1.15f, 820); Header(Lang.T("开一局"), Lang.T("开桌")); seatBtns.Clear(); placeBtns.Clear();
+            Ui.Button(Root, Lang.T("怎么操作"), 1230, 44, 220, 56, Look.Night, () => App.Show(new HelpPage(() => App.Show(new CreatePage()))), 24);
+            Ui.Title(Root, Lang.T("几个座位"), 110, 122, 460, 50, 32, FlowStyle.Cream, TextAnchor.MiddleLeft, 4);
             for (int i = 0; i < 3; i++)
             {
-                int n = 4 + i; var b = Ui.Button(Root, null, 130 + i * 300, 206, 276, 318, Look.Card, () => { seats = n; Refresh(); }, 30, "Seats" + n); seatBtns.Add(b); if (n == seats) First = b;
-                Ui.Rect(b.Body, 12, 12, 252, 230, FlowStyle.NightDeep, 4, 8); Ui.Oval(b.Body, 83, 72, 110, 110, FlowStyle.WoodLight, 5); Ui.Oval(b.Body, 108, 97, 60, 60, FlowStyle.Lamp, 0);
-                for (int k = 0; k < n; k++) { float a = Mathf.PI * 2 * k / n - Mathf.PI / 2; Ui.Paw(b.Body, 138 + Mathf.Cos(a) * 88 - 20, 127 - Mathf.Sin(a) * 88 - 20, 40, k == 0 ? FlowStyle.Lamp : FlowStyle.Cream, 2.5f); }
-                Ui.Label(b.Body, Lang.F("{0} 人桌", n), 12, 248, 252, 60, 34, FlowStyle.Ink, TextAnchor.MiddleCenter);
+                int n = RoomState.MinPlayers + i; var b = Ui.Button(Root, null, 110 + i * 226, 178, 210, 206, Look.Card, () => { Last.Seats = n; Picked(); }, 30, "Seats" + n); seatBtns.Add(b); if (n == Last.Seats) First = b;
+                Ui.Rect(b.Body, 10, 10, 190, 136, FlowStyle.NightDeep, 4, 8); Ui.Oval(b.Body, 71, 44, 68, 68, FlowStyle.WoodLight, 4); Ui.Oval(b.Body, 87, 60, 36, 36, FlowStyle.Lamp, 0);
+                for (int k = 0; k < n; k++) { float a = Mathf.PI * 2 * k / n - Mathf.PI / 2; Ui.Paw(b.Body, 105 + Mathf.Cos(a) * 54 - 13, 78 - Mathf.Sin(a) * 54 - 13, 26, k == 0 ? FlowStyle.Lamp : FlowStyle.Cream, 2); }
+                Ui.Label(b.Body, Lang.F("{0} 人桌", n), 8, 148, 194, 48, 28, FlowStyle.Ink, TextAnchor.MiddleCenter);
             }
-            go = Ui.Button(Root, Lang.T("开桌"), 1130, 650, 340, 104, Look.Lamp, Create, 42, "Go"); if (App.Rooms.IsOnline)
+            Ui.Title(Root, Lang.T("在哪里打"), 110, 400, 460, 50, 32, FlowStyle.Cream, TextAnchor.MiddleLeft, 4);
+            for (int i = 0; i < PlaceCatalog.Choices.Count; i++)
             {
-                var tip = Ui.Card(Root, 130, 548, 876, 206, FlowStyle.NightDeep, "Tip"); Ui.Label(tip, Lang.T("朋友怎么进来"), 30, 10, 600, 46, 29, FlowStyle.LampLight); Ui.Para(tip, Lang.T("开桌以后把 6 位房间码发给朋友。空座位由电脑补上，2 个人就能开局。\n第一次开桌，Windows 会问让不让这个游戏联网，请点“允许”，不然朋友连不上。"), 30, 60, 800, 116, 24, FlowStyle.Cream); Refresh(); return;
+                var p = PlaceCatalog.Choices[i]; var b = Ui.Button(Root, null, 110 + i * 282, 456, 262, 182, Look.Card, () => { Last.Place = p.Id; Picked(); }, 26, "Place_" + p.Id); placeBtns.Add(b); Ui.Rect(b.Body, 10, 10, 242, 126, FlowStyle.NightDeep, 4, 6); var pic = Resources.Load<Texture2D>("Paws/Places/" + p.Id);
+                if (pic != null) { var g = Ui.Box(b.Body, "Photo", 14, 14, 234, 118).gameObject.AddComponent<RawImage>(); g.texture = pic; g.raycastTarget = false; } else Ui.Badge(b.Body, "?", 91, 33, 80, true, 48);
+                Ui.Label(b.Body, p.Name, 8, 136, 246, 40, 24, FlowStyle.Ink, TextAnchor.MiddleCenter);
             }
-            Ui.Title(Root, Lang.T("怎么进来"), 130, 540, 400, 60, 34, FlowStyle.Cream, TextAnchor.MiddleLeft, 4);
-            byCode = Ui.Button(Root, Lang.T("凭房间码"), 130, 606, 426, 76, Look.Cream, () => { access = RoomAccess.Code; Refresh(); }, 29); byInvite = Ui.Button(Root, Lang.T("仅限邀请"), 580, 606, 426, 76, Look.Cream, () => { access = RoomAccess.InviteOnly; Refresh(); }, 29);
-            Ui.Rect(Root, 130, 692, 876, 42, new Color(.08f, .07f, .11f, .8f), 0, 7, "Note"); note = Ui.Label(Root, "", 146, 691, 846, 44, 23, FlowStyle.Cream, TextAnchor.MiddleLeft, false); Refresh();
+
+            // 两种玩法
+            var solo = Big("Solo", 110, Look.Brick, Lang.T("和电脑玩"), Lang.T("马上开局，空位都由电脑坐"), FlowStyle.Cream, () => App.Practice(Last.Seats)); go = Big("Go", 816, Look.Lamp, Lang.T("和朋友玩"), Lang.T("先开桌，拿房间码发给朋友"), FlowStyle.Ink, Create); if (First == null) First = solo;
+            var tip = Ui.Card(Root, 806, 178, 694, 206, FlowStyle.NightDeep, "Tip");
+            if (App.Rooms.IsOnline) { Ui.Label(tip, Lang.T("朋友怎么进来"), 26, 8, 600, 42, 27, FlowStyle.LampLight); Ui.Para(tip, Lang.T("选“和朋友玩”，把 6 位房间码发给他们。人不齐也能开，空座位由电脑补上。\n第一次开桌，Windows 会问让不让游戏联网，请点“允许”，不然朋友连不上。"), 26, 54, 626, 124, 23, FlowStyle.Cream); }
+            else
+            {
+                Ui.Label(tip, Lang.T("怎么进来"), 26, 8, 600, 42, 27, FlowStyle.LampLight); byCode = Ui.Button(tip, Lang.T("凭房间码"), 26, 56, 300, 62, Look.Cream, () => { access = RoomAccess.Code; Refresh(); }, 26); byInvite = Ui.Button(tip, Lang.T("仅限邀请"), 344, 56, 300, 62, Look.Cream, () => { access = RoomAccess.InviteOnly; Refresh(); }, 26); note = Ui.Label(tip, "", 26, 128, 626, 44, 21, FlowStyle.Cream, TextAnchor.MiddleLeft, false);
+            }
+            Refresh();
         }
+        PawsButton Big(string name, float x, Look look, string title, string sub, Color ink, System.Action click) { var b = Ui.Button(Root, null, x, 664, 684, 126, look, click, 40, name); Ui.Label(b.Body, title, 20, 10, 644, 62, 42, ink, TextAnchor.MiddleCenter); Ui.Label(b.Body, sub, 20, 70, 644, 40, 23, ink, TextAnchor.MiddleCenter, false); return b; }
+        void Picked() { App.SaveSettings(); Refresh(); }
         void Refresh()
         {
-            for (int i = 0; i < 3; i++) seatBtns[i].Chosen = seats == 4 + i; if (App.Rooms.IsOnline) return; byCode.Chosen = access == RoomAccess.Code; byInvite.Chosen = access == RoomAccess.InviteOnly;
+            for (int i = 0; i < seatBtns.Count; i++) seatBtns[i].Chosen = Last.Seats == RoomState.MinPlayers + i; for (int i = 0; i < placeBtns.Count; i++) placeBtns[i].Chosen = PlaceCatalog.Choices[i].Id == Last.Place; if (App.Rooms.IsOnline) return; byCode.Chosen = access == RoomAccess.Code; byInvite.Chosen = access == RoomAccess.InviteOnly;
             note.text = access == RoomAccess.Code ? Lang.T("把房间码发给朋友，填对就能坐下。") : Lang.T("仅限邀请时，别人有房间码也进不来。邀请好友要等联机版。");
         }
         void Create()
         {
-            go.interactable = false; go.Label.text = Lang.T("摆桌子…"); go.Repaint(); App.Notes.Clear();
-            App.Rooms.Create(App.Me.Name, App.Me.AnimalId, seats, access, r => { if (App.Page != this) return; if (r.Ok) App.Show(new LobbyPage()); else { go.interactable = true; go.Label.text = Lang.T("开桌"); go.Repaint(); App.Toast(Lang.F("{0}。{1}", r.Reason, r.NextStep)); } }, App.Me.Look);
+            go.interactable = false; go.Repaint(); App.Notes.Clear();
+            App.Rooms.Create(App.Me.Name, App.Me.AnimalId, Last.Seats, access, r => { if (App.Page != this) return; if (r.Ok) App.Show(new LobbyPage()); else { go.interactable = true; go.Repaint(); App.Toast(Lang.F("{0}。{1}", r.Reason, r.NextStep)); } }, App.Me.Look, Last.Place, Last.Bots);
         }
         public override void GoBack() { App.Show(new MenuPage()); App.Rooms.Leave(); }
     }
@@ -93,7 +107,7 @@ namespace Paws.Flow
     public sealed class LobbyPage : Page
     {
         sealed class SeatView { public RectTransform Box; public string Key; }
-        readonly List<SeatView> seats = new List<SeatView>(); PawsButton ready, start; Text code, notes, status, countNum; RectTransform count, doors; bool hidden; int shownNotes = -1;
+        readonly List<SeatView> seats = new List<SeatView>(); PawsButton ready, start, bots, place; Text code, notes, status, countNum; RectTransform count, doors; bool hidden; int shownNotes = -1;
         RoomState Room => App.Rooms.Room;
 
         public override void Build()
@@ -108,9 +122,12 @@ namespace Paws.Flow
             // 右边：房间码、动静、操作
             bool mine = App.Rooms.IsOnline && r.IAmHost; float cut = mine ? 74 : 0; doors = null; if (mine) { doors = Ui.Box(Root, "Doors", 1110, 134, 440, 250); DrawDoors(); } else Entry(r);
             var log = Ui.Card(Root, 1110, 326 + cut, 440, 176 - cut, FlowStyle.NightDeep, "Log"); notes = Ui.Label(log, "", 22, 8, 376, 136 - cut, 20, FlowStyle.Cream, TextAnchor.LowerLeft, false);
-            status = Ui.Label(Root, "", 1110, 512, 440, 42, 23, FlowStyle.LampLight, TextAnchor.MiddleCenter); var sb = Ui.Rect(Root, 1110, 512, 440, 42, new Color(.08f, .07f, .11f, .82f), 0, 6); sb.transform.SetSiblingIndex(status.transform.GetSiblingIndex());
-            ready = Ui.Button(Root, Lang.T("准备"), 1110, 566, 440, 82, Look.Lamp, () => Try(App.Rooms.SetReady(!Room.Me.Ready)), 34, "Ready"); First = ready; start = Ui.Button(Root, Lang.T("开局"), 1110, 664, 440, 72, Look.Brick, Start, 31, "Start");
-            Ui.Button(Root, Lang.T("换动物、改名字"), 1110, 752, 440, 56, Look.Night, Edit, 25, "Btn_改资料");
+            status = Ui.Label(Root, "", 1110, 510, 440, 40, 22, FlowStyle.LampLight, TextAnchor.MiddleCenter); var sb = Ui.Rect(Root, 1110, 510, 440, 40, new Color(.08f, .07f, .11f, .82f), 0, 6); sb.transform.SetSiblingIndex(status.transform.GetSiblingIndex());
+            // 这两样房主定，客人只看得到
+            bots = Ui.Button(Root, Lang.T("电脑补位：开"), 1110, 560, 440, 56, Look.Cream, () => { bool on = !Room.Bots; Try(App.Rooms.SetBots(on)); if (Room.IAmHost) { GameSettings.Current.Bots = on; App.SaveSettings(); } }, 25, "Bots"); place = Ui.Button(Root, PlaceCatalog.NameOf(r.Place), 1110, 624, 440, 56, Look.Night, NextPlace, 25, "Place");
+            // 房主只有“开局”，客人只有“准备”
+            ready = Ui.Button(Root, Lang.T("准备"), 1110, 690, 440, 84, Look.Lamp, () => Try(App.Rooms.SetReady(!Room.Me.Ready)), 34, "Ready"); start = Ui.Button(Root, Lang.T("开局"), 1110, 690, 440, 84, Look.Lamp, Start, 34, "Start"); First = r.IAmHost ? start : ready;
+            Ui.Button(Root, Lang.T("换动物、改名字"), 1110, 784, 440, 52, Look.Night, Edit, 24, "Btn_改资料");
 
             count = Ui.Box(Root, "Countdown", 419, 278, 300, 300); Ui.Badge(count, "", 0, 0, 300).transform.parent.name = "Lamp"; countNum = count.GetComponentInChildren<Text>(); countNum.fontSize = 190; Ui.Rect(count, -70, 312, 440, 48, FlowStyle.Ink, 0, 6); Ui.Label(count, Lang.T("有人离开或取消准备就会停"), -70, 312, 440, 48, 23, FlowStyle.Cream, TextAnchor.MiddleCenter);
             App.Rooms.Changed += Refresh; Refresh();
@@ -135,32 +152,34 @@ namespace Paws.Flow
 
         void Try(RoomReply r) { if (!r.Ok) App.Toast(r.Reason); }
         void Start() { if (Room.Phase == RoomPhase.Countdown) Try(App.Rooms.CancelCountdown()); else Try(App.Rooms.StartCountdown()); }
+        void NextPlace() { int i = PlaceCatalog.Choices.Select(p => p.Id).ToList().IndexOf(Room.Place); string id = PlaceCatalog.Choices[(i + 1) % PlaceCatalog.Choices.Count].Id; Try(App.Rooms.SetPlace(id)); GameSettings.Current.Place = id; App.SaveSettings(); }
         void Edit() { if (Room.Me.Ready) App.Rooms.SetReady(false); App.Show(new ProfilePage(true)); }
 
         void Refresh()
         {
             var r = Room; if (r == null || r.Me == null) return; for (int i = 0; i < seats.Count; i++) DrawSeat(i);
-            if (code != null) code.text = r.Access == RoomAccess.InviteOnly ? Lang.T("仅限邀请") : hidden ? "••• •••" : r.Code != "" ? r.Code : Lang.T("填地址进来的"); bool counting = r.Phase == RoomPhase.Countdown, busy = r.Phase == RoomPhase.InGame; int ok = r.Players.Count(p => p.Ready), need = r.Needed - r.Players.Count; var can = r.CanStart();
-            ready.Label.text = r.Me.Ready ? Lang.T("取消准备") : Lang.T("准备"); ready.Style = r.Me.Ready ? Look.Cream : Look.Lamp; ready.interactable = !busy; ready.Repaint();
-            start.interactable = r.IAmHost && (counting || can.Ok); start.Label.text = !r.IAmHost ? Lang.T("由房主开局") : counting ? Lang.T("停下倒计时") : Lang.T("开局"); start.Repaint();
-            status.text = busy ? Lang.T("上一局还没收，等房主回来") : counting ? Lang.T("马上入座") : r.Bots && need > 0 ? Lang.T("再来 1 个人就能开，空位电脑坐") : need > 0 ? Lang.F("至少 4 人开局，还差 {0} 人", need) : !r.AllReady ? Lang.F("{0} / {1} 人准备好了", ok, r.Players.Count) : r.IAmHost ? Lang.T("都准备好了，可以开局") : Lang.T("都准备好了，等房主开局");
+            if (code != null) code.text = r.Access == RoomAccess.InviteOnly ? Lang.T("仅限邀请") : hidden ? "••• •••" : r.Code != "" ? r.Code : Lang.T("填地址进来的"); bool counting = r.Phase == RoomPhase.Countdown, busy = r.Phase == RoomPhase.InGame; int ok = r.Players.Count(p => p.Ready || p.IsHost), need = r.Needed - r.Players.Count; var can = r.CanStart(); bool free = r.IAmHost && !busy;
+            bots.Label.text = r.Bots ? Lang.T("电脑补位：开") : Lang.T("电脑补位：关"); bots.Style = r.Bots ? Look.Cream : Look.Night; bots.interactable = free; bots.Repaint(); place.Label.text = Lang.F("场景：{0}", PlaceCatalog.NameOf(r.Place)) + (free ? "  →" : ""); place.interactable = free; place.Repaint();
+            ready.gameObject.SetActive(!r.IAmHost); ready.Label.text = r.Me.Ready ? Lang.T("取消准备") : Lang.T("准备"); ready.Style = r.Me.Ready ? Look.Cream : Look.Lamp; ready.interactable = !busy; ready.Repaint();
+            start.gameObject.SetActive(r.IAmHost); start.interactable = counting || can.Ok; start.Label.text = counting ? Lang.T("停下倒计时") : Lang.T("开局"); start.Style = counting ? Look.Brick : Look.Lamp; start.Repaint();
+            status.text = busy ? Lang.T("上一局还没收，等房主回来") : counting ? Lang.T("马上入座") : need > 0 ? Lang.F("至少 4 人开局，还差 {0} 人", need) : !r.GuestsReady ? Lang.F("{0} / {1} 人准备好了", ok, r.Players.Count) : !r.IAmHost ? Lang.T("都准备好了，等房主开局") : r.Players.Count == 1 ? Lang.T("一个人也能开，空位电脑坐") : Lang.T("都准备好了，可以开局");
             count.gameObject.SetActive(counting); count.SetAsLastSibling(); Notes();
         }
-        void Notes() { if (shownNotes == App.Notes.Count && shownNotes < 30) return; shownNotes = App.Notes.Count; notes.text = App.Notes.Count == 0 ? Lang.T("桌子摆好了，等人来。") : string.Join("\n", App.Notes.Skip(Mathf.Max(0, App.Notes.Count - 5))); }
+        void Notes() { if (shownNotes == App.Notes.Count && shownNotes < 30) return; shownNotes = App.Notes.Count; notes.text = App.Notes.Count == 0 ? Lang.T("桌子摆好了，等人来。") : string.Join("\n", App.Notes.Skip(Mathf.Max(0, App.Notes.Count - (doors != null ? 3 : 5)))); }
 
         void DrawSeat(int i)
         {
             var r = Room; var v = seats[i]; var p = r.At(i); bool swap = p == null && r.Phase == RoomPhase.Lobby, kick = p != null && !p.IsLocal && r.IAmHost;
-            string key = p == null ? "-" + swap : r.DisplayName(p) + "|" + p.AnimalId + p.Ready + p.IsHost + p.IsLocal + kick + p.Look.Key; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
+            string key = p == null ? "-" + swap + r.Bots : r.DisplayName(p) + "|" + p.AnimalId + p.Ready + p.IsHost + p.IsLocal + kick + p.Look.Key; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
             if (p == null)
             {
                 var e = Ui.Rect(v.Box, 0, 0, w, h, new Color(.09f, .12f, .22f, .92f), 5, 14); e.Line = FlowStyle.BackBlue; Ui.Badge(v.Box, (i + 1).ToString(), 20, 18, 52, i % 2 == 0, 27); Ui.Paw(v.Box, w / 2 - 42, 62, 84, FlowStyle.BackBlue, 0); Ui.Label(v.Box, r.Bots ? Lang.T("空座　开局由电脑坐") : Lang.T("空座"), 0, 150, w, 40, 25, FlowStyle.SkyBlue, TextAnchor.MiddleCenter);
                 Ui.Button(v.Box, Lang.T("坐这里"), w / 2 - 90, 202, 180, 52, Look.Night, () => Try(App.Rooms.MoveTo(i)), 23, "Sit" + i).interactable = swap; return;
             }
-            var a = AnimalCatalog.Find(p.AnimalId); var c = Ui.Card(v.Box, 0, 0, w, h, p.IsLocal ? FlowStyle.LampDeep : FlowStyle.Green); float iw = w - 24;
+            bool set = p.Ready || p.IsHost; var a = AnimalCatalog.Find(p.AnimalId); var c = Ui.Card(v.Box, 0, 0, w, h, p.IsLocal ? FlowStyle.LampDeep : FlowStyle.Green); float iw = w - 24;
             AnimalPortrait.Draw(c, a, iw / 2 - 84, 6, 168, false, p.Look); Ui.Badge(c, (i + 1).ToString(), 10, 10, 52, i % 2 == 0, 27); if (p.IsHost) Ui.Seal(c, Lang.T("房主"), iw - 48, 12, 33, 3);
             Ui.Rect(c, 0, 176, iw, h - 24 - 176, FlowStyle.Wood, 5, 6); Ui.Label(c, p.IsLocal ? Lang.F("{0}（你）", r.DisplayName(p)) : r.DisplayName(p), 14, 180, iw - 28, 38, 26, FlowStyle.Cream);
-            Ui.Label(c, a.DisplayName, 14, 218, kick ? iw - 226 : 110, 32, 20, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); var tag = Ui.Rect(c, iw - 124, 218, 112, 32, p.Ready ? FlowStyle.Lamp : FlowStyle.Ink, 3, 5); Ui.Label(tag.transform, p.Ready ? Lang.T("备好了") : Lang.T("还没好"), 0, 0, 112, 32, 19, p.Ready ? FlowStyle.Ink : FlowStyle.CreamDim, TextAnchor.MiddleCenter);
+            Ui.Label(c, a.DisplayName, 14, 218, kick ? iw - 226 : 110, 32, 20, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false); var tag = Ui.Rect(c, iw - 124, 218, 112, 32, set ? FlowStyle.Lamp : FlowStyle.Ink, 3, 5); Ui.Label(tag.transform, set ? Lang.T("备好了") : Lang.T("还没好"), 0, 0, 112, 32, 19, set ? FlowStyle.Ink : FlowStyle.CreamDim, TextAnchor.MiddleCenter);
             if (kick) Ui.Button(c, Lang.T("请走"), iw - 206, 216, 74, 36, Look.Brick, () => App.Ask(Lang.F("请走{0}？", r.DisplayName(p)), Lang.T("这个座位会空出来，倒计时也会停。"), (Lang.T("请走"), Look.Brick, () => { if (Room != null && Room.At(i) == p) Try(App.Rooms.Kick(i)); }), (Lang.T("算了"), Look.Night, null)), 18, "Kick" + i);
         }
         public override void Tick(float dt) { var r = Room; if (r == null) return; if (r.Phase == RoomPhase.Countdown) countNum.text = Mathf.Clamp(Mathf.CeilToInt(r.CountdownLeft), 1, 3).ToString(); Notes(); }

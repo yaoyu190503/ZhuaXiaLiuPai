@@ -33,11 +33,11 @@ namespace Paws.Core
         public void FindDoors() { }
 
         // ---- 建房、加入、离开 ----
-        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null)
+        public void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null, string place = "", bool bots = true)
         {
             Wait(CreateDelay, done, () =>
             {
-                Room = new RoomState { Code = RoomCode.New(rng), Access = access, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) };
+                Room = new RoomState { Bots = bots, Place = PlaceCatalog.Clean(place), Code = RoomCode.New(rng), Access = access, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) };
                 Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true });
                 fillTo = Room.SeatCount; arrivalIn = FirstArrival; return RoomError.None;
             });
@@ -92,6 +92,8 @@ namespace Paws.Core
         public RoomReply SetReady(bool ready) => Do(r => r.SetReady(r.Me, ready), ready ? Lang.T("你准备好了") : Lang.T("你取消了准备"));
         public RoomReply MoveTo(int seat) => Do(r => r.Move(r.Me, seat), Lang.F("你换到了 {0} 号座", seat + 1));
         public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do(r => r.ChangeProfile(r.Me, name, animalId, look));
+        public RoomReply SetBots(bool on) => Do(r => r.SetBots(r.Me, on), on ? Lang.T("电脑补位打开了") : Lang.T("电脑补位关掉了"));
+        public RoomReply SetPlace(string id) => Do(r => r.SetPlace(r.Me, id));
         public RoomReply CancelCountdown() => Do(r => { if (!r.IAmHost) return new RoomReply(RoomError.NotHost); r.StopCountdown(); return RoomReply.Fine; });
         public RoomReply ReturnToLobby() => Do(r => { r.ResetForNextRound(); foreach (var p in r.Players) if (!p.IsLocal) ReadyLater(p); arrivalIn = SlowGap; return RoomReply.Fine; });
 
@@ -101,8 +103,7 @@ namespace Paws.Core
             return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { gone.Add(p.Name); readyIn.Remove(p); arrivalIn = RefillGap; } return a; }, Lang.F("{0} 被请出去了", name));
         }
 
-        public RoomReply StartCountdown() => Do(r => r.IAmHost ? Begin(r) : new RoomReply(RoomError.NotHost));
-        static RoomReply Begin(RoomState r) { var ok = r.CanStart(); if (ok.Ok) { r.Phase = RoomPhase.Countdown; r.CountdownLeft = RoomState.CountdownSeconds; } return ok; }
+        public RoomReply StartCountdown() => Do(r => r.IAmHost ? r.Begin() : new RoomReply(RoomError.NotHost));
 
         // ---- 时间推进 ----
         public void Tick(float dt)
@@ -123,7 +124,7 @@ namespace Paws.Core
             foreach (var p in readyIn.Keys.ToList())
                 if ((readyIn[p] -= dt) <= 0) { readyIn.Remove(p); p.Ready = true; Notice?.Invoke(Lang.F("{0} 准备好了", Room.DisplayName(p))); dirty = true; }
             // 房主是虚拟玩家时，由他来开局
-            if (!Room.IAmHost && Room.CanStart().Ok) { if ((hostStartIn -= dt) <= 0) { Begin(Room); dirty = true; } } else hostStartIn = HostStartDelay;
+            if (!Room.IAmHost && Room.AllReady && Room.CanStart().Ok) { if ((hostStartIn -= dt) <= 0) { Room.Begin(); dirty = true; } } else hostStartIn = HostStartDelay;
             if (dirty) Changed?.Invoke();
         }
 
