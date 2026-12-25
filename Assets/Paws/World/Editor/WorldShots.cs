@@ -88,6 +88,22 @@ namespace Paws.World.Editor
         [PawsShot("thumb_train", Width = 1024, Height = 512)] static Camera ThumbTrain() => Thumb("train", new Vector3(-2.7f, 1.62f, -1.15f), new Vector3(.9f, 1.12f, .6f), 50);
         [PawsShot("thumb_terrace", Width = 1024, Height = 512)] static Camera ThumbTerrace() => Thumb("terrace", new Vector3(.9f, 1.62f, -2.5f), new Vector3(-.35f, 1.22f, .8f), 52);
         [PawsShot("thumb_hotel", Width = 1024, Height = 512)] static Camera ThumbHotel() => Thumb("hotel", new Vector3(-1.9f, 1.75f, -2.6f), new Vector3(.45f, 1.22f, .9f), 54);
+        // 四张桌子：空桌子俯看，再蹲低一点看桌边和桌腿（椅子藏起来）
+        static Camera Table(string where, bool low) => At(where, () =>
+        {
+            var t = PawsFactories.Table(null, 5, where); GameObject.Find("Lamp/Body").SetActive(false); GameObject.Find("Lamp/Cord").SetActive(false); if (low) for (int i = 0; i < 5; i++) t.SeatRoot(i).gameObject.SetActive(false); var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = low ? new Vector3(-.95f, .98f, -1.75f) : new Vector3(.25f, 2.25f, -1.25f); c.transform.LookAt(new Vector3(0, low ? .42f : .70f, low ? 0 : -.02f)); c.fieldOfView = low ? 46 : 44; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = WorldTuning.Ink; return c;
+        });
+        [PawsShot("table_a_diner")] static Camera TableA1() => Table("diner", false); [PawsShot("table_b_diner")] static Camera TableB1() => Table("diner", true);
+        [PawsShot("table_a_train")] static Camera TableA2() => Table("train", false); [PawsShot("table_b_train")] static Camera TableB2() => Table("train", true);
+        [PawsShot("table_a_terrace")] static Camera TableA3() => Table("terrace", false); [PawsShot("table_b_terrace")] static Camera TableB3() => Table("terrace", true);
+        [PawsShot("table_a_hotel")] static Camera TableA4() => Table("hotel", false); [PawsShot("table_b_hotel")] static Camera TableB4() => Table("hotel", true);
+        /// <summary>手搁在桌上、从桌边垂下去：看会不会和列车那圈铜栏打架。</summary>
+        [PawsShot("table_c_train")] static Camera TableC() => At("train", () => Sit(6, 3, -1, -1, Poses).Camera);
+        [PawsShot("table_d_train")] static Camera TableD() => At("train", () => { Sit(4, 0, 0, 0, Poses).Camera.gameObject.SetActive(false); var c = new GameObject("Shot").AddComponent<Camera>(); c.transform.position = new Vector3(.62f, 1.10f, .45f); c.transform.LookAt(new Vector3(.82f, .72f, -.10f)); c.fieldOfView = 50; c.nearClipPlane = .03f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = WorldTuning.Ink; return c; });
+        // 低画质下头微微转一点点（不到一个像素），两张一比就知道细缝会不会闪
+        static Camera Low(string where, float yaw) => At(where, () => Sit(5, 0, yaw, .3f).Camera);
+        [PawsShot("table_low_terrace_1", Width = 1344, Height = 756, Samples = 1)] static Camera Low1() => Low("terrace", .30f); [PawsShot("table_low_terrace_2", Width = 1344, Height = 756, Samples = 1)] static Camera Low2() => Low("terrace", .3005f);
+        [PawsShot("table_low_train_1", Width = 1344, Height = 756, Samples = 1)] static Camera Low3() => Low("train", .30f); [PawsShot("table_low_train_2", Width = 1344, Height = 756, Samples = 1)] static Camera Low4() => Low("train", .3005f);
         // 三个新地方：坐着看、往两边看、抬头看、从屋角看、低画质没有的东西不拍
         [PawsShot("place_train_fp")] static Camera TrainFp() => At("train", () => Sit(5).Camera);
         [PawsShot("place_train_side")] static Camera TrainSide() => At("train", () => Sit(6, 0, -1, .1f).Camera);

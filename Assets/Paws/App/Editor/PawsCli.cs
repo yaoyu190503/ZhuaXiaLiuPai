@@ -96,7 +96,7 @@ namespace Paws.App.Editor
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(.24f, .26f, .36f); RenderSettings.ambientEquatorColor = new Color(.20f, .17f, .19f); RenderSettings.ambientGroundColor = new Color(.10f, .08f, .08f);
                     GameSettings.Apply(new GameSettings { Language = say }); var cam = (Camera)m.Invoke(null, null); Canvas.ForceUpdateCanvases();
-                    var rt = new RenderTexture(a.Width, a.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; cam.targetTexture = rt; Canvas.ForceUpdateCanvases(); cam.Render(); cam.Render(); RenderTexture.active = rt;
+                    var rt = new RenderTexture(a.Width, a.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = a.Samples }; cam.targetTexture = rt; Canvas.ForceUpdateCanvases(); cam.Render(); cam.Render(); RenderTexture.active = rt;
                     var t = new Texture2D(a.Width, a.Height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, a.Width, a.Height), 0, 0); File.WriteAllBytes(into + a.Name + ".png", t.EncodeToPNG());
                     RenderTexture.active = null; cam.targetTexture = null; Debug.Log("PAWS shot " + a.Name); if (Lang.Latin) Proofread(a.Name);
                 }

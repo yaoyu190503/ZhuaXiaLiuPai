@@ -62,6 +62,31 @@ namespace Paws.Tests.World
             }
             finally { Object.DestroyImmediate(other); }
         }
+        /// <summary>每个地方有自己的桌子。花样随便换，但桌面一样高、是平的、不漏光，桌边不出格，桌腿不戳动物的膝盖和脚。</summary>
+        [Test] public void EveryPlace_HasItsOwnTable()
+        {
+            const float Top = SeatMetrics.TableTop, R = SeatMetrics.TableRadius; var looks = new System.Collections.Generic.HashSet<string>();
+            foreach (var id in PlaceCatalog.All.Select(p => p.Id))
+            {
+                var o = new GameObject("Other"); try
+                {
+                    var t = TableView.Create(o.transform, 4, id).Root.Find("RoundTable"); var parts = t.GetComponentsInChildren<MeshFilter>(); int tris = 0; float solid = 0;
+                    foreach (var f in parts)
+                    {
+                        var m = f.sharedMesh; var v = m.vertices; var x = m.triangles; tris += x.Length / 3; bool shades = f.GetComponent<MeshRenderer>().shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On; for (int i = 0; i < v.Length; i++) v[i] = f.transform.TransformPoint(v[i]);
+                        foreach (var p in v)
+                        {
+                            float r = new Vector2(p.x, p.z).magnitude; string at = $"{id} {f.name} 离桌心 {r:F3} 高 {p.y:F3}"; Assert.LessOrEqual(r, R + .002f, at); Assert.GreaterOrEqual(p.y, -.0005f, at); Assert.LessOrEqual(p.y, Top + (r < WorldTuning.MatOuter ? .0012f : .0135f), at + "：高出桌面，牌会穿过去");
+                            if (p.y < .10f) Assert.LessOrEqual(r, .58f, at + "：碰到脚"); if (p.y > .44f && p.y < .59f) Assert.LessOrEqual(r, .62f, at + "：碰到膝盖");
+                        }
+                        if (shades) for (int i = 0; i < x.Length; i += 3) { var n = Vector3.Cross(v[x[i + 1]] - v[x[i]], v[x[i + 2]] - v[x[i]]) / 2; if (n.y > 0 && v[x[i]].y > Top - .002f) solid += n.y; }
+                    }
+                    Assert.Greater(solid, Mathf.PI * R * R * .94f, id + " 的桌面有洞，灯光会漏到桌下"); Debug.Log($"PAWS 桌子 {id} {tris} 个三角形 {parts.Length} 块"); Assert.Less(tris, 40000, id); Assert.LessOrEqual(parts.Length, 10, id);
+                    Assert.IsTrue(looks.Add(string.Join(" ", parts.Select(p => p.GetComponent<MeshRenderer>().sharedMaterial.name).OrderBy(n => n))), id + " 的桌子和别处一样");
+                }
+                finally { Object.DestroyImmediate(o); }
+            }
+        }
         [Test] public void UnknownPlace_IsTheDiner() { var o = new GameObject("Other"); try { Assert.IsNotNull(TableView.Create(o.transform, 4, "月球").Root.Find("Diner")); Assert.IsNotNull(table.Root.Find("Diner")); } finally { Object.DestroyImmediate(o); } }
         [Test] public void LongName_ShrinksToFit() { table.SetNamePlate(0, "一二三四五六七八九十甲乙"); var x = table.SeatRoot(0).GetComponentInChildren<Text>(); Assert.LessOrEqual(x.preferredWidth, ((RectTransform)x.transform.parent).sizeDelta.x * 1.03f); }
 

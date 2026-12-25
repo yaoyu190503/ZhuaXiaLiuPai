@@ -34,9 +34,13 @@ namespace Paws.App
             {
                 var s = TableSession.Current = TableSession.Default(n); s.Place = place; string[] wear = { "suit", "tux", "gown", "tang", "trench", "pilot" }; if (place == "hotel") foreach (var p in s.Players) p.Look = new AnimalLook { Outfit = wear[p.Seat], Hat = p.Seat == 1 ? "tophat" : "" }; SceneManager.LoadScene(PawsScenes.Table);
                 // 进桌时最长卡多久，坐稳之后最长一帧多久
-                float load = 0, worst = 0; for (float t = 0; t < 3; t += Time.unscaledDeltaTime) { yield return null; if (t < 1) load = Mathf.Max(load, Time.unscaledDeltaTime); else worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
+                float load = 0, worst = 0; for (int i = 0; i < 10; i++) { yield return null; load = Mathf.Max(load, Time.unscaledDeltaTime); }
+                for (float t = 0; t < 2.5f; t += Time.unscaledDeltaTime) { yield return null; if (t > .5f) worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
                 stalls += "\n" + place + " 进桌最长卡 " + (load * 1000).ToString("F0") + " 毫秒，坐稳后最长一帧 " + (worst * 1000).ToString("F0") + " 毫秒";
-                 yield return Shot("table_" + place + "_a"); yield return new WaitForSecondsRealtime(5); yield return Shot("table_" + place + "_b");
+                yield return Shot("table_" + place + "_a"); yield return new WaitForSecondsRealtime(4);
+                // 第二张低头看桌面，不管这台电脑的鼠标正停在哪里
+                foreach (var v in FindObjectsByType<Paws.World.SeatCameraView>(FindObjectsSortMode.None)) { v.LookNow(-.12f, -.7f); v.InputBlocked = true; }
+                yield return new WaitForSecondsRealtime(1); yield return Shot("table_" + place + "_b");
             }
             int frames = Time.frameCount; float t0 = Time.realtimeSinceStartup; yield return new WaitForSecondsRealtime(3); float fps = (Time.frameCount - frames) / (Time.realtimeSinceStartup - t0);
             SceneManager.LoadScene(PawsScenes.HandsLab); yield return new WaitForSecondsRealtime(4); yield return Shot("lab");

@@ -8,7 +8,7 @@ using M = Paws.Shared.SeatMetrics;
 
 namespace Paws.World
 {
-    /// <summary>牌桌：圆桌、中央账盘和桌铃、每席的桌垫、烟灰缸、铭牌和椅子，外加吊灯和外面的房间。摆在哪里由 PlaceStyle 决定，桌子大小和灯光都一样。</summary>
+    /// <summary>牌桌：圆桌、中央账盘和桌铃、每席的桌垫、烟灰缸、铭牌和椅子，外加吊灯和外面的房间。摆在哪里、是哪种桌子由 PlaceStyle 决定，大小和灯光都一样。</summary>
     public sealed class TableView : ITableView
     {
         readonly List<Transform> seats = new List<Transform>(); readonly List<Text[]> plates = new List<Text[]>();
@@ -51,18 +51,7 @@ namespace Paws.World
         }
 
         // ── 圆桌 ──
-        void BuildTable()
-        {
-            const float R = M.TableRadius, H = M.TableThickness; var t = Prim.Node("RoundTable", Root); Material dark = PawsMat.Lit(look.WoodDark, .3f);
-            var top = Shapes.Cached("TableTop", () => Shapes.Loft(Shapes.Circle(96), Shapes.Side(new Vector3(R - .05f, 0), new Vector3(R - .012f, .004f, .02f), new Vector3(R, H * .55f, .016f), new Vector3(R, H, .012f), new Vector3(R - .02f, H)), true, true, null, .5f / R));
-            Shapes.Put("Top", t, top, Paint.Planks(look.Id, look.Wood, look.WoodDark, look.WoodLight), new Vector3(0, M.TableTop - H, 0));
-            // 桌沿一圈深色嵌线，让桌子边界在暗处也清楚
-            Shapes.Put("Inlay", t, Ring("Inlay", R - .021f, R - .013f, .0012f), dark, new Vector3(0, M.TableTop - .0002f, 0), shadow: false);
-            Shapes.Put("Apron", t, Shapes.Turned("Apron", 72, false, false, new Vector3(R - .13f, 0), new Vector3(R - .10f, .05f, .02f), new Vector3(R - .10f, .07f)), dark, new Vector3(0, M.TableTop - H - .07f, 0));
-            Shapes.Put("Pedestal", t, Shapes.Turned("Pedestal", 40, true, false, new Vector3(.30f, 0), new Vector3(.335f, 0, .015f), new Vector3(.335f, .035f, .02f), new Vector3(.12f, .075f, .06f), new Vector3(.065f, .15f, .05f), new Vector3(.095f, .27f, .08f), new Vector3(.055f, .40f, .06f), new Vector3(.06f, .52f, .03f), new Vector3(.26f, .60f)), dark);
-            Shapes.Weld("Table" + look.Id, t);
-        }
-        static Mesh Ring(string key, float r0, float r1, float h) => Shapes.Turned("Ring" + key, 96, false, false, new Vector3(r1, 0), new Vector3(r1, h), new Vector3(r0, h), new Vector3(r0, 0));
+        void BuildTable() { var t = Prim.Node("RoundTable", Root); look.Table(t); Shapes.Weld("Table" + look.Id, t); }
 
         // ── 桌子中央：一堆出牌、桌铃。圆、方两只账盘跟着花色一起去掉了 ──
         void BuildCentre()
@@ -130,7 +119,7 @@ namespace Paws.World
         // ── 椅子：圆润的软垫、外撇的四条腿、低靠背（不挡后颈的动作） ──
         void BuildChair(Transform seat, Color cushion)
         {
-            var c = Prim.Node("Chair", seat, new Vector3(0, 0, -.03f)); Material wood = PawsMat.Lit(look.WoodDark, .3f), soft = PawsMat.Lit(cushion, .12f); const float Y = .40f;
+            var c = Prim.Node("Chair", seat, new Vector3(0, 0, -.03f)); Material wood = PawsMat.Lit(look.Frame, look.FrameShine), soft = PawsMat.Lit(cushion, .12f); const float Y = .40f;
             Shapes.Put("Frame", c, Shapes.Block(.40f, .035f, .38f, .10f, .010f), wood, new Vector3(0, Y - .075f, 0)); Shapes.Put("Cushion", c, Shapes.Block(.42f, .065f, .40f, .12f, .030f), soft, new Vector3(0, Y - .045f, 0));
             var leg = Shapes.Turned("ChairLeg", 16, true, false, new Vector3(.010f, 0), new Vector3(.014f, 0, .003f), new Vector3(.021f, .34f));
             for (int i = 0; i < 4; i++) { float x = i % 2 == 0 ? 1 : -1, z = i < 2 ? 1 : -1; var foot = new Vector3(.195f * x, 0, .185f * z); Shapes.Put("Leg", c, leg, wood, foot, Quaternion.FromToRotation(Vector3.up, new Vector3(.150f * x, Y - .06f, .140f * z) - foot)); }

@@ -6,6 +6,8 @@ namespace Paws.App.Shots
     public sealed class PawsShotAttribute : Attribute
     {
         public readonly string Name; public int Width = 1280, Height = 720;
+        /// <summary>边缘平滑几档：4 是高画质，1 是低画质（完全不平滑）。</summary>
+        public int Samples = 4;
         public PawsShotAttribute(string name) { Name = name; }
     }
 }

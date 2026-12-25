@@ -16,7 +16,8 @@ namespace Paws.World
             public readonly int W, H; public readonly Color[] P; readonly System.Random r;
             public Page(int w, int h, int seed) { W = w; H = h; P = new Color[w * h]; r = new System.Random(seed); }
             public float R(float a, float b) => a + (b - a) * (float)r.NextDouble();
-            public void Fill(Func<int, int, Color> f) { for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) P[y * W + x] = f(x, y); }
+            /// <summary>几个核一起画，进牌桌时少等一会儿。f 里只能按坐标算，不能用 R。</summary>
+            public void Fill(Func<int, int, Color> f) => System.Threading.Tasks.Parallel.For(0, H, y => { for (int x = 0; x < W; x++) P[y * W + x] = f(x, y); });
             public void Mix(int x, int y, Color c, float a) { if (y < 0 || y >= H || a <= 0) return; x = (x % W + W) % W; int i = y * W + x; float k = P[i].a; P[i] = Color.Lerp(P[i], c, a); P[i].a = Mathf.Max(k, a * c.a); }
             /// <summary>两头尖的一道刀痕。</summary>
             public void Nick(Vector2 a, Vector2 d, float len, float width, Color c, float alpha)
@@ -38,10 +39,10 @@ namespace Paws.World
 
         static Material Once(string key, Func<Material> make) { if (mats.TryGetValue(key, out var m) && m != null) return m; m = make(); m.name = key; m.hideFlags = Keep; return mats[key] = m; }
 
-        /// <summary>桌面和木地板：几块并排的木板，板缝和刀痕顺着木纹。</summary>
-        public static Material Planks(string key, Color wood, Color dark, Color light, int boards = 7, float shine = .22f, bool repeat = false) => Once("Planks" + key, () =>
+        /// <summary>桌面和木地板：几块并排的木板，板缝和刀痕顺着木纹。spread 大于 .09 时一块深一块浅，差得明显，拼花用。</summary>
+        public static Material Planks(string key, Color wood, Color dark, Color light, int boards = 7, float shine = .22f, bool repeat = false, float spread = .09f) => Once("Planks" + key, () =>
         {
-            const int S = 1024; int N = boards; var g = new Page(S, S, 7); var tone = new float[N]; for (int i = 0; i < N; i++) tone[i] = g.R(-.09f, .09f);
+            const int S = 1024; int N = boards; var g = new Page(S, S, 7); var tone = new float[N]; for (int i = 0; i < N; i++) tone[i] = spread > .09f ? spread * (i % 2 * 2 - 1) * (i < 2 ? 1 : .45f) : g.R(-.09f, .09f);
             g.Fill((x, y) =>
             {
                 float p = y / (float)S * N; int k = Mathf.Min((int)p, N - 1); float e = Mathf.Min(p - k, k + 1 - p) * S / N;
@@ -50,6 +51,43 @@ namespace Paws.World
             });
             for (int i = 0; i < 520; i++) { bool deep = i % 5 < 3; g.Nick(new Vector2(g.R(0, S), g.R(0, S)), new Vector2(1, g.R(-.02f, .02f)), g.R(26, 120), g.R(.7f, 1.7f), deep ? dark : light, deep ? .55f : .34f); }
             return new Material(PawsMat.Textured(g.Bake(repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp), shine));
+        });
+
+        /// <summary>塑料贴面：底色上散着一只只回旋镖，五十年代小餐馆的那种桌面。四边连得上。</summary>
+        public static Material Laminate(string key, string ground, params string[] inks) => Once("Laminate" + key, () =>
+        {
+            const int S = 1024; var g = new Page(S, S, 12); Color a = PawsMat.Hex(ground); g.Fill((x, y) => { var c = a * (1 + (Mathf.PerlinNoise(x * .30f, y * .30f) - .5f) * .10f); c.a = 1; return c; });
+            var put = new List<Vector2>(); for (int tries = 0; tries < 4000 && put.Count < 34; tries++)
+            {
+                var at = new Vector2(g.R(0, S), g.R(0, S)); bool free = true; foreach (var q in put) { float dx = Mathf.Abs(at.x - q.x), dy = Mathf.Abs(at.y - q.y); if (new Vector2(Mathf.Min(dx, S - dx), Mathf.Min(dy, S - dy)).magnitude < 146) { free = false; break; } } if (!free) continue;
+                int i = put.Count; put.Add(at); var ink = PawsMat.Hex(inks[i % inks.Length]); float turn = g.R(0, Mathf.PI * 2), size = g.R(.86f, 1.12f), co = Mathf.Cos(turn), si = Mathf.Sin(turn); bool solid = i % 3 == 0;
+                for (int y = -80; y <= 80; y++) for (int x = -80; x <= 80; x++)
+                {   // 回旋镖：两条直直的翅膀在中间折一下，折角圆圆的、最宽，越往外越窄，翅尖也是圆的
+                    float px = Mathf.Abs(x * co + y * si) / size, py = (y * co - x * si) / size + 20; const float Slope = .92f, Round = 9, Half = 47; float q = Mathf.Min(px, Half), bend = Mathf.Sqrt(q * q * Slope * Slope + Round * Round), rise = q * Slope * Slope / bend, off = Mathf.Abs(py - bend) / Mathf.Sqrt(1 + rise * rise), past = px > Half ? (px - Half) * 1.2f : 0, d = Mathf.Sqrt(off * off + past * past) - Mathf.Lerp(12.5f, 5.5f, q / Half);
+                    g.Mix((int)at.x + x, (((int)at.y + y) % S + S) % S, ink, (solid ? .62f : .74f) * Mathf.Clamp01(solid ? .5f - d : 2.0f - Mathf.Abs(d + 1.2f)));
+                }
+            }
+            for (int i = 0; i < 260; i++) { var ink = PawsMat.Hex(inks[i % inks.Length]); float cx = g.R(4, S - 4), cy = g.R(4, S - 4); g.Dot(cx, cy, g.R(1.0f, 2.2f), ink, .5f, 1); }
+            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Repeat), .42f));
+        });
+
+        /// <summary>大理石：底色深深浅浅，几道弯弯曲曲的主纹，再加一层细纹，偶尔带一点金。</summary>
+        public static Material Marble(string key, string ground, string deep, string vein, string gilt) => Once("Marble" + key, () =>
+        {
+            const int S = 1024; var g = new Page(S, S, 3); Color a = PawsMat.Hex(ground), b = PawsMat.Hex(deep), c = PawsMat.Hex(vein), d = PawsMat.Hex(gilt);
+            g.Fill((x, y) =>
+            {
+                float big = Mathf.PerlinNoise(x * .0042f + 11, y * .0042f + 5) - .5f, mid = Mathf.PerlinNoise(x * .013f + 3, y * .013f + 37) - .5f, fine = Mathf.PerlinNoise(x * .046f, y * .046f) - .5f, spot = Mathf.PerlinNoise(x * .0065f + 71, y * .0065f + 23);
+                float one = 1 - Mathf.Abs(Mathf.Sin((x * .62f + y * .78f + big * 560 + mid * 150 + fine * 16) * .0112f)), two = 1 - Mathf.Abs(Mathf.Sin((x * .85f - y * .52f - big * 420 + mid * 210 + fine * 26) * .0230f));
+                var o = Color.Lerp(b, a, Mathf.Clamp01(.55f + big * 1.5f + mid * .9f + fine * .5f)); float thick = Mathf.SmoothStep(.30f, .75f, spot); o = Color.Lerp(o, c, Mathf.Pow(two, 26) * .30f * (1.1f - thick)); o = Color.Lerp(o, Color.Lerp(c, d, Mathf.Clamp01(mid * 4)), Mathf.Pow(one, Mathf.Lerp(60, 22, thick)) * (.35f + .5f * thick)); o.a = 1; return o;
+            });
+            return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Clamp), .55f));
+        });
+
+        /// <summary>一格一个颜色的小图，横着是第几种颜色，竖着是同一种颜色的四档深浅。马赛克每片取一格。</summary>
+        public static Material Swatches(string key, float shine, params string[] hex) => Once("Swatches" + key, () =>
+        {
+            const int C = 8; var c = System.Array.ConvertAll(hex, PawsMat.Hex); float[] tone = { .85f, .95f, 1.04f, 1.13f }; var g = new Page(C * c.Length, C * 4, 1); g.Fill((x, y) => { var o = c[x / C] * tone[y / C]; o.a = 1; return o; }); return new Material(PawsMat.Textured(g.Bake(TextureWrapMode.Clamp), shine));
         });
 
         /// <summary>地砖：低对比的棋盘格，一张图是 2×2 块。</summary>

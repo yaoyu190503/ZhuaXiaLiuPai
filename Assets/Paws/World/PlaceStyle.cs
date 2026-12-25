@@ -9,20 +9,20 @@ using T = Paws.World.WorldTuning;
 namespace Paws.World
 {
     /// <summary>
-    /// 一个地方长什么样：桌椅的颜色、天花板多高、外壳怎么搭。桌子的大小、座位和桌面上那盏灯每个地方都一样，
+    /// 一个地方长什么样：用哪张桌子、桌垫和椅子的颜色、天花板多高、外壳怎么搭。桌子的大小、座位和桌面上那盏灯每个地方都一样，
     /// 牌和脸一样亮，换地方只换心情，不影响输赢。
     /// </summary>
     sealed class PlaceStyle
     {
-        public string Id; public float Ceiling = T.Ceiling; public Color Wood, WoodDark, WoodLight, Mat, MatTrim, MatPrint; public Color[] Cushions; public Action<Transform> Shell;
+        public string Id; public float Ceiling = T.Ceiling; public Color Frame, Mat, MatTrim, MatPrint; public float FrameShine = .3f; public Color[] Cushions; public Action<Transform> Shell, Table;
 
         static Color H(string hex) => PawsMat.Hex(hex); static Color[] Many(params string[] hex) => hex.Select(PawsMat.Hex).ToArray();
         static readonly Dictionary<string, PlaceStyle> all = new[]
         {
-            new PlaceStyle { Id = PlaceCatalog.Diner, Wood = T.Wood, WoodDark = T.WoodDark, WoodLight = H("#B57A4C"), Mat = T.Mat, MatTrim = T.MatTrim, MatPrint = T.MatPrint, Cushions = T.Cushions, Shell = Diner.Build },
-            new PlaceStyle { Id = PlaceCatalog.Train, Ceiling = TrainCar.Top, Wood = H("#74432C"), WoodDark = H("#43231A"), WoodLight = H("#A4683F"), Mat = H("#7C3F47"), MatTrim = H("#D0AE6C"), MatPrint = H("#A4666B"), Cushions = Many("#2F5A52", "#7A3440", "#3B5480", "#8A6A34", "#4E4A6E", "#5F7A4A"), Shell = TrainCar.Build },
-            new PlaceStyle { Id = PlaceCatalog.Terrace, Ceiling = Terrace.Top, Wood = H("#94694A"), WoodDark = H("#5E3D2A"), WoodLight = H("#C08E62"), Mat = H("#38717A"), MatTrim = H("#E2CB98"), MatPrint = H("#66A0A6"), Cushions = Many("#C4694A", "#3B7C86", "#C99A46", "#5A7F9E", "#B55A6A", "#6C8F5E"), Shell = Terrace.Build },
-            new PlaceStyle { Id = PlaceCatalog.Hotel, Ceiling = GrandHotel.Top, Wood = H("#6A3D2B"), WoodDark = H("#3A1E18"), WoodLight = H("#9A5F3C"), Mat = H("#34507A"), MatTrim = H("#D6B25E"), MatPrint = H("#6280A8"), Cushions = Many("#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C"), Shell = GrandHotel.Build },
+            new PlaceStyle { Id = PlaceCatalog.Diner, Frame = H("#8D959C"), FrameShine = .65f, Mat = T.Mat, MatTrim = T.MatTrim, MatPrint = T.MatPrint, Cushions = T.Cushions, Shell = Diner.Build, Table = Tables.Diner },
+            new PlaceStyle { Id = PlaceCatalog.Train, Ceiling = TrainCar.Top, Frame = H("#43231A"), Mat = H("#34594C"), MatTrim = H("#D0AE6C"), MatPrint = H("#5F8573"), Cushions = Many("#2F5A52", "#7A3440", "#3B5480", "#8A6A34", "#4E4A6E", "#5F7A4A"), Shell = TrainCar.Build, Table = Tables.Train },
+            new PlaceStyle { Id = PlaceCatalog.Terrace, Ceiling = Terrace.Top, Frame = H("#363C43"), FrameShine = .42f, Mat = H("#2D5470"), MatTrim = H("#E2CB98"), MatPrint = H("#5B87A0"), Cushions = Many("#C4694A", "#3B7C86", "#C99A46", "#5A7F9E", "#B55A6A", "#6C8F5E"), Shell = Terrace.Build, Table = Tables.Terrace },
+            new PlaceStyle { Id = PlaceCatalog.Hotel, Ceiling = GrandHotel.Top, Frame = H("#3A1E18"), Mat = H("#6B2A35"), MatTrim = H("#D6B25E"), MatPrint = H("#985460"), Cushions = Many("#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C"), Shell = GrandHotel.Build, Table = Tables.Hotel },
         }.ToDictionary(s => s.Id);
         public static PlaceStyle Of(string id) => all.TryGetValue(id ?? "", out var s) ? s : all[PlaceCatalog.Diner];
     }

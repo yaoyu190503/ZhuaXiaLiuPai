@@ -95,6 +95,25 @@ namespace Paws.World
         /// <summary>回转体，按圆形转出来。</summary>
         public static Mesh Turned(string key, int seg, bool capBottom, bool capTop, params Vector3[] side) => Cached("Turned" + key, () => Loft(Circle(seg), Side(side), capBottom, capTop));
 
+        /// <summary>顺着几个点弯过去的管子，两头封口。thick 给出每一处有多粗（0 是开头，1 是末尾）。</summary>
+        public static Mesh Tube(string key, Vector3[] at, Func<float, float> thick, int seg, int rings) => Cached("Tube" + key, () =>
+        {
+            Vector3 On(float k)
+            {
+                float f = Mathf.Clamp01(k) * (at.Length - 1); int i = Mathf.Min((int)f, at.Length - 2); float t = f - i; Vector3 b = at[i], c = at[i + 1], a = i > 0 ? at[i - 1] : b * 2 - c, d = i + 2 < at.Length ? at[i + 2] : c * 2 - b;
+                return .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+            }
+            var v = new List<Vector3>(); var tri = new List<int>(); Vector3 side = Vector3.zero;
+            for (int i = 0; i <= rings; i++)
+            {   // 每一圈的朝向接着上一圈转，管子就不会拧
+                float k = (float)i / rings; var p = On(k); var dir = (On(k + .004f) - On(k - .004f)).normalized; side = Vector3.ProjectOnPlane(i == 0 ? Mathf.Abs(dir.x) < .9f ? Vector3.right : Vector3.up : side, dir).normalized; var other = Vector3.Cross(dir, side); float r = thick(k);
+                for (int j = 0; j < seg; j++) { float a = (float)j / seg * Mathf.PI * 2; v.Add(p + (side * Mathf.Cos(a) + other * Mathf.Sin(a)) * r); }
+                if (i > 0) for (int j = 0; j < seg; j++) { int a = (i - 1) * seg + j, b = (i - 1) * seg + (j + 1) % seg; tri.Add(a); tri.Add(b); tri.Add(a + seg); tri.Add(b); tri.Add(b + seg); tri.Add(a + seg); }
+            }
+            int end = rings * seg; for (int j = 1; j < seg - 1; j++) { tri.Add(0); tri.Add(j + 1); tri.Add(j); tri.Add(end); tri.Add(end + j); tri.Add(end + j + 1); }
+            var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, new Vector2[v.Count]); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        });
+
         /// <summary>朝上的一块平面，贴图每 tile 米重复一次。</summary>
         public static Mesh Sheet(float w, float d, float tile) => Cached($"Sheet{w:F3},{d:F3},{tile:F3}", () =>
         {

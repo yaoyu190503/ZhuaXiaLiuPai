@@ -53,7 +53,7 @@ namespace Paws.World
         public static Material Glow(string hex, float power) => PawsMat.Glow(PawsMat.Hex(hex), power);
         public static readonly Color Ink = PawsMat.Hex("#1D1628"), Cream = PawsMat.Hex("#E9D9B8"), Amber = PawsMat.Hex("#D8962F"), Brass = PawsMat.Hex("#B8863C");
         public static readonly Color Wood = PawsMat.Hex("#86573C"), WoodDark = PawsMat.Hex("#55301F"), WoodDeep = PawsMat.Hex("#3A2220");
-        public static readonly Color Mat = PawsMat.Hex("#55796C"), MatTrim = PawsMat.Hex("#C9A866"), MatPrint = PawsMat.Hex("#7B9C8A");
+        public static readonly Color Mat = PawsMat.Hex("#36545C"), MatTrim = PawsMat.Hex("#D9C49A"), MatPrint = PawsMat.Hex("#5F838A");
         public static readonly Color Wall = PawsMat.Hex("#667073"), Panel = PawsMat.Hex("#644749"), PanelLight = PawsMat.Hex("#775655"), Trim = PawsMat.Hex("#8A6450");
         /// <summary>每把椅子的坐垫，取自牌面底色，压低了饱和度。</summary>
         public static readonly Color[] Cushions = { PawsMat.Hex("#3B5480"), PawsMat.Hex("#8C4335"), PawsMat.Hex("#3D6B52"), PawsMat.Hex("#65446E"), PawsMat.Hex("#A8783A"), PawsMat.Hex("#46707A") };
