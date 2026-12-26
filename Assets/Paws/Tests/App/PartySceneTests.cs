@@ -46,6 +46,21 @@ namespace Paws.Tests.App
         /// <summary>轮到我时，照它自己的电脑补位那样做。</summary>
         void Auto() { var p = app.Rooms.Party; if (p?.Table == null || p.Stage != PartyStage.Play) return; var a = PartyGames.Find(TableSession.Current.Game).Think(p.Table, app.Rooms.Room.Me.Peer); if (a != null) scene.Setup.Do(a.Value.Act, a.Value.N); }
 
+        /// <summary>联机的客人先收到“开始”，隔几十毫秒才收到桌面。场景先载入好了也要等着，不能当成收桌了退回大堂。</summary>
+        [Test] public void Guest_SceneIsReadyBeforeTheTable_StaysAndWaits()
+        {
+            NetRoomService.OnlyThisPc = true; var h = new NetRoomService(); var g = new NetRoomService();
+            try
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "paws_party_tests"); if (Directory.Exists(dir)) Directory.Delete(dir, true); app = new FlowApp(FlowRunner.MakeCanvas(null), new FlowStore(dir), g) { LoadScene = scenes.Add }; app.Me.Name = "阿珍"; app.Me.AnimalId = "otter"; app.Me.Done = true; double last = NetPipe.Clock;
+                bool Wait(Func<bool> done, double most = 9) { double end = NetPipe.Clock + most; while (NetPipe.Clock < end && !done()) { double now = NetPipe.Clock; float dt = (float)(now - last); last = now; h.Tick(dt); app.Tick(dt); if (app.AtParty) scene.Step(dt); System.Threading.Thread.Sleep(1); } return done(); }
+                h.Create("房主", "fox", 4, RoomAccess.Code, null); RoomReply got = null; g.Join(h.Room.Code, "阿珍", "otter", r => got = r); Assert.IsTrue(Wait(() => got != null)); Assert.IsTrue(got.Ok); app.EnterHall(); app.AttachHall(); h.Started += _ => h.PartyReady();
+                bool started = false, early = false, wanted = false, gone = true; g.Started += s => { started = true; early = g.Party == null; wanted = app.PartyWanted; gone = app.PartyGone; scene = new GameObject("Party").AddComponent<PartyScene>(); scene.Build(app, s); app.AttachParty(); g.PartyReady(); };
+                Assert.IsTrue(h.Call("sample", "train", 3, true).Ok); Assert.IsTrue(Wait(() => started)); Assert.IsTrue(early, "这时候桌面还没到"); Assert.IsTrue(wanted); Assert.IsFalse(gone); Assert.IsTrue(app.AtParty); Assert.AreEqual(PawsScenes.Party, scenes.Last()); Assert.IsTrue(Wait(() => g.Party != null && g.Party.Stage == PartyStage.Play), "桌面到了就接着玩"); Assert.IsTrue(app.AtParty); Assert.IsNull(scene.Failed);
+                h.CloseParty(); Assert.IsTrue(Wait(() => scenes.Last() == PawsScenes.Hall), "真的收桌了才回大堂"); Assert.IsFalse(app.AtParty);
+            }
+            finally { h.Leave(); g.Leave(); NetRoomService.OnlyThisPc = false; }
+        }
         /// <summary>每个小游戏：坐下、打完、看名次、回大堂，画面一次错都没有；名次和积分板对得上。</summary>
         [Test] public void EveryGame_FromSittingDown_ToTheHall([ValueSource(nameof(Ids))] string id)
         {

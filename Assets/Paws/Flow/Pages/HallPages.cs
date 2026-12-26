@@ -179,8 +179,8 @@ namespace Paws.Flow
             B(Lang.T("设置"), Look.Night, () => App.Show(new SettingsPage(() => App.Show(new HallMenuPage()))), "Btn_设置"); B(Lang.T("离开大酒店"), Look.Brick, App.AskLeaveHall, "Leave");
 
             var k = Ui.Card(Root, 830, 96, 500, 700, FlowStyle.Dusk, "Keys"); Ui.Label(k, Lang.T("在大堂里"), 34, 18, 400, 50, 31, FlowStyle.LampLight); y = 84;
-            void Key(string cap, string what, float w = 92) { var r = Ui.Rect(k, 34, y, w, 46, FlowStyle.Cream, 4, 7); Ui.Label(r.transform, cap, 4, 0, w - 8, 46, 23, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(k, what, 34 + w + 18, y, 390 - w, 46, 24, FlowStyle.Cream); y += 57; }
-            Key("W A S D", Lang.T("走路"), 142); Key("Shift", Lang.T("按住跑起来"), 142); Key(Lang.T("鼠标"), Lang.T("看四周"), 142); Key("E", Lang.T("用面前的东西"), 142); Key(Lang.T("空格"), Lang.T("坐下、站起来"), 142); Key("G", Lang.T("随时挑个游戏"), 142); Key("Tab", Lang.T("看房间码和客人"), 142); Key("X", Lang.T("数着时喊等一下"), 142); Key("M", Lang.T("开语音、静音"), 142); Key("Esc", Lang.T("这个菜单"), 142);
+            void Key(string cap, string what, float w = 92) { var r = Ui.Rect(k, 34, y, w, 46, FlowStyle.Cream, 4, 7); Ui.Label(r.transform, cap, 4, 0, w - 8, 46, 23, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(k, what, 34 + w + 18, y, 418 - w, 46, 24, FlowStyle.Cream); y += 53; }
+            Key("W A S D", Lang.T("走路"), 142); Key("Shift", Lang.T("按住跑起来"), 142); Key(Lang.T("鼠标"), Lang.T("看四周"), 142); Key("E", Lang.T("用面前的东西"), 142); Key(Lang.T("空格"), Lang.T("跳；跟前有位子就坐下"), 142); Key("Q", Lang.T("抽烟，再按一次掐掉"), 142); Key("G", Lang.T("随时挑个游戏"), 142); Key("Tab", Lang.T("看房间码和客人"), 142); Key("X", Lang.T("数着时喊等一下"), 142); Key("M", Lang.T("开语音、静音"), 142); Key("Esc", Lang.T("这个菜单"), 142);
         }
         public override void GoBack() => App.Home();
     }

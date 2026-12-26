@@ -111,7 +111,7 @@ namespace Paws.App
                 case "insure": Add('1', Lang.T("买保险"), 240, Look.Lamp, () => rooms.Play(TwentyAct.Insure)); Add('2', Lang.T("不买"), 200, Look.Cream, () => rooms.Play(TwentyAct.NoInsure)); break;
                 case "move": Add('1', Lang.T("要牌"), 200, Look.Lamp, () => rooms.Play(TwentyAct.Hit)); Add('2', Lang.T("停牌"), 200, Look.Cream, () => rooms.Play(TwentyAct.Stand)); Add('3', Lang.T("加倍"), 200, Look.Night, () => rooms.Play(TwentyAct.Double)); Add('4', Lang.T("分牌"), 200, Look.Night, () => rooms.Play(TwentyAct.Split)); break;
                 case "next": Add('E', Lang.T("接着打"), 240, Look.Lamp, () => rooms.Play(TwentyAct.Ready)); break;
-                case "again": Add('E', Lang.F("再打 {0} 手", TwentyTable.Hands), 300, Look.Lamp, () => rooms.Play(TwentyAct.Ready)); Add('Q', Lang.T("起身"), 200, Look.Cream, () => Leave?.Invoke()); break;
+                case "again": Add('E', Lang.F("再打 {0} 手", TwentyTable.Hands), 300, Look.Lamp, () => rooms.Play(TwentyAct.Ready)); Add('R', Lang.T("起身"), 200, Look.Cream, () => Leave?.Invoke()); break;
             }
             float wide = Mathf.Max(0, x - Gap); buttons.sizeDelta = new Vector2(wide, 84); buttons.anchorMin = buttons.anchorMax = new Vector2(.5f, 1); buttons.pivot = new Vector2(.5f, 1); buttons.anchoredPosition = new Vector2(0, -50); panel.sizeDelta = new Vector2(Mathf.Max(wide + 48, 620), keys.Count > 0 ? 142 : 56); var r = status.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(.5f, 1); r.anchoredPosition = new Vector2(0, -7); r.sizeDelta = new Vector2(panel.sizeDelta.x - 40, 42);
         }

@@ -13,6 +13,8 @@ namespace Paws.Shared
         public static float EyeHeight => SeatMetrics.Eye.y + Rise;
         /// <summary>平常走多快，按住 Shift 跑多快，从站着到走起来要多久。</summary>
         public const float Walk = 1.85f, Run = 3.7f, Ease = .11f;
+        /// <summary>原地跳多高；往下掉得多快（比真的重一点，落得干脆）；离地那一下往上多快。</summary>
+        public const float JumpHigh = .42f, Gravity = 11f; public static readonly float JumpSpeed = Mathf.Sqrt(2 * Gravity * JumpHigh);
     }
 
     /// <summary>
@@ -24,7 +26,7 @@ namespace Paws.Shared
         ICharacterRig Rig { get; }
         /// <summary>两脚中间的地面，+Z 是身子朝的方向。</summary>
         Transform Root { get; }
-        /// <summary>走到 ground，看着 yaw、pitch（世界方向，度，pitch 往下是正的）。每帧叫一次。</summary>
+        /// <summary>走到 ground，看着 yaw、pitch（世界方向，度，pitch 往下是正的）。ground 的高度大于 0 就是跳起来了。每帧叫一次。</summary>
         void Step(Vector3 ground, float yaw, float pitch, float dt);
         /// <summary>马上站到那里，不走过去。</summary>
         void Put(Vector3 ground, float yaw);
@@ -36,9 +38,18 @@ namespace Paws.Shared
         float Sat { get; } float Lower { get; }
         /// <summary>伸手去够世界里的一点，过 seconds 秒收回来。</summary>
         void Reach(HandSide side, Vector3 to, float seconds);
+        /// <summary>抽不抽烟。填 true 就从怀里摸出一支，一口一口抽，走着坐着都行；填 false 就收起来。</summary>
+        bool Smoking { get; set; }
+        /// <summary>手里那支烟现在的样子，画烟的照着摆。</summary>
+        SmokeLook Smoke { get; }
+        /// <summary>落地时膝盖一弯，身子低了多少（米）；一共落地几次。</summary>
+        float Dip { get; } int Landings { get; }
         /// <summary>把会挡住自己视线的头、帽子、领子放到这一层，自己的镜头不拍这一层，镜子还拍得到。</summary>
         void HeadLayer(int layer);
     }
+
+    /// <summary>手里的烟：有没有、在哪里（+Z 指向烟头）、烟头多亮、一共吐了几口、从哪里往哪边吐。</summary>
+    public struct SmokeLook { public bool Out; public Pose At; public float Heat; public int Puffs; public Vector3 Mouth, Way; }
 
     public interface IWalkerFactory
     {

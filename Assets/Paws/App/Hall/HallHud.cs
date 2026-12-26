@@ -22,6 +22,8 @@ namespace Paws.App
         public string Said => said;
         /// <summary>空格那一条写的是什么，没有就是空的。</summary>
         public string SitSaid => sitSaid;
+        /// <summary>左下角那两行按键有多宽。超过 KeysMost 就会自己换行，还会被中间的消息条压住。</summary>
+        public float KeysWide => how.preferredWidth; public const float KeysMost = 366;
 
         public HallHud(Camera c, Transform parent)
         {
@@ -37,7 +39,7 @@ namespace Paws.App
         static void Left(Text t, float x, float w, float h) { var r = t.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, .5f); r.anchoredPosition = new Vector2(x, 0); r.sizeDelta = new Vector2(w, h); }
         static void At(RectTransform r, Vector2 corner, Vector2 at) { r.anchorMin = r.anchorMax = r.pivot = corner; r.anchoredPosition = at; }
         /// <summary>换了语言，重新写一遍。</summary>
-        public void Write() { how.text = Lang.T("W A S D 走　　Shift 跑　　E 用一下\n空格 坐下　　G 挑游戏　　Tab 房间码"); float w = Mathf.Min(how.preferredWidth, 366); keys.sizeDelta = new Vector2(w + 32, 68); Left(how, 16, w + 4, 64); said = sitSaid = ""; sit.Find("Cap/CapText").GetComponent<Text>().text = Lang.T("空格"); }
+        public void Write() { how.text = Lang.T("W A S D 走　　Shift 跑　　空格 跳\nQ 抽烟　E 用一下　G 挑游戏　Tab 房间码"); float w = Mathf.Min(how.preferredWidth, KeysMost); keys.sizeDelta = new Vector2(w + 32, 68); Left(how, 16, w + 4, 64); said = sitSaid = ""; sit.Find("Cap/CapText").GetComponent<Text>().text = Lang.T("空格"); }
 
         /// <summary>这一处按 E 会怎样。</summary>
         public static string Say(HallSpot s)

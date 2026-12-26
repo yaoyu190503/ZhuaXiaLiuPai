@@ -63,6 +63,8 @@ namespace Paws.Core
         // ---- 接进来的小游戏 ----
         /// <summary>小游戏的桌面，我该看见的那一份。没在玩就是 null，打完回大堂时也变回 null。</summary>
         PartyState Party { get; }
+        /// <summary>小游戏开着没有。客人刚开局时桌面还在路上，Party 是 null，这个已经是 true：要分清“还没到”和“收桌了”就看它。</summary>
+        bool PartyOpen { get; }
         /// <summary>小游戏的桌面变了。</summary>
         event Action PartyMoved;
         /// <summary>我这边的画面搭好了。大家都到了才开始。</summary>

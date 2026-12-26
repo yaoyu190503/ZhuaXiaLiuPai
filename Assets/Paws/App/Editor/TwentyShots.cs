@@ -30,6 +30,8 @@ namespace Paws.App.Editor
         static bool Mine => T.Phase == TwentyPhase.Turns && !T.Busy && T.Turn >= 0 && T.Seats[T.Turn].Peer == Rooms.Room.Me.Peer;
 
         [PawsShot("t21_a_bets")] static Camera Bets() { var c = Sit(2, 1, 4); Rooms.Play(TwentyAct.Bet, 1700); Run(3.4f, new Vector2(0, -.9f)); return c; }
+        /// <summary>坐在桌边抽烟：自己看，和从对面看。</summary>
+        [PawsShot("t21_a_smoke")] static Camera Smoke() { var c = Sit(2, 1, 4); HallSceneShots.Hall.Step(new HallInput { Smoke = true }, false, 1 / 30f); Run(2.6f, new Vector2(0, -.5f)); return c; }
         [PawsShot("t21_b_turn")] static Camera Turn() { var c = Sit(2, 1, 3); Play(() => Mine); Run(.9f, new Vector2(-.2f, -.75f)); return c; }
         [PawsShot("t21_b_side")] static Camera Side() { var c = Sit(0, 2, 5); Play(() => Mine); Run(.7f); return c; }
         [PawsShot("t21_c_win")] static Camera Win() { var c = Sit(3, 1, 4); Play(() => T.Phase == TwentyPhase.Pay && Me.Won > 0); Run(1.3f); return c; }
@@ -48,6 +50,6 @@ namespace Paws.App.Editor
         [PawsShot("t21_g_guide")] static Camera Guide() => HallSceneShots.Make(0, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new Flow.TwentyPage(a.Home)), .3f);
         [PawsShot("t21_g_menu")] static Camera Menu() => HallSceneShots.Make(0, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new Flow.HallMenuPage()), .3f);
         [PawsShot("t21_g_chips")] static Camera Chip() => HallSceneShots.Make(0, new Vector3(5.2f, 0, 2.75f), 90, 0, "fox", a => a.Use(HallDo.Chips, ""), .3f);
-        [PawsShot("t21_z_sofa")] static Camera Sofa() { var c = HallSceneShots.Make(2, new Vector3(0, 0, -.95f), 0, 0, "fox", null, .4f); HallSceneShots.Run(.04f, new HallInput { Sit = true }); HallSceneShots.Run(1.4f); HallSceneShots.Run(.4f, new HallInput { Look = new Vector2(14, -14) }); return c; }
+        [PawsShot("t21_z_sofa")] static Camera Sofa() { var c = HallSceneShots.Make(2, new Vector3(0, 0, -.95f), 0, 0, "fox", null, .4f); HallSceneShots.Run(.04f, new HallInput { Space = true }); HallSceneShots.Run(1.4f); HallSceneShots.Run(.4f, new HallInput { Look = new Vector2(14, -14) }); return c; }
     }
 }

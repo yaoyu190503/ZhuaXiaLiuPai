@@ -51,9 +51,9 @@ namespace Paws.Tests.App
             a.Sheriff.Game.Blow(0); m.BeginTouch(c.Id, m.Now); m.BeginDrag(m.Now); m.EndTouch(true, m.Now); Frame(); Assert.AreEqual(had - 1, m.Hand.Count, "自己这边先打出去"); Wait(1); Assert.AreEqual(had, m.Hand.Count, "房主那边先吹了哨，牌回到手里"); Assert.IsTrue(m.Frozen); Assert.IsTrue(b.GetComponentsInChildren<Transform>().First(t => t.name == "Card_" + c.Face.ArtName).IsChildOf(H(b, 1).Fan.Root)); Wait(9); Assert.IsFalse(m.Frozen);
         }
         /// <summary>客人的窗口卡住（拖窗口、切出去、电脑忙），攒下的消息一帧里全到：有的牌摸到和打出是一起来的。</summary>
-        [Test] public void Guest_WindowFreezes_ThenCatchesUp()
+        [Test, Repeat(6)] public void Guest_WindowFreezes_ThenCatchesUp()
         {
-            Sit(4, 1); Open(); for (int k = 0; k < 4; k++) { var away = b; b = null; for (int i = 0; i < 25 / Dt && a.Round.Game.Phase == RoundPhase.Play; i++) { net.Now += Dt; net.Host.Poll(); PlayMyTurn(a); a.Sheriff.Advance(Dt); a.Round.Advance(Dt); foreach (HandsController h in a.Hands) h.Advance(Dt); a.Round.Refresh(Dt); a.PileView.Refresh(); a.Net.Step(Dt); } b = away; Wait(2); Assert.AreEqual(a.Round.Game.Turn, b.Round.Game.Turn); Assert.AreEqual(b.Round.Game.Table.Count, b.Table.PlayPile.childCount, "桌上的牌"); foreach (int s in b.Round.Game.Seats) Assert.AreEqual(H(a, s).Model.Hand.Count, H(b, s).Model.Hand.Count); }
+            Sit(4, 1); Open(); for (int k = 0; k < 4; k++) { var away = b; b = null; for (int i = 0; i < 25 / Dt && a.Round.Game.Phase == RoundPhase.Play; i++) { net.Now += Dt; net.Host.Poll(); PlayMyTurn(a); a.Sheriff.Advance(Dt); a.Round.Advance(Dt); foreach (HandsController h in a.Hands) h.Advance(Dt); a.Round.Refresh(Dt); a.PileView.Refresh(); a.Net.Step(Dt); } b = away; Wait(2); bool Same() => a.Round.Game.Turn == b.Round.Game.Turn && b.Round.Game.Seats.All(s => H(a, s).Model.Hand.Count == H(b, s).Model.Hand.Count); for (int i = 0; i < 15 && !Same(); i++) Frame(); Assert.AreEqual(a.Round.Game.Turn, b.Round.Game.Turn, "网线上还有零点几秒，正好在换人时会差一下，等半秒还对不上才算错"); Assert.AreEqual(b.Round.Game.Table.Count, b.Table.PlayPile.childCount, "桌上的牌"); foreach (int s in b.Round.Game.Seats) Assert.AreEqual(H(a, s).Model.Hand.Count, H(b, s).Model.Hand.Count); }
         }
         [Test] public void DrawnAndPlayed_InTheSameFrame()
         {

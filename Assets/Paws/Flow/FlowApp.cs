@@ -155,7 +155,7 @@ namespace Paws.Flow
 
         public void Tick(float dt)
         {
-            Rooms.Tick(dt); if (AtParty && Rooms.Party == null && Rooms.Room != null) EnterHall(); if (Page != null) { Page.Back?.Tick(dt); Page.Preview?.Tick(dt); Page.Tick(dt); }
+            Rooms.Tick(dt); if (AtParty && !Rooms.PartyOpen && Rooms.Room != null) EnterHall(); if (Page != null) { Page.Back?.Tick(dt); Page.Preview?.Tick(dt); Page.Tick(dt); }
             if (Inside) { bool clear = Page == null; if (demoTag.gameObject.activeSelf != clear) demoTag.gameObject.SetActive(clear); if (hint != null && hint.activeSelf != clear) hint.SetActive(clear); }   // 有页面打开时，角上这两块会压住页面的按钮
             banner.Tick(dt); Board.Tick(dt); if (Inside && Rooms.IsOnline && (tagIn -= dt) <= 0) { tagIn = 1; demoText.text = TagText; }
             if (toastLeft > 0 && (toastLeft -= dt) <= 0) toastBox.gameObject.SetActive(false);
@@ -233,13 +233,13 @@ namespace Paws.Flow
 
         // ---- 接进来的小游戏 ----
         /// <summary>小游戏的场景载入好了，先问一声还要不要搭：可能这会儿已经收桌了。</summary>
-        public bool PartyWanted => Rooms.Party != null && (going == null || going == PawsScenes.Party);
+        public bool PartyWanted => Rooms.PartyOpen && (going == null || going == PawsScenes.Party);
         /// <summary>正往小游戏里走，可是桌子已经收了。</summary>
-        public bool PartyGone => Rooms.Party == null && going == PawsScenes.Party;
+        public bool PartyGone => !Rooms.PartyOpen && going == PawsScenes.Party;
         /// <summary>小游戏的画面搭好了，把画面和 Esc 菜单交给它。已经收桌了就直接回大堂。</summary>
         public void AttachParty()
         {
-            if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); } DetachTable(); AtParty = true; Show(null); PlaceDemoTag(true); MakeHint(); ToastUp = true; if (lost != null) LeaveParty(); else if (Rooms.Room == null) { DetachParty(); Go(PawsScenes.Boot); } else if (Rooms.Party == null) EnterHall();
+            if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); } DetachTable(); AtParty = true; Show(null); PlaceDemoTag(true); MakeHint(); ToastUp = true; if (lost != null) LeaveParty(); else if (Rooms.Room == null) { DetachParty(); Go(PawsScenes.Boot); } else if (!Rooms.PartyOpen) EnterHall();
         }
         void DetachParty() { if (!AtParty) return; AtParty = false; ToastUp = false; DropHint(); PlaceDemoTag(false); }
         public void LeaveParty() { DetachParty(); Rooms.Leave(); afterBoot = () => new MenuPage(); Go(PawsScenes.Boot); }

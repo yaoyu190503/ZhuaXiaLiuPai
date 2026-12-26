@@ -43,6 +43,38 @@ namespace Paws.Characters.Editor
         [PawsShot("walk_gait_walk_front")] static Camera G5() => Gait("fox", WalkMetrics.Walk, "", true);
         [PawsShot("walk_gait_run_front")] static Camera G6() => Gait("cat", WalkMetrics.Run, "", true);
         static readonly HallSeat Sofa = new HallSeat { High = .45f, Knee = .33f }, Stool = new HallSeat { High = .56f, Lean = 3, Knee = .20f, Foot = .16f, RestZ = .34f, RestY = .815f };
+        /// <summary>抽烟：六个不同的时刻。view 是头往哪边转。</summary>
+        static Camera Smokes(string id, float view, float speed, bool side, HallSeat seat = null, string outfit = "")
+        {
+            float[] when = { .28f, .62f, 1.4f, 2.05f, 3.2f, 5.0f }; for (int i = 0; i < 6; i++)
+            {
+                var at = new Vector3((i - 2.5f) * .95f, 0, 0); float yaw = side ? 62 : 0; var w = new Walker(AnimalCatalog.Find(id), AnimalLook.Clean(new AnimalLook { Outfit = outfit }), null) { Seat = seat, Smoking = true }; var d = Quaternion.Euler(0, yaw, 0) * Vector3.forward * speed; var p = at - d * when[i]; w.Put(p, yaw); var puff = new Paws.Hands.CigaretteView(null, 1); int seen = 0;
+                for (float t = 0; t < when[i]; t += 1 / 60f) { p += d / 60; w.Step(p, yaw + view, 0, 1 / 60f); var s = w.Smoke; puff.Show(s.Out); puff.Set(s.At, s.At, 1, true, s.Heat); if (seen != s.Puffs) { seen = s.Puffs; puff.Exhale(s.Mouth, s.Way); } puff.Tick(1 / 60f); }
+            }
+            return Cam(new Vector3(0, 1.15f, 6.6f), new Vector3(0, .98f, 0), 27);
+        }
+        [PawsShot("walk_smoke_front")] static Camera Sm1() => Smokes("fox", 0, 0, false);
+        [PawsShot("walk_smoke_side")] static Camera Sm2() => Smokes("cat", 0, 0, true);
+        [PawsShot("walk_smoke_left")] static Camera Sm3() => Smokes("fox", -58, 0, false);
+        [PawsShot("walk_smoke_right")] static Camera Sm4() => Smokes("bear", 58, 0, false);
+        [PawsShot("walk_smoke_walk")] static Camera Sm5() => Smokes("panda", 0, WalkMetrics.Walk, true, null, "gown");
+        [PawsShot("walk_smoke_sofa")] static Camera Sm6() => Smokes("rabbit", 0, 0, false, Sofa);
+        [PawsShot("walk_smoke_stool")] static Camera Sm7() => Smokes("fox", 0, 0, false, Stool);
+        /// <summary>跳一下：从离地到落地后，六个时刻。</summary>
+        static Camera Jumps(string id, float speed, bool side, string outfit = "")
+        {
+            float all = 2 * WalkMetrics.JumpSpeed / WalkMetrics.Gravity; for (int i = 0; i < 6; i++)
+            {
+                var at = new Vector3((i - 2.5f) * 1.05f, 0, 0); float yaw = side ? 90 : 0, until = i < 5 ? all * (.08f + .22f * i) : all + .07f; var w = new Walker(AnimalCatalog.Find(id), AnimalLook.Clean(new AnimalLook { Outfit = outfit }), null); var d = Quaternion.Euler(0, yaw, 0) * Vector3.forward * speed; var p = at - d * (until + .8f); w.Put(p, yaw);
+                for (float t = -.8f; t < until; t += 1 / 60f) { p += d / 60; p.y = t <= 0 ? 0 : Mathf.Max(0, WalkMetrics.JumpSpeed * t - .5f * WalkMetrics.Gravity * t * t); w.Step(p, yaw, 0, 1 / 60f); }
+            }
+            return Cam(new Vector3(0, 1.05f, 7.4f), new Vector3(0, .92f, 0), 28);
+        }
+        [PawsShot("walk_jump_front")] static Camera J1() => Jumps("fox", 0, false);
+        [PawsShot("walk_jump_side")] static Camera J2() => Jumps("cat", 0, true);
+        [PawsShot("walk_jump_run")] static Camera J3() => Jumps("fox", WalkMetrics.Run, true);
+        [PawsShot("walk_jump_gown")] static Camera J4() => Jumps("rabbit", WalkMetrics.Walk, true, "gown");
+
         [PawsShot("walk_sit")] static Camera Sit()
         {
             string[] who = { "wolf", "rabbit", "shiba", "badger", "cat", "panda" }, wear = { "suit", "gown", "tang", "trench", "", "apron" };

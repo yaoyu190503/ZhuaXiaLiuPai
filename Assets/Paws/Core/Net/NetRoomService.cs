@@ -20,7 +20,7 @@ namespace Paws.Core
         /// <summary>这么久没有某人的消息，就当他不在大堂里。</summary>
         public const double WalkGone = 4;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 13;
+        public const int Version = 14;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;
@@ -201,14 +201,14 @@ namespace Paws.Core
 
         // ================= 大堂里走动 =================
         // 各人把自己的位置告诉房主，房主攒在一起发给大家。丢一两次没关系，下一次马上就来
-        sealed class Steps { public WalkSpot At; public double Time; }
+        sealed class Steps { public WalkSpot At, Sent; public double Time; }   // Sent 是上次发出去的。动没动要跟它比：跟上一帧比的话，画面越流畅每帧挪得越少，慢慢动就一直不发
         readonly Dictionary<int, Steps> walks = new Dictionary<int, Steps>(); double nextWalk, nextStill; bool moved;
         public void Walk(WalkSpot me) { if (Room?.Me != null) Put(IsHost ? 0 : myId, me); }
-        void Put(int peer, WalkSpot at) { if (!walks.TryGetValue(peer, out var s)) { s = walks[peer] = new Steps(); moved = true; } else if (!s.At.Same(at) || NetPipe.Clock - s.Time > WalkGone) moved = true; s.At = at; s.Time = NetPipe.Clock; }
+        void Put(int peer, WalkSpot at) { if (!walks.TryGetValue(peer, out var s)) { s = walks[peer] = new Steps(); moved = true; } else if (!s.Sent.Same(at) || NetPipe.Clock - s.Time > WalkGone) moved = true; s.At = at; s.Time = NetPipe.Clock; }
         public bool Where(int peer, out WalkSpot at, out double time) { bool ok = walks.TryGetValue(peer, out var s) && NetPipe.Clock - s.Time < WalkGone; at = ok ? s.At : default; time = ok ? s.Time : 0; return ok; }
         void SendWalks()
         {
-            double now = NetPipe.Clock; if (Room == null || walks.Count == 0 || now < nextWalk || !moved && now < nextStill) return; nextWalk = now + WalkEvery; nextStill = now + WalkStill; moved = false;
+            double now = NetPipe.Clock; if (Room == null || walks.Count == 0 || now < nextWalk || !moved && now < nextStill) return; nextWalk = now + WalkEvery; nextStill = now + WalkStill; moved = false; foreach (var k in walks.Values) k.Sent = k.At;
             if (!IsHost) { if (walks.TryGetValue(myId, out var mine) && now - mine.Time < WalkStill) host?.Send((int)M.Walk, w.Clear().Spot(mine.At)); return; }
             var all = walks.Where(k => now - k.Value.Time < WalkGone).ToList(); foreach (var g in guests) if (g.In && all.Any(k => k.Key != g.Id)) { w.Clear().Byte(all.Count(k => k.Key != g.Id)); foreach (var k in all) if (k.Key != g.Id) w.Short(k.Key).Spot(k.Value.At); g.Pipe.Send((int)M.Walks, w); }
         }
@@ -229,6 +229,7 @@ namespace Paws.Core
         // 裁判只在房主这里。桌面一有变化就给每位客人各写一份，只写他该看见的；房主自己看的也是这样写出来再读回来的
         PartyHost party; PartyRules rules; int dealt; List<SeatPlayer> table = new List<SeatPlayer>();
         public PartyState Party { get; private set; } public event Action PartyMoved; public PartyHost PartyHost => party;
+        public bool PartyOpen => rules != null;
         public void PartyReady() { if (party == null) { if (rules != null) Ready(); } else { party.Arrive(0); DealParty(); } }
         public void PlayParty(int act, int n = 0) { if (party != null) { party.Do(0, act, n); DealParty(); } else if (rules != null) host?.Send((int)M.PartyAct, w.Clear().Int(act).Int(n)); }
         public void CloseParty() { if (party != null) { party.Close(); DealParty(); } }

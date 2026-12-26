@@ -12,10 +12,12 @@ namespace Paws.Hands
         readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); static readonly int emission = Shader.PropertyToID("_EmissionColor"), baseColor = Shader.PropertyToID("_BaseColor");
         readonly Puffs puffs;
 
-        public CigaretteView(HandsSetup s)
+        // 挂在座位上：烟灰缸在桌上，本人转头时不跟着身体转
+        public CigaretteView(HandsSetup s) : this(s.Rig.Seat(), s.IsLocal ? HandsTuning.OwnSmoke : 1f) { }
+        /// <summary>不在牌桌上也能用：挂在 parent 下面，strength 是吐出来的烟多浓。</summary>
+        public CigaretteView(Transform parent, float strength)
         {
-            // 挂在座位上：烟灰缸在桌上，本人转头时不跟着身体转
-            root = Prim.Node("Smoking", s.Rig.Seat()); puffs = new Puffs(root, s.IsLocal ? HandsTuning.OwnSmoke : 1f);
+            root = Prim.Node("Smoking", parent); puffs = new Puffs(root, strength);
             stick = Prim.Node("Cigarette", root); float d = HandsTuning.CigRadius * 2, hold = HandsTuning.CigHold, f = HandsTuning.CigFilter, p = HandsTuning.CigPaper; var lie = Quaternion.Euler(90, 0, 0);
             Prim.Make(PrimitiveType.Cylinder, "Filter", stick, new Vector3(0, 0, f / 2 - hold), new Vector3(d, f / 2, d), PawsMat.Lit("#C98F4E"), lie);
             Prim.Make(PrimitiveType.Cylinder, "Paper", stick, new Vector3(0, 0, f + p / 2 - hold), new Vector3(d * .97f, p / 2, d * .97f), PawsMat.Lit("#F6F0E2"), lie);
@@ -31,6 +33,8 @@ namespace Paws.Hands
             stick.SetPositionAndRotation(Vector3.Lerp(rest.position, inHand.position, w), Quaternion.Slerp(rest.rotation, inHand.rotation, w));
             var c = lit ? Color.Lerp(new Color(.55f, .10f, .03f), new Color(2.1f, .52f, .10f), heat) : Color.black; ember.GetPropertyBlock(block); block.SetColor(emission, c); block.SetColor(baseColor, lit ? new Color(1f, .42f, .17f) : new Color(.25f, .22f, .21f)); ember.SetPropertyBlock(block);
         }
+        /// <summary>烟在不在手里。已经吐出来的烟照样飘完。</summary>
+        public void Show(bool on) { if (stick.gameObject.activeSelf != on) stick.gameObject.SetActive(on); }
         public void Exhale(Vector3 mouth, Vector3 dir) => puffs.Blow(mouth, dir);
         public void Tick(float dt) => puffs.Tick(dt);
         public int LivePuffs => puffs.Live;

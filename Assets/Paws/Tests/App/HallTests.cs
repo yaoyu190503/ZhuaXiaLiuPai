@@ -7,6 +7,7 @@ using UnityEngine;
 using Paws.App;
 using Paws.Core;
 using Paws.Flow;
+using Paws.Hands;
 using Paws.Shared;
 using Object = UnityEngine.Object;
 
@@ -135,7 +136,7 @@ namespace Paws.Tests.App
         }
         [Test] public void Language_RewritesSignsAndHints()
         {
-            Enter(); app.SetLanguage("de"); Run(.1f); hall.Me.Put(new Pose(new Vector3(0, 0, -5.1f), Quaternion.Euler(0, 180, 0))); Run(.3f); Assert.AreEqual(Lang.T("推门离开大酒店"), hall.Hud.Said); StringAssert.DoesNotContain("推门", hall.Hud.Said); var left = hall.GetComponentsInChildren<UnityEngine.UI.Text>(true).Select(t => t.text).Where(t => t != "团子" && t.Any(c => c >= 0x3001 && c <= 0x9FFF)).ToList(); CollectionAssert.IsEmpty(left); app.SetLanguage("zh");
+            Enter(); app.SetLanguage("de"); Run(.1f); hall.Me.Put(new Pose(new Vector3(0, 0, -5.1f), Quaternion.Euler(0, 180, 0))); Run(.3f); Assert.AreEqual(Lang.T("推门离开大酒店"), hall.Hud.Said); StringAssert.DoesNotContain("推门", hall.Hud.Said); var left = hall.GetComponentsInChildren<UnityEngine.UI.Text>(true).Select(t => t.text).Where(t => t != "团子" && t.Any(c => c >= 0x3001 && c <= 0x9FFF)).ToList(); CollectionAssert.IsEmpty(left); foreach (string l in new[] { "de", "en", "zh" }) { app.SetLanguage(l); Run(.1f); Assert.That(hall.Hud.KeysWide, Is.InRange(200, HallHud.KeysMost), l + " 左下角的按键排不下"); }
         }
         /// <summary>脚步声：每走一步响一次，站着不响。</summary>
         [Test] public void Footsteps_OnePerStep()
@@ -144,7 +145,7 @@ namespace Paws.Tests.App
         }
 
         // ---- 坐下 ----
-        static readonly HallInput Space = new HallInput { Sit = true };
+        static readonly HallInput Space = new HallInput { Space = true };
         HallSeat Beside(HallSeat s) { hall.Me.Put(new Pose(s.Out, Quaternion.LookRotation(s.At - s.Out))); Run(.2f); return s; }
         /// <summary>每个位子站起来都有地方站，走得到大门口；编号从 1 接着排，前六个是二十一点的吧凳。</summary>
         [Test] public void EverySeat_HasRoomToGetUp()
@@ -166,6 +167,55 @@ namespace Paws.Tests.App
             }
         }
 
+        // ---- 跳、抽烟 ----
+        void Clear() { hall.Me.Put(new Pose(new Vector3(0, 0, -4.2f), Quaternion.identity)); Run(.3f); Assert.IsNull(hall.Near, "这里不该有位子"); }
+        /// <summary>跟前没有位子，空格就是跳：跳得起来、落得下来、在空中不能再跳，快落地时按的那一下算数。</summary>
+        [Test] public void Space_Jumps_WhereNoSeat()
+        {
+            Enter(); Clear(); var at = hall.Me.At; float eye = hall.Camera.transform.position.y, top = 0, air = 0; var feet = hall.Body.Root.GetComponentsInChildren<Transform>().Where(t => t.name == "Foot").ToArray(); var steps = hall.Body.Root.GetComponent<StepSounds>(); void Watch() { top = Mathf.Max(top, hall.Me.At.y); if (!hall.Me.Grounded) air += Dt; foreach (var x in feet) Assert.Greater(x.position.y, .035f, "脚陷到地下"); }
+            hall.Step(Space, false, Dt); hall.Look(); Watch(); Assert.IsFalse(hall.Me.Grounded); Run(.2f, default, Watch); Assert.Greater(hall.Camera.transform.position.y, eye + .25f, "眼睛跟着上去"); Assert.Greater(hall.Me.Spot.High, .25f); hall.Step(Space, false, Dt); Watch(); Run(1, default, Watch);
+            Assert.AreEqual(WalkMetrics.JumpHigh, top, .02f, "在空中又跳了一次"); Assert.That(air, Is.InRange(.45f, .65f)); Assert.IsTrue(hall.Me.Grounded); Assert.AreEqual(at, hall.Me.At); Assert.AreEqual(1, hall.Body.Landings); Assert.AreEqual(1, steps.Thuds); Assert.AreEqual(eye, hall.Camera.transform.position.y, .01f); Assert.Less(Mathf.Abs(hall.Body.Dip), .003f);
+            hall.Step(Space, false, Dt); for (int i = 0; i < 9 || i < 60 && hall.Me.At.y > .24f; i++) hall.Step(default, false, Dt); Assert.IsFalse(hall.Me.Grounded); hall.Step(Space, false, Dt); Run(.35f); Assert.IsFalse(hall.Me.Grounded, "快落地时按的空格，落地就该再跳"); Run(1); Assert.AreEqual(3, hall.Body.Landings);
+        }
+        /// <summary>一边跑一边乱跳，也穿不过墙和家具；从椅子上按空格是站起来，不会弹起来。</summary>
+        [Test] public void Jumping_NeverThroughWalls_AndNotFromChairs()
+        {
+            var map = Place().Map; var me = new HallWalk(); me.Put(empty.Spawn(0)); var r = new System.Random(8); var none = new Vector3[0]; int jumps = 0; for (int i = 0; i < 9000; i++) { bool hop = r.Next(12) == 0; if (hop && me.Grounded) jumps++; me.Step(new HallInput { Move = Vector2.up, Run = true, Space = hop, Look = new Vector2((float)(r.NextDouble() - .47) * 90, 0) }, map, none, 1 / 60f); Assert.GreaterOrEqual(map.Room(me.At), R - .02f, me.At.ToString()); Assert.That(me.At.y, Is.InRange(0, WalkMetrics.JumpHigh + .01f)); } Assert.Greater(jumps, 50);
+            Enter(); var s = Beside(hall.View.Seats.First(x => x.Game == "")); hall.Step(Space, false, Dt); Run(1); Assert.AreSame(s, hall.Me.Seat); hall.Step(Space, false, Dt); float top = 0; Run(1, default, () => top = Mathf.Max(top, hall.Me.At.y)); Assert.IsNull(hall.Me.Seat); Assert.AreEqual(0, top); Assert.AreEqual(0, hall.Body.Landings);
+        }
+        GameObject Stick => hall.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Cigarette")?.gameObject;
+        /// <summary>按 Q 点一支，一口一口抽；走着、坐着、换衣服都不灭；再按一次就收起来。</summary>
+        [Test] public void Q_Smokes_UntilPressedAgain()
+        {
+            Enter(); Clear(); var q = new HallInput { Smoke = true }; Run(1); Assert.IsNull(Stick, "没抽过就不该有烟"); hall.Step(q, false, Dt); Run(3); Assert.IsTrue(hall.Me.Spot.Smoke); Assert.IsTrue(hall.Smoke.Out); Assert.IsTrue(Stick.activeSelf); Assert.AreEqual(1, hall.Body.Smoke.Puffs); Assert.Greater(hall.Smoke.Live, 0, "吐出来的烟"); Run(11, new HallInput { Move = new Vector2(.4f, 0) }); Assert.That(hall.Body.Smoke.Puffs, Is.InRange(3, 4));
+            Beside(hall.View.Seats.First(x => x.Game == "")); hall.Step(Space, false, Dt); Run(1.5f); Assert.IsNotNull(hall.Me.Seat); Assert.IsTrue(hall.Smoke.Out, "坐着也能抽"); rooms.ChangeProfile("团子", "panda", new AnimalLook { Hat = "crown" }); Run(1.2f); Assert.IsTrue(hall.Smoke.Out, "换了打扮，烟还在"); Assert.AreEqual(1, hall.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Cigarette"), "换下来的那支要收干净");
+            hall.Step(q, false, Dt); Run(3); Assert.IsFalse(hall.Me.Spot.Smoke); Assert.IsFalse(hall.Smoke.Out); Assert.IsFalse(Stick.activeSelf); Run(2); Assert.AreEqual(0, hall.Smoke.Live); hall.Step(q, false, Dt); hall.Step(q, false, Dt); Run(1); Assert.IsFalse(hall.Smoke.Out, "刚按就反悔，不会拿着一支");
+        }
+        /// <summary>每只动物嘴长得不一样，头还会转：吸的时候烟嘴都要碰着嘴，烟头朝外，手不会从脸里穿过去。</summary>
+        [Test] public void EveryAnimal_CigaretteMeetsTheMouth([ValueSource(nameof(Ids))] string id)
+        {
+            PawsBootstrap.Register(); foreach (bool sits in new[] { false, true }) foreach (float yaw in new[] { -60f, 0, 60 })
+            {
+                var w = PawsFactories.Walkers.Create(id, null); try
+                {
+                    if (sits) w.Seat = new HallSeat(); w.Put(Vector3.zero, 0); w.Smoking = true; float near = 9, off = 0; for (float t = 0; t < 1.7f; t += 1 / 60f) { w.Step(Vector3.zero, yaw, 0, 1 / 60f); var s = w.Smoke; if (s.Heat < .9f) continue; near = Mathf.Min(near, (s.At.position - s.At.rotation * Vector3.forward * HandsTuning.CigHold - w.Rig.Anchor(RigAnchor.Mouth).position).magnitude); off = Vector3.Angle(s.At.rotation * Vector3.forward, s.Way); }
+                    Assert.Less(near, .03f, id + (sits ? " 坐着" : " 站着") + "头转 " + yaw + " 度时烟没碰到嘴"); Assert.Less(off, 40, id + " 烟头歪到一边去了");
+                }
+                finally { Object.DestroyImmediate(w.Root.gameObject); }
+            }
+        }
+        /// <summary>朋友那边：一秒只来十几次消息，早一点晚一点，看上去照样是跳了一下；手里的烟也看得到。</summary>
+        [Test] public void Others_SeeMeJumpAndSmoke()
+        {
+            PawsBootstrap.Register(); var root = new GameObject("Folk"); try
+            {
+                var f = new HallFolk(new SeatPlayer { Peer = 4, Seat = 1, AnimalId = "cat", Name = "猫" }); var r = new System.Random(3); const float d = 1f / 60, from = 2.03f; WalkSpot At(float t) { float u = t - from; return new WalkSpot(0, 0, 90, 0, 0, u < 0 ? 0 : Mathf.Max(0, WalkMetrics.JumpSpeed * u - .5f * WalkMetrics.Gravity * u * u), t > 3); }
+                f.Hear(At(0), 1, 0); double stamp = 1; float next = 1.9f, top = 0, most = 0, last = 0; for (float now = 0; now < 7; now += d) { if (now >= next) { f.Hear(At(next), ++stamp, now); next += 1 / 15f + (float)(r.NextDouble() - .5) * .04f; } f.Step(root.transform, now, d); top = Mathf.Max(top, f.At.y); most = Mathf.Max(most, Mathf.Abs(f.At.y - last)); last = f.At.y; if (now < 3) Assert.IsFalse(f.Walker.Smoke.Out); }
+                Assert.That(top, Is.InRange(.35f, .43f)); Assert.Less(most, WalkMetrics.JumpSpeed * d * 1.9f, "上下一顿一顿的"); Assert.AreEqual(0, f.At.y); Assert.AreEqual(1, f.Walker.Landings); Assert.IsTrue(f.Walker.Smoke.Out); Assert.GreaterOrEqual(f.Walker.Smoke.Puffs, 1); Assert.IsTrue(root.GetComponentsInChildren<Transform>().Any(t => t.name == "Cigarette")); f.Remove(); Assert.AreEqual(0, root.transform.childCount, "人走了，烟也要收干净");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         // ---- 二十一点 ----
         TwentyTable T => rooms.Twenty; int Peer => rooms.Room.Me.Peer; HallSeat Stool(int c) => hall.View.Seats.First(s => s.Game == GameCatalog.Blackjack && s.Chair == c);
         void SitAt(int chair) { Beside(Stool(chair)); Assert.AreSame(Stool(chair), hall.Near); Assert.AreEqual("坐下玩二十一点", hall.Hud.SitSaid); hall.Step(Space, false, Dt); Run(.8f); Assert.AreEqual(chair, T.ChairOf(Peer)); Assert.AreSame(Stool(chair), hall.Me.Seat); }
@@ -184,8 +234,8 @@ namespace Paws.Tests.App
         {
             Enter(); SitAt(2); var me = rooms.Room.Me; var ui = hall.Table; Assert.IsTrue(ui.Open); Assert.AreEqual("9,500", ui.Money, "先替你摆好 500"); Assert.AreEqual(1, hall.Desk.PilesOut); Assert.IsTrue(ui.Press('C')); Run(.1f); Assert.AreEqual(0, T.Of(Peer).Bet); StringAssert.DoesNotContain("E", ui.Keys, "一个都没押，不能按好了"); Assert.IsFalse(ui.Press('E'));
             Assert.IsTrue(ui.Press('3')); Assert.IsTrue(ui.Press('2')); Assert.IsTrue(ui.Press('1')); Run(.1f); Assert.AreEqual(1600, T.Of(Peer).Bet, "连着点，一个都不漏"); Assert.AreEqual("8,400", ui.Money); Assert.IsTrue(ui.Press('V')); Run(.1f); Assert.AreEqual(10000, T.Of(Peer).Bet); Assert.IsTrue(ui.Press('C')); Run(.1f); Assert.IsTrue(ui.Press('3')); Run(.1f); Assert.AreEqual("elephant", hall.Desk.Dealer.Rig.AnimalId);
-            int hands = 0; var was = T.Phase; ByButtons(() => { if (T.Phase == TwentyPhase.Pay && was != TwentyPhase.Pay) hands++; was = T.Phase; return T.Phase == TwentyPhase.Report; }); Run(.2f); Assert.AreEqual(TwentyTable.Hands, hands); Assert.IsTrue(ui.Ranking); Assert.AreEqual(Chips.Start + T.Of(Peer).Net, me.Worth); Assert.AreEqual("EQ", new string(ui.Keys.OrderBy(c => c).ToArray()));
-            Run(2.5f); Assert.AreEqual((0, 0, 0), (hall.Desk.CardsOut, hall.Desk.PilesOut, hall.Desk.Leaving), "桌上收干净"); Assert.IsTrue(ui.Press('E')); Run(.3f); Assert.AreEqual(TwentyPhase.Bets, T.Phase); Assert.IsFalse(ui.Ranking); hall.Step(Space, false, Dt); Run(1); Assert.IsNull(hall.Me.Seat); Assert.Less(T.ChairOf(Peer), 0); Assert.AreEqual(TwentyPhase.Idle, T.Phase); Assert.IsFalse(ui.Open); Assert.GreaterOrEqual(hall.View.Map.Room(hall.Me.At), R - .01f); Assert.AreEqual(Chips.Say(me.Chips), ui.Money.Replace("欠酒店 2,000", ""));
+            int hands = 0; var was = T.Phase; ByButtons(() => { if (T.Phase == TwentyPhase.Pay && was != TwentyPhase.Pay) hands++; was = T.Phase; return T.Phase == TwentyPhase.Report; }); Run(.2f); Assert.AreEqual(TwentyTable.Hands, hands); Assert.IsTrue(ui.Ranking); Assert.AreEqual(Chips.Start + T.Of(Peer).Net, me.Worth); Assert.AreEqual("ER", new string(ui.Keys.OrderBy(c => c).ToArray()));
+            Run(2.5f); Assert.AreEqual((0, 0, 0), (hall.Desk.CardsOut, hall.Desk.PilesOut, hall.Desk.Leaving), "桌上收干净"); Assert.IsTrue(ui.Press('E')); Run(.3f); Assert.AreEqual(TwentyPhase.Bets, T.Phase); Assert.IsFalse(ui.Ranking); hall.Step(new HallInput { Smoke = true }, false, Dt); Run(3); Assert.IsTrue(hall.Smoke.Out, "在牌桌边也能抽"); Assert.GreaterOrEqual(T.ChairOf(Peer), 0, "按 Q 不会下桌"); hall.Step(new HallInput { Smoke = true }, false, Dt); Assert.AreEqual(TwentyPhase.Bets, T.Phase); hall.Step(Space, false, Dt); Run(1); Assert.IsNull(hall.Me.Seat); Assert.Less(T.ChairOf(Peer), 0); Assert.AreEqual(TwentyPhase.Idle, T.Phase); Assert.IsFalse(ui.Open); Assert.GreaterOrEqual(hall.View.Map.Room(hall.Me.At), R - .01f); Assert.AreEqual(Chips.Say(me.Chips), ui.Money.Replace("欠酒店 2,000", ""));
         }
         /// <summary>打到一半起身：那手自动停在那里打完，打完位子空出来；这期间不能换坐别的凳子，坐回原来那张可以。</summary>
         [Test] public void Twenty_LeaveMidHand_FinishesForMe()

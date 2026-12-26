@@ -133,6 +133,7 @@ namespace Paws.Core
 
         // ---- 接进来的小游戏：虚拟玩家和补位的电脑一样，由规则里的 Think 替他们想 ----
         PartyHost party; int dealt = -1; public PartyState Party { get; private set; } public event Action PartyMoved; public PartyHost PartyHost => party;
+        public bool PartyOpen => party != null;
         public void PartyReady() { if (party != null && Room?.Me != null) { party.Arrive(Room.Me.Peer); Deal(); } }
         public void PlayParty(int act, int n = 0) { if (party != null && Room?.Me != null) { party.Do(Room.Me.Peer, act, n); Deal(); } }
         public void CloseParty() { if (party != null) { party.Close(); Deal(); } }

@@ -81,7 +81,25 @@ namespace Paws.App
                 Tell("seen_" + who + "_" + host, ""); yield return Until("两边都看完", () => Told("seen_" + who + "_" + !host) != null, 20);
             }
             for (int i = 0; i < 60; i++) { var d = Pal.At - H.Me.At; float off = Mathf.DeltaAngle(H.Me.Yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(Mathf.Clamp(off * 3, -60, 60), 0) }); yield return null; yield return null; }
-            FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20);
+            FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20); yield return HopAndSmoke();
+        }
+
+        /// <summary>面对面站着：一个人按空格跳、按 Q 抽烟，另一个人都看得到。轮流来。</summary>
+        IEnumerator HopAndSmoke()
+        {
+            foreach (bool who in new[] { true, false })
+            {
+                if (who == host)
+                {
+                    yield return Until("对方在看我跳", () => Told("look_" + who) != null, 20); Expect("跟前没有位子", H.Near == null); int n = H.Body.Landings; yield return Tap(Key.Space); yield return Until("跳起来，落了地", () => H.Body.Landings == n + 1 && H.Me.Grounded, 3); yield return Tap(Key.Q); yield return Until("自己手里有烟", () => H.Smoke.Out, 3); yield return Until("对方看到我抽了一口", () => Told("smoked_" + who) != null, 15); yield return Tap(Key.Q); yield return Until("烟收起来了", () => !H.Smoke.Out, 4);
+                }
+                else
+                {
+                    float high = 0; int n = Pal.Walker.Landings; /* 截图会卡住几帧，要等他过了最高点再截，不然量到的偏矮 */ bool shot = false; Tell("look_" + who, ""); for (float t = 0; Pal.Walker.Landings == n && t < 12; t += Time.unscaledDeltaTime) { high = Mathf.Max(high, Pal.At.y); if (!shot && high > .3f && Pal.At.y < high - .01f) { shot = true; yield return Shot("他跳起来了"); } yield return null; } Expect("看到他跳了 " + (high * 100).ToString("0") + " 厘米，落了地", high > .36f && high < .44f && Pal.Walker.Landings == n + 1);
+                    int puffs = Pal.Walker.Smoke.Puffs; yield return Until("看到他手里有烟", () => Pal.Walker.Smoke.Out, 6); yield return Until("看到他吐了一口", () => Pal.Walker.Smoke.Puffs > puffs, 6); yield return Wait(.35f); yield return Shot("他在抽烟"); Tell("smoked_" + who, ""); yield return Until("看到他把烟收起来", () => !Pal.Walker.Smoke.Out, 8);
+                }
+                Tell("hopped_" + who + "_" + host, ""); yield return Until("两边都看完了", () => Told("hopped_" + who + "_" + !host) != null, 20);
+            }
         }
 
         /// <summary>二十一点：两个人各挑一张吧凳按空格坐下，用按键打一手。两边看到的牌、注和筹码要一模一样。</summary>

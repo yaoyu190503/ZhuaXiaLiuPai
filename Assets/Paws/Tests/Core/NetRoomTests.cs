@@ -30,6 +30,15 @@ namespace Paws.Tests.Core
             Assert.IsTrue(g.MoveTo(3).Ok); Assert.IsTrue(Until(() => h.Room.At(3) != null && g.Room.At(3) != null)); Assert.AreEqual("阿珍", h.Room.At(3).Name); Assert.IsTrue(g.ChangeProfile("小满", "cat").Ok); Assert.IsTrue(Until(() => h.Room.At(3).Name == "小满" && h.Room.At(3).AnimalId == "cat"));
             Assert.AreEqual(RoomError.WrongPhase, g.Hold().Error); Assert.AreEqual(RoomError.SeatTaken, g.MoveTo(0).Error); Assert.AreEqual(RoomError.NotHost, g.Kick(0).Error);
         }
+        /// <summary>画面越流畅，一帧挪得越少。慢慢转头、跳到最高点附近，每帧差不到一厘米，朋友那边也得一直收得到，不能一顿一顿。</summary>
+        [Test] public void Walk_TinyStepsEveryFrame_StillReachFriends([Values(0, 1, 2)] int what)
+        {
+            var h = Host(); var g = Friend(h); float v = 0; double t = 0, seen = 0, gap = 0, last = 0; int news = 0; WalkSpot At() => what == 0 ? new WalkSpot(1 + v * .001f, 0, 0) : what == 1 ? new WalkSpot(0, 0, v * .02f) : new WalkSpot(0, 0, 0, 0, 0, v * .0006f);
+            bool Go(double sec, Func<bool> done) => Until(() => { h.Walk(At()); return done(); }, sec); Assert.IsTrue(Go(2, () => g.Where(0, out _, out _))); double start = last = NetPipe.Clock, end = start + 1;
+            Go(2, () => { v = (float)(NetPipe.Clock - start) * 600; if (g.Where(0, out _, out t) && t != seen) { seen = t; news++; gap = Math.Max(gap, t - last); last = t; } return NetPipe.Clock > end; }); Assert.That(news, Is.InRange(9, 18)); Assert.Less(gap, .2, "中间断了一截");
+        }
+        /// <summary>落了地要马上说，不然朋友看到他脚离地悬着。</summary>
+        [Test] public void Walk_LandingCountsAsMoving() { Assert.IsFalse(new WalkSpot(0, 0, 0, 0, 0, .006f).Same(new WalkSpot(0, 0, 0))); Assert.IsTrue(new WalkSpot(0, 0, 0, 0, 0, .2f).Same(new WalkSpot(0, 0, 0, 0, 0, .206f))); }
         [Test] public void TypedAddress_WorksToo() { var h = Host(); var g = New(); Assert.IsTrue(Enter(g, "127.0.0.1:" + h.Port).Ok); }
         [Test] public void TwoPeopleStart_ComputersFillIn_NobodySeesOthersCards()
         {
@@ -106,13 +115,13 @@ namespace Paws.Tests.Core
             var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer, B = b.Room.Me.Peer; Assert.AreNotEqual(A, B); Assert.AreNotEqual(0, A); Assert.IsFalse(h.Where(A, out _, out _), "还没走进大堂");
             var at = new Dictionary<NetRoomService, WalkSpot> { [h] = new WalkSpot(1.25f, -2.5f, 170, 12), [a] = new WalkSpot(-3.75f, 4, -170, -30, 9), [b] = new WalkSpot(0, 0, 0) }; bool See(NetRoomService who, NetRoomService whom, int peer) => who.Where(peer, out var s, out _) && s.Same(at[whom]);
             bool Walk(Func<bool> done, double sec = 3) => Until(() => { foreach (var k in at) k.Key.Walk(k.Value); return done(); }, sec);
-            Assert.IsTrue(Walk(() => See(h, a, A) && See(h, b, B) && See(a, h, 0) && See(a, b, B) && See(b, h, 0) && See(b, a, A))); at[a] = new WalkSpot(-3, 3.5f, 90, 5); Assert.IsTrue(Walk(() => See(h, a, A) && See(b, a, A), .6), "一挪动，不到半秒大家就看到");
+            Assert.IsTrue(Walk(() => See(h, a, A) && See(h, b, B) && See(a, h, 0) && See(a, b, B) && See(b, h, 0) && See(b, a, A))); at[a] = new WalkSpot(-3, 3.5f, 90, 5, 0, .31f, true); Assert.IsTrue(Walk(() => See(h, a, A) && See(b, a, A), .6), "一挪动，不到半秒大家就看到");
             double t0 = 0, t1 = 0; int news = 0; double end = NetPipe.Clock + 1; Walk(() => { at[a] = new WalkSpot(at[a].X + .002f, at[a].Z, at[a].Yaw + 1); if (b.Where(A, out _, out t1) && t1 != t0) { news++; t0 = t1; } return NetPipe.Clock > end; }, 2); Assert.That(news, Is.InRange(9, 17), "一秒十来次就够，不多发");
             at.Remove(b); Assert.IsTrue(Walk(() => !h.Where(B, out _, out _) && !a.Where(B, out _, out _), NetRoomService.WalkGone * 2 + 1.5), "不再说自己在哪，过几秒就看不到了"); a.Leave(); at.Remove(a); Assert.IsTrue(Walk(() => !h.Where(A, out _, out _) && h.Room.Players.Count == 2));
         }
-        [Test] public void WalkSpot_FitsInEightBytes()
+        [Test] public void WalkSpot_FitsInNineBytes()
         {
-            foreach (var s in new[] { new WalkSpot(7.99f, -5.99f, 179.9f, 70, 25), new WalkSpot(-.01f, .01f, -540, -72), new WalkSpot(1e9f, -1e9f, 1e6f, 1e9f) }) { var w = new WireWriter().Spot(s); Assert.AreEqual(8, w.Count); var r = new WireReader(w.ToArray()).Spot(); if (Math.Abs(s.X) < 100) Assert.IsTrue(r.Same(s), $"{r.X} {r.Z} {r.Yaw} {r.Pitch}"); Assert.That(Math.Abs(r.X), Is.LessThan(301)); }
+            foreach (var s in new[] { new WalkSpot(7.99f, -5.99f, 179.9f, 70, 25), new WalkSpot(1, 2, 3, 4, 0, .42f, true), new WalkSpot(1, 2, 3, 4, 7, 0, true), new WalkSpot(1, 2, 3, 4, 0, .07f), new WalkSpot(-.01f, .01f, -540, -72), new WalkSpot(1e9f, -1e9f, 1e6f, 1e9f, 0, 1e6f), new WalkSpot(1e9f, 0, 0, 0, 0, -1e6f) }) { var w = new WireWriter().Spot(s); Assert.AreEqual(9, w.Count); var r = new WireReader(w.ToArray()).Spot(); if (Math.Abs(s.X) < 100) Assert.IsTrue(r.Same(s), $"{r.X} {r.Z} {r.Yaw} {r.Pitch}"); Assert.That(Math.Abs(r.X), Is.LessThan(301)); Assert.That(r.High, Is.InRange(0, 1.28f)); }
         }
         [Test] public void Full_Started_AndWrongCodes()
         {

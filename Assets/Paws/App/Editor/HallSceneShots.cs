@@ -38,6 +38,17 @@ namespace Paws.App.Editor
         [PawsShot("hallui_e_call")] static Camera E2() => Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Rooms.Call(GameCatalog.Paws, "terrace", 6, true), .9f);
         [PawsShot("hallui_e_shop")] static Camera E3() => Make(0, new Vector3(5.2f, 0, 2.75f), 90, 0, "fox", a => a.Use(HallDo.Shop, ""));
         [PawsShot("hallui_e_menu")] static Camera E4() => Make(2, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new HallMenuPage()));
+        static Camera Smoking(Camera c, float wait) { hall.Step(new HallInput { Smoke = true }, false, Dt); Run(wait); return c; }
+        [PawsShot("hallui_f_smoke_mouth")] static Camera S1() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0), 1.4f);
+        [PawsShot("hallui_f_smoke_blow")] static Camera S2() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0), 2.8f);
+        [PawsShot("hallui_f_smoke_down")] static Camera S3() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0, 38), 3.4f);
+        [PawsShot("hallui_f_smoke_mirror")] static Camera S4() => Smoking(Make(0, new Vector3(-3.95f, 0, -4.2f), 180, 3), 2.7f);
+        [PawsShot("hallui_f_jump_mirror")] static Camera S5() { Make(0, new Vector3(-3.95f, 0, -3.9f), 180, 3); hall.Step(new HallInput { Space = true }, false, Dt); Run(.27f); return hall.Camera; }
+        /// <summary>朋友在我面前抽烟、跳。</summary>
+        [PawsShot("hallui_f_friends")] static Camera S6()
+        {
+            Make(0, new Vector3(0, 0, -4.7f), 0); (string Id, float X, float Z, float Yaw, bool Smoke, float High)[] all = { ("cat", -.95f, -2.5f, 150, true, 0), ("bear", -.05f, -2.1f, 185, false, .4f), ("panda", .85f, -2.6f, 215, true, 0) }; foreach (var a in all) { var w = PawsFactories.Walkers.Create(a.Id, hall.transform); w.Put(new Vector3(a.X, 0, a.Z), a.Yaw); w.Smoking = a.Smoke; var s = new HallSmoke(hall.transform, w, false); float hold = a.X < 0 ? 2.75f : 1.5f; for (float t = 0; t < hold; t += Dt) { float up = a.High > 0 ? Mathf.Max(0, a.High * Mathf.Sin((t - hold + .26f) * 6)) : 0; w.Step(new Vector3(a.X, t > hold - .26f ? up : 0, a.Z), a.Yaw, 0, Dt); s.Step(Dt); } } Run(Dt); return hall.Camera;
+        }
         /// <summary>放在说明里的图：不带角上的小条和消息。</summary>
         internal static Camera Poster(Camera c, bool hud = false) { app.TopLayer.gameObject.SetActive(false); hall.Hud.Canvas.enabled = hud; hall.Voice.gameObject.SetActive(false); return c; }
         [PawsShot("poster_hall")] static Camera P1() => Poster(Make(4, new Vector3(-.5f, 0, -4.9f), 4, 0, "fox", null, 3.2f));
