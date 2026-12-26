@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Paws.Core;
 using Paws.Flow;
+using Paws.Shared;
 
 namespace Paws.Tests.Flow
 {
@@ -28,11 +29,14 @@ namespace Paws.Tests.Flow
 
         [Test] public void WholeRound_FromSplashToPlayAgain()
         {
-            At<SplashPage>(); FirstRun("小🦊狐"); Click("Btn_开一局"); Click("Seats5"); Click("Go"); Run(1); At<LobbyPage>(); Assert.AreEqual(5, app.Rooms.Room.SeatCount);
-            Run(40); Click("Start"); Run(3.3f); Assert.AreEqual(PawsScenes.Table, scenes.Last()); Assert.AreEqual(5, TableSession.Current.Players.Count); Assert.AreEqual("小🦊狐", TableSession.Current.Players[TableSession.Current.LocalSeat].Name); Assert.AreEqual("otter", TableSession.Current.Players[TableSession.Current.LocalSeat].AnimalId);
+            At<SplashPage>(); FirstRun("小🦊狐"); Click("Btn_开一局"); Click("Seats5"); Click("Go"); Run(1); InHall(); Assert.AreEqual(6, app.Rooms.Room.SeatCount); app.Use(HallDo.Game, GameCatalog.Paws); At<GamePage>(); Assert.IsTrue(B("Seats5").Chosen, "选过的还记着");
+            Click("Go"); InHall(); Run(1); Assert.AreEqual(PawsScenes.Table, scenes.Last()); Assert.AreEqual(5, TableSession.Current.Players.Count); Assert.AreEqual("小🦊狐", TableSession.Current.Players[TableSession.Current.LocalSeat].Name); Assert.AreEqual("otter", TableSession.Current.Players[TableSession.Current.LocalSeat].AnimalId);
             bool blocked = false; app.AttachTable(() => new TableResult { Played = 3 }, b => blocked = b); Assert.IsNull(app.Page); app.Escape(); At<TableMenuPage>(); Assert.IsTrue(blocked); app.Escape(); Assert.IsFalse(blocked); Assert.IsNull(app.Page);
-            app.Escape(); Click("End"); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); app.BootReady(); At<ResultPage>(); Click("Btn_再来一局"); At<LobbyPage>(); Assert.IsTrue(app.Rooms.Room.Players.All(p => !p.Ready));
+            app.Escape(); Click("End"); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); app.BootReady(); At<ResultPage>(); Click("Again"); InHall(); Assert.AreEqual(RoomPhase.Lobby, app.Rooms.Room.Phase);
         }
+        PawsButton B(string n) => app.PageLayer.GetComponentsInChildren<PawsButton>(true).First(b => b.name == n);
+        /// <summary>正要进大堂的话，当作场景载入好了；然后确认人在大堂里、没有页面挡着。</summary>
+        void InHall() { if (!app.AtHall) { Assert.AreEqual(PawsScenes.Hall, scenes.Last()); Assert.IsTrue(app.HallWanted); app.AttachHall(); } Assert.IsTrue(app.AtHall && app.Walking); Assert.IsNull(app.Page); }
 
         [Test] public void Relaunch_SkipsNameAndAnimal() { FirstRun("阿珍"); Open(); Assert.AreEqual("阿珍", app.Me.Name); Assert.AreEqual("otter", app.Me.AnimalId); Click("Btn_进店"); At<MenuPage>(); }
         [Test] public void EmptyName_BecomesDefault_BadNameStays() { Click("Btn_进店"); Type("猫"); Click("Next"); At<NamePage>(); Type("  "); Click("Next"); At<RolePage>(); Assert.AreEqual(Nickname.Default, app.Me.Name); }
@@ -43,7 +47,7 @@ namespace Paws.Tests.Flow
             FirstRun("阿珍"); Dress(); Click("hat_2"); Click("earring_1"); Click("glasses_1"); Click("neck_1"); Click("trim_3"); Click("Tab2"); Click("outfit_5"); Click("cloth_4"); Click("Tab3"); Click("fur_12"); Click("light_1");
             Click("Tab1"); foreach (var s in app.PageLayer.GetComponentsInChildren<Slider>()) s.value = s.maxValue; Click("ears_same"); string key = Wearing.Key; Assert.AreEqual(1.25f, Wearing.Eyes, .001f); Assert.AreEqual(1.4f, Wearing.Nose, .001f); Assert.AreEqual(1, Wearing.Ears); Dressed();
             Assert.AreEqual("fedora", app.Me.Look.Hat); Assert.AreEqual("vest", app.Me.Look.Outfit); Assert.AreEqual(LookCatalog.FurColors[11].Id, app.Me.Look.Fur); Open(); Assert.AreEqual(key, app.Me.Look.Key, "重开以后打扮还在"); Click("Btn_进店");
-            Click("Btn_开一局"); Click("Seats4"); Click("Solo"); Assert.AreEqual(key, TableSession.Current.Players[0].Look.Key); Assert.IsTrue(TableSession.Current.Players.Skip(1).All(p => p.Look.Plain)); app.Show(new CreatePage()); Click("Go"); Run(1); At<LobbyPage>(); Assert.AreEqual(key, app.Rooms.Room.Me.Look.Key);
+            Click("Btn_开一局"); Click("Seats4"); Click("Solo"); Assert.AreEqual(key, TableSession.Current.Players[0].Look.Key); Assert.IsTrue(TableSession.Current.Players.Skip(1).All(p => p.Look.Plain)); app.Show(new CreatePage()); Click("Go"); Run(1); InHall(); Assert.AreEqual(key, app.Rooms.Room.Me.Look.Key);
         }
         [Test] public void Makeover_ResetShuffleAndBack()
         {
@@ -125,7 +129,25 @@ namespace Paws.Tests.Flow
             foreach (string b in new[] { "Btn_开一局", "Btn_输入房间码", "Btn_个人资料", "Btn_设置" }) { Click(b); Assert.IsNotInstanceOf<MenuPage>(app.Page); Click("Back"); At<MenuPage>(); }
         }
 
-        [Test] public void EditProfileInLobby_AppliesToSeat() { FirstRun("阿珍"); Click("Btn_开一局"); Click("Go"); Run(1); app.Rooms.SetReady(true); Click("Btn_改资料"); Assert.IsFalse(app.Rooms.Room.Me.Ready); Type("老周头"); Click("Save"); At<LobbyPage>(); Assert.AreEqual("老周头", app.Rooms.Room.Me.Name); }
+        void Hall() { FirstRun("阿珍"); Click("Btn_进大堂"); Run(.6f); InHall(); }
+        [Test] public void Mirror_ChangesProfile_AppliesToRoom() { Hall(); app.Use(HallDo.Mirror, ""); At<ProfilePage>(); Assert.IsFalse(app.Walking); Type("老周头"); Click("Save"); InHall(); Assert.AreEqual("老周头", app.Rooms.Room.Me.Name); }
+        /// <summary>大堂里走到每一处按 E：打开的是对的那一页，关掉都回到大堂。</summary>
+        [Test] public void Hall_EverySpotOpens_AndComesBack()
+        {
+            Hall(); foreach (var g in GameCatalog.All) { app.Use(HallDo.Game, g.Id); At<GamePage>(); Assert.IsTrue(B("Game_" + g.Id).Chosen, g.Id); Assert.AreEqual(g.Ready, app.Reachable().Any(b => b.name == "Go"), "没做好的不能开"); app.Escape(); InHall(); }
+            foreach (var p in PlaceCatalog.All) { app.Use(HallDo.Place, p.Id); At<GamePage>(); Assert.IsTrue(B("Place_" + p.Id).Chosen); app.Escape(); InHall(); }
+            app.Use(HallDo.Desk, ""); At<DeskPage>(); Click("Games"); At<GamePage>(); app.Escape(); InHall(); foreach (var d in new[] { HallDo.Shop, HallDo.Chips }) { app.Use(d, ""); Assert.IsTrue(app.DialogOpen); Assert.IsFalse(app.Walking); Click("Btn_知道了"); InHall(); }
+            app.Escape(); At<HallMenuPage>(); foreach (string b in new[] { "Games", "Desk", "Guide", "Btn_设置" }) { Click(b); Assert.IsNotInstanceOf<HallMenuPage>(app.Page); app.Escape(); if (app.Page == null) app.Escape(); At<HallMenuPage>(); } Click("Stay"); InHall();
+            app.Use(HallDo.Leave, ""); Click("Btn_留下"); InHall(); app.Use(HallDo.Leave, ""); Click("Btn_离开"); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); Assert.IsNull(app.Rooms.Room); Assert.IsFalse(app.AtHall); app.BootReady(); At<MenuPage>();
+        }
+        /// <summary>有人叫大家坐下：横幅出来，写着玩什么、在哪里；喊等一下就收起来；数完换到牌桌。还在载入大堂时就开局了，大堂不用再搭。</summary>
+        [Test] public void Hall_Call_Banner_Hold()
+        {
+            Hall(); Run(4); Assert.Greater(app.Rooms.Room.Players.Count, 1); GameObject Banner() => app.TopLayer.Find("CallBanner").gameObject; Assert.IsFalse(Banner().activeSelf); app.Show(new GamePage()); Click("Place_train"); Click("Go"); InHall(); Run(.2f); Assert.IsTrue(Banner().activeSelf); var says = Banner().GetComponentsInChildren<Text>().Select(t => t.text).ToList(); CollectionAssert.Contains(says, "5"); Assert.IsTrue(says.Any(t => t.Contains("爪下留牌") && t.Contains("夜行列车"))); CollectionAssert.Contains(says, "你叫大家坐下");
+            app.Hold(); Run(.2f); Assert.IsFalse(Banner().activeSelf); Run(6); Assert.IsTrue(app.AtHall); app.EnterHall(); app.Rooms.Call(GameCatalog.Paws, "train", 6, true); Run(5.3f); Assert.AreEqual(PawsScenes.Table, scenes.Last()); Assert.IsFalse(app.HallWanted); Assert.IsFalse(app.AtHall); Assert.IsFalse(Banner().activeSelf);
+        }
+        /// <summary>大堂里能换语言，牌桌上不能。</summary>
+        [Test] public void Hall_LanguageCanChange() { Hall(); app.Show(new SettingsPage(app.Home)); app.SetLanguage("en"); Assert.AreEqual("en", Lang.Now); Assert.IsTrue(app.AtHall); app.SetLanguage("zh"); }
 
         [TestCase("")] [TestCase("{ 坏掉")] [TestCase("\0\0\0\0")] [TestCase("[1,2]")]
         public void BrokenSave_RestoresDefaults_AndSaysSo(string junk)
@@ -179,12 +201,12 @@ namespace Paws.Tests.Flow
             Open(); Click("Btn_进店"); Click("Btn_开一局"); Assert.AreEqual(5, GameSettings.Current.Seats); Assert.AreEqual("terrace", GameSettings.Current.Place); var lit = app.Reachable().OfType<PawsButton>().Where(b => b.Chosen).Select(b => b.name).ToList(); CollectionAssert.IsSubsetOf(new[] { "Seats5", "Place_terrace" }, lit);
             Click("Place_random"); var seen = new HashSet<string>(); for (int i = 0; i < 60; i++) { app.Practice(4); seen.Add(TableSession.Current.Place); } CollectionAssert.AreEquivalent(PlaceCatalog.All.Select(p => p.Id), seen, "随机的每一处都抽得到，不会留着“随机”");
         }
-        /// <summary>候场里的“电脑补位”：开着时一个人就能开，关着时要 4 个真人。房主不用点准备。</summary>
-        [Test] public void Lobby_BotsAndPlace()
+        /// <summary>选游戏页的“电脑补位”：开着时一个人就能开，关着时要 4 个真人。人多了，小桌子点不了。</summary>
+        [Test] public void Games_BotsSeatsAndPlace()
         {
-            FirstRun("阿珍"); Click("Btn_开一局"); Click("Seats6"); Click("Go"); Run(.6f); At<LobbyPage>(); PawsButton B(string n) => app.PageLayer.GetComponentsInChildren<PawsButton>(true).First(b => b.name == n); Assert.AreEqual(1, app.Rooms.Room.Players.Count); Assert.IsFalse(B("Ready").gameObject.activeSelf, "房主没有准备按钮"); Assert.IsTrue(B("Start").interactable, "一个人也能开");
-            Click("Bots"); Assert.IsFalse(app.Rooms.Room.Bots); Assert.IsFalse(B("Start").interactable); Assert.IsFalse(GameSettings.Current.Bots); Click("Bots"); Assert.IsTrue(B("Start").interactable); for (int i = 0; i < PlaceCatalog.Choices.Count; i++) { string was = app.Rooms.Room.Place; Click("Place"); Assert.AreNotEqual(was, app.Rooms.Room.Place); Assert.AreEqual(app.Rooms.Room.Place, GameSettings.Current.Place); }
-            Click("Place"); Click("Start"); Run(1); var s = TableSession.Current; Assert.AreEqual(6, s.Players.Count, "空位都由电脑坐"); Assert.AreEqual(1, s.Players.Count(p => !p.Bot)); Assert.AreEqual("train", s.Place);
+            Hall(); app.Show(new GamePage()); Assert.AreEqual(1, app.Rooms.Room.Players.Count); Assert.IsTrue(B("Go").interactable, "一个人也能开"); Click("Bots"); Assert.IsFalse(GameSettings.Current.Bots); Assert.IsFalse(B("Go").interactable); Click("Bots"); Assert.IsTrue(B("Go").interactable);
+            foreach (var p in PlaceCatalog.Choices) { Click("Place_" + p.Id); Assert.IsTrue(B("Place_" + p.Id).Chosen); Assert.AreEqual(p.Id, GameSettings.Current.Place); } Click("Seats4"); Assert.IsTrue(B("Seats4").Chosen); Run(12); int n = app.Rooms.Room.Players.Count; Assert.Greater(n, 4); Assert.IsFalse(B("Seats4").interactable, "坐不下了"); Assert.IsTrue(B("Seats" + n).Chosen);
+            Click("Place_train"); Click("Go"); Run(5.3f); var s = TableSession.Current; Assert.AreEqual(n, s.Players.Count); Assert.AreEqual("train", s.Place);
         }
 
         [Test] public void Settings_SurviveRelaunch() { GameSettings.Current.TextSize = 2; GameSettings.Current.Smoke = .25f; GameSettings.Current.Width = 1920; GameSettings.Current.Height = 1080; app.SaveSettings(); GameSettings.Current = new GameSettings(); Open(); Assert.AreEqual(2, GameSettings.Current.TextSize); Assert.AreEqual(.25f, GameSettings.Current.Smoke); Assert.AreEqual(1920, GameSettings.Current.Width); }

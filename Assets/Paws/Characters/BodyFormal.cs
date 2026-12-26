@@ -42,9 +42,9 @@ namespace Paws.Characters
             int row = 0; for (float z = from; z <= to; z += .074f, row++) for (int k = 0; k < 5; k++) Medallion(s, (a, h) => new Vector3(Mathf.Cos(a) * radius(h) * x, Mathf.Sin(a) * radius(h) * y, h), (k + (row & 1) * .5f) * Mathf.PI * 2 / 5, z, radius(z), new Vector3(0, 0, z));
         }
 
-        static void Formal(Shape s, string outfit)
+        static void Formal(Shape s, string outfit, bool standing)
         {
-            if (outfit == "gown") { Gown(s); return; }
+            if (outfit == "gown") { Gown(s, standing); return; }
             const float over = Tailor.ClothLift; s.Paint(Ink.HatPale, p => Tailor.Cloth(outfit, p), Skin);
             if (outfit == "tang") // 唐装：立领，对襟，一字盘扣，满身团花
             {
@@ -88,7 +88,7 @@ namespace Paws.Characters
         }
 
         /// <summary>晚礼裙：抹胸细肩带，腰上一条缎带，亮片从胸口往下越来越稀，裙摆盖住腿。</summary>
-        static void Gown(Shape s)
+        static void Gown(Shape s, bool standing)
         {
             const float over = Tailor.ClothLift; s.Paint(Ink.Apron, Tailor.Gown, Skin).Paint(Ink.Trim, p => p.y < .84f ? -.05f : .0060f - Mathf.Abs(Tailor.GownTop(p) - .0045f - p.y), Ink.Apron).Paint(Ink.Trim, p => .0125f - Mathf.Abs(p.y - .792f + .010f * Mathf.Max(0, p.z) * 6), Ink.Apron);
             s.Raise(Ink.Apron, over).Raise(Ink.Trim, over + .0020f); uint h = 7;
@@ -97,7 +97,7 @@ namespace Paws.Characters
                 float a = i * 2.39996f, t = (i + .5f) / 150, y = Mathf.Lerp(.905f, .640f, Mathf.Pow(t, .80f)); h = h * 1664525 + 1013904223; y += ((h >> 16 & 255) / 255f - .5f) * .012f; var d = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); var at = Torso.Hit(new Vector3(0, y, 0) + d * .5f, -d);
                 if (Tailor.GownTop(at) - at.y < .014f || Mathf.Abs(at.y - .782f) < .024f) continue; var n = Torso.Normal(at); float r = .0024f + .0014f * (h >> 24) / 255f; s.Add(Shape.Ball(i % 3 == 0 ? Ink.Gold : Ink.Pearl, Vector3.zero, new Vector3(r, r, r * .5f), 5, 3).Move(at + n * (over + .0008f), Quaternion.LookRotation(n).eulerAngles));
             }
-            s.Add(Shape.Tube(Ink.Apron, new[] { new Vector3(0, .530f, -.06f), new Vector3(0, .535f, .16f), new Vector3(0, .520f, .36f), new Vector3(0, .33f, .405f), new Vector3(0, .10f, .400f) }, t => Mathf.Lerp(.175f, .205f, t) * Mathf.Sqrt(Mathf.Clamp01(t * 8 + .1f)) * (1 + .02f * Mathf.Sin(t * 30)), 16, 16, .50f, new Vector3(0, .7f, .7f)));
+            if (!standing) s.Add(Shape.Tube(Ink.Apron, new[] { new Vector3(0, .530f, -.06f), new Vector3(0, .535f, .16f), new Vector3(0, .520f, .36f), new Vector3(0, .33f, .405f), new Vector3(0, .10f, .400f) }, t => Mathf.Lerp(.175f, .205f, t) * Mathf.Sqrt(Mathf.Clamp01(t * 8 + .1f)) * (1 + .02f * Mathf.Sin(t * 30)), 16, 16, .50f, new Vector3(0, .7f, .7f)));
         }
 
         /// <summary>一直到手腕的袖子，袖口里露一小截衬衫。</summary>

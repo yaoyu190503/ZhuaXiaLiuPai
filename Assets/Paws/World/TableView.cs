@@ -24,6 +24,14 @@ namespace Paws.World
             var v = new TableView { Root = Prim.Node("Table", parent), look = PlaceStyle.Of(place) }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root, v.look.Ceiling); v.look.Shell(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
         }
 
+        /// <summary>只有桌椅，没有灯和外面的房间。摆在大堂里当样子用。</summary>
+        internal static Transform Bare(Transform parent, Vector3 at, float yaw, int count, string place)
+        {
+            var v = new TableView { Root = Prim.Node("Table", parent, at, Quaternion.Euler(0, yaw, 0)), look = PlaceStyle.Of(place) }; v.BuildTable(); v.BuildCentre(); v.SetSeatCount(count); foreach (var s in v.seats) { var plate = s.Find("NamePlate"); if (plate != null) Object.DestroyImmediate(plate.gameObject); } return v.Root;
+        }
+        /// <summary>单独一把椅子，坐的人朝 +Z。</summary>
+        internal static void Chair(Transform seat, string place, Color cushion) => new TableView { look = PlaceStyle.Of(place) }.BuildChair(seat, cushion);
+
         /// <summary>每次都重新摆，座位下面原来的动物和东西会一起清掉。</summary>
         public void SetSeatCount(int count)
         {

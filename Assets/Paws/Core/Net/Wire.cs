@@ -71,14 +71,17 @@ namespace Paws.Core
             var l = new AnimalLook { Eyes = r.Float(), Nose = r.Float(), Ears = r.Float(), Fur = r.Text(), Light = r.Text(), Cloth = r.Text(), Trim = r.Text(), Hat = r.Text(), Earring = r.Text(), Glasses = r.Text(), Neck = r.Text(), Outfit = r.Text() }; return AnimalLook.Clean(l);   // 别人发来的不认识就拉回认识的范围
         }
 
+        public static WireWriter Spot(this WireWriter w, WalkSpot s) { int Cm(float v, float most) => (int)Math.Round(Math.Max(-most, Math.Min(most, v)) * 100); return w.Short(Cm(s.X, 300)).Short(Cm(s.Z, 300)).Short(Cm(WalkSpot.Turn(s.Yaw), 180)).Byte((int)Math.Round(Math.Max(-90, Math.Min(90, s.Pitch))) + 90); }
+        public static WalkSpot Spot(this WireReader r) { float M() => (short)r.Short() / 100f; float x = M(), z = M(), yaw = M(); return new WalkSpot(x, z, yaw, Math.Min(180, r.Byte()) - 90); }
+
         /// <summary>名字：别人发来的也按自己起名的规矩收拾一遍。</summary>
         public static string Name(this WireReader r) { var c = Nickname.Check(r.Text()); return c.Ok ? c.Name : Nickname.Default; }
         public static string Animal(this WireReader r) => AnimalCatalog.Find(r.Text()).Id;
 
-        public static WireWriter Player(this WireWriter w, SeatPlayer p) => w.Byte(p.Seat).Text(p.Name).Text(p.AnimalId).Byte((p.IsHost ? 1 : 0) | (p.Ready ? 2 : 0) | (p.Bot ? 4 : 0)).Short(p.Peer).Look(p.Look);
+        public static WireWriter Player(this WireWriter w, SeatPlayer p) => w.Byte(p.Seat).Text(p.Name).Text(p.AnimalId).Byte((p.IsHost ? 1 : 0) | (p.Bot ? 4 : 0)).Short(p.Peer).Look(p.Look);
         public static SeatPlayer Player(this WireReader r)
         {
-            var p = new SeatPlayer { Seat = r.Byte(), Name = r.Text(), AnimalId = r.Animal() }; int b = r.Byte(); p.IsHost = (b & 1) != 0; p.Ready = (b & 2) != 0; p.Bot = (b & 4) != 0; p.Peer = r.Short(); p.Look = r.Look(); if (p.Seat >= RoomState.MaxPlayers) throw new WireException("没有这个座位"); return p;
+            var p = new SeatPlayer { Seat = r.Byte(), Name = r.Text(), AnimalId = r.Animal() }; int b = r.Byte(); p.IsHost = (b & 1) != 0; p.Bot = (b & 4) != 0; p.Peer = r.Short(); p.Look = r.Look(); if (p.Seat >= RoomState.MaxPlayers) throw new WireException("没有这个座位"); return p;
         }
 
         public static WireWriter Ids(this WireWriter w, IReadOnlyList<CardItem> cards, bool faces)

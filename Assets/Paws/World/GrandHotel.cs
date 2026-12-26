@@ -37,9 +37,9 @@ namespace Paws.World
         }
         static Material Tiled(Material m, float w) { m.SetTextureScale("_BaseMap", new Vector2(w / 1.5f, Top / 1.5f)); return m; }
 
-        static void Fireplace(Transform t)
+        internal static void Fireplace(Transform t, float top = Top)
         {
-            Material stone = Lit("#A3978A", .3f), stone2 = Lit("#857A6E", .3f), soot = Lit("#17121A", .05f), gold = Lit("#B58B3E", .55f), log = Lit("#3E2820", .05f); Box("Breast", t, 0, 0, .14f, 1.95f, Top - .16f, .28f, Lit("#44705F", .06f), .01f);
+            Material stone = Lit("#A3978A", .3f), stone2 = Lit("#857A6E", .3f), soot = Lit("#17121A", .05f), gold = Lit("#B58B3E", .55f), log = Lit("#3E2820", .05f); Box("Breast", t, 0, 0, .14f, 1.95f, top - .16f, .28f, Lit("#44705F", .06f), .01f);
             foreach (int s in new[] { -1, 1 }) { Box("Leg", t, s * .66f, 0, .33f, .26f, 1.04f, .14f, stone, .02f); Box("LegInset", t, s * .66f, .16f, .398f, .13f, .72f, .012f, stone2, .02f); Box("Plinth", t, s * .66f, 0, .34f, .31f, .13f, .19f, stone2, .02f); } Box("Lintel", t, 0, .86f, .33f, 1.58f, .22f, .15f, stone, .02f); Box("Mantel", t, 0, 1.08f, .35f, 1.86f, .065f, .30f, stone, .025f); Box("Key", t, 0, .87f, .405f, .20f, .20f, .03f, stone2, .03f);
             Box("Mouth", t, 0, 0, .285f, 1.08f, .87f, .02f, soot, .01f); Box("Hearth", t, 0, 0, .56f, 1.66f, .035f, .50f, stone2, .02f); for (int i = 0; i < 3; i++) Shapes.Put("Log", t, Shapes.Turned("Log", 14, true, true, new Vector3(.038f, 0), new Vector3(.046f, 0, .008f), new Vector3(.046f, .56f, .008f), new Vector3(.038f, .56f)), log, new Vector3(.28f, i == 2 ? .20f : .11f, i == 2 ? .39f : .34f + i * .10f), Quaternion.Euler(0, i * 9 - 9, 90), false);
             for (int i = 0; i < 7; i++) Rod("Grate", t, new Vector3((i - 3) * .13f, .035f, .47f), new Vector3((i - 3) * .13f, .26f, .47f), .008f, Lit("#2A2428", .4f), 6); Rod("GrateTop", t, new Vector3(-.44f, .26f, .47f), new Vector3(.44f, .26f, .47f), .010f, gold, 8); Shapes.Put("Embers", t, Shapes.Block(.78f, .05f, .22f, .06f, .02f), T.Glow("#D9501E", 1.0f), new Vector3(0, .038f, .37f), shadow: false);
@@ -53,7 +53,7 @@ namespace Paws.World
             var m = Prim.Node("Mirror", t, new Vector3(0, 2.08f, .285f)); for (int i = 0; i < 24; i++) { float a = i * 15 * Mathf.Deg2Rad, len = i % 2 == 0 ? .64f : .56f; var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0); Rod("Ray", m, d * .42f, d * len, i % 2 == 0 ? .012f : .008f, gold, 6); } Disc("Frame", m, .47f, gold, new Vector3(0, 0, .012f), 56); Disc("Glass", m, .41f, Lit("#5E7478", .85f), new Vector3(0, 0, .018f), 56);
             foreach (int s in new[] { -1, 1 }) Sconce(t, s * 1.22f, 1.86f, gold, 1.05f, "#F5C274");
         }
-        static void TallWindow(Transform t, float x)
+        internal static void TallWindow(Transform t, float x)
         {
             const float W = 1.10f, H = 1.95f, Y = .62f; Material frame = Lit("#8A8070", .2f), velvet = Lit("#7A2430", .05f), gold = Lit("#B58B3E", .5f); Box("Frame", t, x, Y - .07f, .035f, W + .14f, H + .14f, .07f, frame, .02f); Plane("Night", t, W, H, Paint.Gradient("HotelNight", .80f, "#4A5E94", "#26356A", "#141C42"), new Vector3(x, Y + H / 2, .074f));
             for (int i = 0; i < 14; i++) { float R(int k) => Mathf.Repeat(Mathf.Sin((i + 1) * 12.9898f + (k + x) * 78.233f) * 43758.5453f, 1); Disc("Star", t, .004f + .004f * R(1), T.Glow("#DCE6FF", .9f), new Vector3(x + (R(2) - .5f) * W * .9f, Y + H * (.40f + .55f * R(3)), .077f), 6); }
@@ -62,19 +62,19 @@ namespace Paws.World
             Box("MullV", t, x, Y, .085f, .035f, H, .03f, frame, .008f); foreach (float q in new[] { .34f, .67f }) Box("MullH", t, x, Y + H * q, .085f, W, .03f, .03f, frame, .008f);
             foreach (int s in new[] { -1, 1 }) Curtain(t, x + s * (W / 2 - .06f), .05f, .15f, .52f, Y + H + .10f, s, velvet, gold, 7); Curtain(t, x, Y + H - .20f, .19f, W + .52f, .36f, 0, velvet, gold, 13); Rod("Rod", t, new Vector3(x - W / 2 - .32f, Y + H + .15f, .17f), new Vector3(x + W / 2 + .32f, Y + H + .15f, .17f), .018f, gold); foreach (int s in new[] { -1, 1 }) Shapes.Put("Finial", t, Shapes.Turned("Finial", 16, true, true, new Vector3(.004f, -.03f), new Vector3(.034f, -.026f, .024f), new Vector3(.034f, .026f, .024f), new Vector3(.004f, .03f)), gold, new Vector3(x + s * (W / 2 + .34f), Y + H + .15f, .17f), shadow: false);
         }
-        static void Picture(Transform t, float x, float y, float w, float h)
+        internal static void Picture(Transform t, float x, float y, float w, float h)
         {
             Material gold = Lit("#B58B3E", .5f); Box("Frame", t, x, y, .03f, w, h, .06f, gold, .03f); Plane("Canvas", t, w - .16f, h - .16f, Paint.Gradient("HotelArt", .30f, "#4E7A5E", "#8FA86A", "#E8C88A", "#8FB0C8"), new Vector3(x, y + h / 2, .062f)); // 一幅田野，中间一棵树
             Disc("Sun", t, .075f, T.Glow("#F4DFA0", .42f), new Vector3(x + .22f, y + h * .66f, .065f)); Box("Trunk", t, x - .18f, y + .22f, .064f, .035f, .22f, .006f, Lit("#3E2820", .05f), .002f); foreach (var c in new[] { new Vector3(-.18f, .50f, .13f), new Vector3(-.27f, .44f, .09f), new Vector3(-.09f, .44f, .09f) }) Disc("Leaves", t, c.z, Lit("#3F6B4F", .05f), new Vector3(x + c.x, y + c.y, .068f)); Rod("PictureLamp", t, new Vector3(x - .18f, y + h + .07f, .15f), new Vector3(x + .18f, y + h + .07f, .15f), .018f, gold); Box("PictureArm", t, x, y + h + .05f, .08f, .02f, .02f, .14f, gold, .006f);
         }
-        static void Doors(Transform t)
+        internal static void Doors(Transform t)
         {
             Material wood = Lit("#4A2A20", .35f), wood2 = Lit("#5E382A", .35f), gold = Lit("#B58B3E", .55f), glass = T.Glow("#C98F48", .55f); Box("Frame", t, 0, 0, .05f, 2.02f, 2.62f, .12f, gold, .03f); Box("Inner", t, 0, 0, .085f, 1.88f, 2.52f, .10f, wood, .02f); Plane("Fan", t, 1.70f, .32f, Paint.Gradient("HotelFan", .55f, "#D99A4A", "#B5762F"), new Vector3(0, 2.33f, .138f)); for (int i = -3; i <= 3; i++) Rod("FanBar", t, new Vector3(i * .09f, 2.17f, .145f), new Vector3(i * .27f, 2.49f, .145f), .008f, gold, 6);
             foreach (int s in new[] { -1, 1 }) { Box("Leaf", t, s * .44f, .02f, .13f, .84f, 2.10f, .05f, wood2, .01f); Box("Glass", t, s * .44f, .86f, .150f, .54f, 1.12f, .02f, glass, .06f); Box("Kick", t, s * .44f, .10f, .150f, .70f, .20f, .018f, gold, .01f); Box("Low", t, s * .44f, .38f, .150f, .54f, .38f, .016f, wood, .02f); for (int k = 0; k < 3; k++) Rod("Deco", t, new Vector3(s * .44f - .24f + k * .06f, .90f + k * .10f, .165f), new Vector3(s * .44f - .24f + k * .06f, 1.94f - k * .10f, .165f), .005f, gold, 6); Rod("Handle", t, new Vector3(s * .10f, .96f, .19f), new Vector3(s * .10f, 1.36f, .19f), .015f, gold); Sconce(t, s * 1.30f, 1.80f, gold, 1.05f, "#F5C274"); }
             Box("Mat", t, 0, .001f, .72f, 1.7f, .012f, .80f, Lit("#4A1E28", 0), .03f);
         }
         /// <summary>前台：弧形柜台，背后一格一格的钥匙柜。</summary>
-        static void Desk(Transform t)
+        internal static void Desk(Transform t)
         {
             Material wood = Lit("#4A2A20", .35f), wood2 = Lit("#5E382A", .35f), top = Lit("#857A6E", .5f), gold = Lit("#B58B3E", .55f); const float F = .92f, L = 2.7f; Box("Body", t, 0, 0, F - .20f, L, 1.02f, .42f, wood, .16f, true); Box("Top", t, 0, 1.02f, F - .19f, L + .12f, .05f, .54f, top, .20f, true); Box("Line", t, 0, .92f, F - .195f, L + .012f, .018f, .432f, gold, .165f); Box("Foot", t, 0, 0, F - .195f, L + .016f, .10f, .436f, gold, .165f); for (int i = 0; i < 7; i++) Box("Slat", t, (i - 3) * .34f, .18f, F + .008f, .27f, .66f, .016f, wood2, .03f);
             Box("Rack", t, 0, 1.18f, .09f, 1.9f, 1.06f, .16f, wood, .02f); for (int y = 0; y < 4; y++) for (int x = 0; x < 8; x++) { float px = (x - 3.5f) * .222f, py = 1.24f + y * .245f; Box("Hole", t, px, py, .165f, .185f, .205f, .012f, Lit("#1E1518", 0), .008f); if ((x * 5 + y * 3) % 4 == 3) { Box("Letter", t, px + .02f, py + .02f, .175f, .10f, .12f, .008f, Lit("#C9BBA0", .05f), .002f).localRotation = Quaternion.Euler(0, 0, x * 7 % 15 - 7); continue; } Disc("Hook", t, .009f, gold, new Vector3(px, py + .165f, .175f), 10); Rod("Key", t, new Vector3(px, py + .160f, .180f), new Vector3(px, py + .085f, .180f), .0045f, gold, 5); Box("Tag", t, px, py + .035f, .180f, .040f, .055f, .008f, Lit(y % 2 == 0 ? "#8C3A3A" : "#3B6E82", .2f), .012f); }
@@ -82,7 +82,7 @@ namespace Paws.World
             Shapes.Put("BellBase", t, Shapes.Turned("DeskBellBase", 28, true, true, new Vector3(.050f, 0), new Vector3(.056f, 0, .004f), new Vector3(.050f, .012f), new Vector3(.03f, .013f)), wood, new Vector3(-.30f, 1.07f, F - .10f), shadow: false); Shapes.Put("BellDome", t, Shapes.Turned("DeskBell", 28, true, true, new Vector3(.040f, 0), new Vector3(.046f, 0, .003f), new Vector3(.036f, .034f, .02f), new Vector3(.006f, .040f), new Vector3(.006f, .052f)), gold, new Vector3(-.30f, 1.085f, F - .10f), shadow: false);
         }
         /// <summary>三角钢琴，原点在琴身中间，键盘朝 +Z。</summary>
-        static void Piano(Transform t)
+        internal static void Piano(Transform t)
         {
             Material black = Lit("#17131A", .75f), gold = Lit("#B58B3E", .6f), white = Lit("#D8CFBE", .4f); Shapes.Rim[] Outline(float k) { var l = new Shapes.Rim[40]; for (int i = 0; i < 40; i++) { float a = (i + .5f) / 40 * Mathf.PI * 2, c = Mathf.Cos(a), s = Mathf.Sin(a), x = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), .55f) * .70f, z = Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), .60f) * .78f; if (z < .1f && x > 0) x *= Mathf.Lerp(1, .46f, Mathf.InverseLerp(.1f, -.72f, z)); l[i].C = new Vector2(x, z) * k; l[i].N = new Vector2(c, s); } return l; }
             Shapes.Put("Case", t, Shapes.Cached("PianoCase", () => Shapes.Loft(Outline(1), Shapes.Side(new Vector3(-.01f, 0), new Vector3(0, 0, .01f), new Vector3(0, .25f, .008f), new Vector3(-.02f, .25f)))), black, new Vector3(0, .62f, 0)); Shapes.Put("Lid", t, Shapes.Cached("PianoLid", () => Shapes.Loft(Outline(1.02f), Shapes.Side(new Vector3(-.01f, 0), new Vector3(0, 0, .006f), new Vector3(0, .024f, .006f), new Vector3(-.01f, .024f)))), black, new Vector3(-.10f, .92f, -.02f), Quaternion.Euler(0, 0, -30) * Quaternion.identity, false).localPosition = new Vector3(.02f, 1.14f, -.04f);

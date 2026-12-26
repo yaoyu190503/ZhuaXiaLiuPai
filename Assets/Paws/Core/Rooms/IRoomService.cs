@@ -14,6 +14,8 @@ namespace Paws.Core
         bool Busy { get; }
         /// <summary>false 时界面上要标明“本机演示，还没联机”。</summary>
         bool IsOnline { get; }
+        /// <summary>到房主来回多少毫秒，房主自己是 0。</summary>
+        int Ping { get; }
 
         event Action Changed;
         /// <summary>房间里发生的事，一句中文，例如“阿珍 坐下了”。</summary>
@@ -25,24 +27,28 @@ namespace Paws.Core
         /// <summary>房主：重新看看这台电脑有哪些网络，更新房间码。</summary>
         void FindDoors();
 
-        /// <summary>look 是自定义的打扮，不填就是动物本来的样子。place 是在哪里打，bots 是空座位要不要电脑补。</summary>
-        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null, string place = "", bool bots = true);
+        /// <summary>look 是自定义的打扮，不填就是动物本来的样子。seatCount 是最多进来几个人。</summary>
+        void Create(string name, string animalId, int seatCount, RoomAccess access, Action<RoomReply> done, AnimalLook look = null);
         void Join(string code, string name, string animalId, Action<RoomReply> done, AnimalLook look = null);
         void CancelPending();
         void Leave();
 
-        RoomReply SetReady(bool ready);
+        /// <summary>叫大家坐下：玩什么、在哪里打、几把椅子、空椅子要不要电脑坐。谁都可以叫。</summary>
+        RoomReply Call(string game, string place, int seats, bool bots);
+        /// <summary>数着的时候喊一声等一下。谁都可以喊。</summary>
+        RoomReply Hold();
         RoomReply MoveTo(int seat);
         /// <summary>look 不填就保持现在的打扮。</summary>
         RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null);
         RoomReply Kick(int seat);
-        /// <summary>房主：空座位要不要电脑补，在哪里打。</summary>
-        RoomReply SetBots(bool on);
-        RoomReply SetPlace(string id);
-        RoomReply StartCountdown();
-        RoomReply CancelCountdown();
-        /// <summary>一局结束后回到候场。</summary>
+        /// <summary>一局结束，大家回大堂。</summary>
         RoomReply ReturnToLobby();
+
+        // ---- 大堂里走动 ----
+        /// <summary>我现在站在这里。在大堂里就每帧说一次，什么时候发出去不用管。</summary>
+        void Walk(WalkSpot me);
+        /// <summary>这个人现在在大堂的哪里，这个消息是什么时候到的（秒）。不在大堂里就是 false。</summary>
+        bool Where(int peer, out WalkSpot at, out double time);
 
         void Tick(float deltaTime);
     }

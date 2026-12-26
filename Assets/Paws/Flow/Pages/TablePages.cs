@@ -10,7 +10,8 @@ namespace Paws.Flow
     /// <summary>换场景时盖住画面。</summary>
     public sealed class LoadingPage : Page
     {
-        public override void Build() { Scene(FlowStyle.NightDeep, 800, 230, 0, 1.2f, 720); Ui.Title(Root, Lang.T("收拾桌子…"), 400, 420, 800, 110, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 7); }
+        readonly string to; public LoadingPage(string scene = PawsScenes.Boot) { to = scene; }
+        public override void Build() { Scene(FlowStyle.NightDeep, 800, 230, 0, 1.2f, 720); Ui.Title(Root, to == PawsScenes.Hall ? Lang.T("推开大门…") : Lang.T("收拾桌子…"), 400, 420, 800, 110, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 7); }
     }
 
     /// <summary>牌桌上的暂停菜单。不再接收你的操作，抓人的时间停住；陪练照样做动作。</summary>
@@ -19,7 +20,7 @@ namespace Paws.Flow
         public override void Build()
         {
             var game = TableSession.Current; bool online = game != null && game.Online, guest = online && game.Follows;
-            var veil = Ui.Fill(App.BackLayer, "Veil").gameObject.AddComponent<Image>(); veil.color = new Color(.05f, .04f, .08f, .66f);
+            Veil();
             var c = Ui.Card(Root, 540, 88, 520, 712, FlowStyle.NightDeep, "Menu"); Ui.Title(c, Lang.T("歇一会儿"), 36, 20, 340, 76, 48, FlowStyle.Cream); Ui.Seal(c, Lang.T("暂歇"), 420, 20, 42); Ui.Label(c, online ? Lang.T("先不收你的操作，牌局照常往下走。") : Lang.T("先不收你的操作，抓人也先停着。"), 38, 98, 420, 36, 21, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
             First = Ui.Button(c, Lang.T("继续"), 38, 148, 420, 88, Look.Lamp, App.CloseTableMenu, 34); Ui.Button(c, Lang.T("怎么操作"), 38, 254, 420, 74, Look.Cream, () => App.Show(new HelpPage(() => App.Show(new TableMenuPage()))), 28); Ui.Button(c, Lang.T("设置"), 38, 344, 420, 74, Look.Cream, () => App.Show(new SettingsPage(() => App.Show(new TableMenuPage()))), 28);
             if (guest) { Ui.Button(c, Lang.T("离开牌桌"), 38, 434, 420, 74, Look.Brick, Ask, 28, "Leave"); Ui.Para(c, Lang.T("你走了，这个座位由电脑接着打。\n这一局什么时候收，由房主决定。"), 38, 526, 420, 80, 21, FlowStyle.CreamDim, TextAnchor.MiddleCenter); Ui.Label(c, Lang.T("按 Esc 也能继续"), 38, 618, 420, 36, 20, FlowStyle.CreamDim, TextAnchor.MiddleCenter, false); return; }
@@ -100,8 +101,8 @@ namespace Paws.Flow
             void Row(int i, string k, string v) { float y = 108 + i * 55; Ui.Label(b, k, 36, y, 230, 50, 27, FlowStyle.Ink, TextAnchor.MiddleLeft, false); Ui.Label(b, v, 216, y, 208, 50, 32, FlowStyle.Ink, TextAnchor.MiddleRight); for (int d = 0; d < 26; d++) cut.Add(new Vector2(-196 + d * 15, 295 - y - 52), new Vector2(-186 + d * 15, 295 - y - 52), 2.5f, FlowStyle.CreamDim); }
             Row(0, Lang.T("打出"), Lang.F("{0} 张", data.Played)); Row(1, Lang.T("藏起来"), Lang.F("{0} 张", data.Hidden)); Row(2, Lang.T("手里还剩"), Lang.F("{0} 张", data.Remaining)); Row(3, Lang.T("抽烟"), Lang.F("{0} 次", data.Smokes)); Row(4, Lang.T("空手假动作"), Lang.F("{0} 次", data.EmptyActs)); Row(5, Lang.T("当警长抓人"), data.CaughtRight + data.CaughtWrong == 0 ? Lang.T("没抓过") : Lang.F("对 {0}　错 {1}", data.CaughtRight, data.CaughtWrong)); int s = Mathf.Max(0, Mathf.RoundToInt(data.Seconds)); Row(6, Lang.T("坐了"), s >= 60 ? Lang.F("{0} 分 {1} 秒", s / 60, s % 60) : Lang.F("{0} 秒", s));
             Ui.Para(b, data.Won ? Lang.T("你第一个把牌出完，\n这一局你赢了！") : data.Winner != "" ? Lang.F("{0}\n第一个把牌出完，赢了。", data.Winner) : Lang.T("没打完就收了，\n这一局不算胜负。"), 36, 502, 388, 76, 23, FlowStyle.BrickDeep, TextAnchor.MiddleLeft);
-            First = Ui.Button(Root, Lang.T("再来一局"), 1180, 420, 330, 104, Look.Lamp, App.PlayAgain, 40); Ui.Button(Root, Lang.T("回主菜单"), 1180, 546, 330, 76, Look.Night, App.BackToMenu, 29);
-            var room = App.Rooms.Room; Ui.Rect(Root, 1180, 640, 330, 88, new Color(.08f, .07f, .11f, .82f), 0, 6); Ui.Para(Root, room != null ? Lang.T("房间还留着，\n回去后大家要重新准备。") : Lang.T("会用同样的桌子\n直接再开一局。"), 1194, 642, 302, 84, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            var room = App.Rooms.Room; First = Ui.Button(Root, room != null ? Lang.T("回大堂") : Lang.T("再来一局"), 1180, 420, 330, 104, Look.Lamp, App.PlayAgain, 40, "Again"); Ui.Button(Root, Lang.T("回主菜单"), 1180, 546, 330, 76, Look.Night, App.BackToMenu, 29);
+            Ui.Rect(Root, 1180, 640, 330, 88, new Color(.08f, .07f, .11f, .82f), 0, 6); Ui.Para(Root, room != null ? Lang.T("朋友都还在，\n回去再挑一个玩。") : Lang.T("会用同样的桌子\n直接再开一局。"), 1194, 642, 302, 84, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
         }
         public override void GoBack() => App.BackToMenu();
     }

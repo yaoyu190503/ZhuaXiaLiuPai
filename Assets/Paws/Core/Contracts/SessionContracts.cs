@@ -7,7 +7,7 @@ namespace Paws.Core
     [Serializable]
     public sealed class SeatPlayer
     {
-        public int Seat; public string Name = ""; public string AnimalId = ""; public bool IsLocal; public bool IsHost; public bool Ready;
+        public int Seat; public string Name = ""; public string AnimalId = ""; public bool IsLocal; public bool IsHost;
         /// <summary>自定义的打扮，不打扮就是空的。</summary>
         public AnimalLook Look = new AnimalLook();
         /// <summary>开局时补空位的电脑；联机时是哪一条连接进来的，房主自己是 0。</summary>
@@ -53,7 +53,7 @@ namespace Paws.Core
             var s = new TableSession { SeatCount = seats, LocalSeat = localSeat };
             string[] animals = { "fox", "otter", "cat", "panda", "frog", "goat" };
             for (int i = 0; i < seats; i++)
-                s.Players.Add(new SeatPlayer { Seat = i, Name = i == localSeat ? Lang.T("我") : Lang.F("座位{0}", i + 1), AnimalId = animals[i], IsLocal = i == localSeat, IsHost = i == 0, Ready = true });
+                s.Players.Add(new SeatPlayer { Seat = i, Name = i == localSeat ? Lang.T("我") : Lang.F("座位{0}", i + 1), AnimalId = animals[i], IsLocal = i == localSeat, IsHost = i == 0 });
             return s;
         }
     }
@@ -68,5 +68,5 @@ namespace Paws.Core
     }
 
     /// <summary>场景名。</summary>
-    public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab"; }
+    public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab", Hall = "Hall"; }
 }

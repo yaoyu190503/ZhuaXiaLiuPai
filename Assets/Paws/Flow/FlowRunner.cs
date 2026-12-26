@@ -86,23 +86,25 @@ namespace Paws.Flow
             if (ev != null && ev.currentSelectedGameObject != null) { var f = ev.currentSelectedGameObject.GetComponent<InputField>(); now = f != null && f.isFocused; }
             if (k != null)
             {
-                if (k.tabKey.wasPressedThisFrame) app.MoveFocus(k.shiftKey.isPressed ? -1 : 1);
+                if (app.Walking && k.tabKey.wasPressedThisFrame) app.Show(new DeskPage()); else if (app.Walking && k.gKey.wasPressedThisFrame) app.Show(new GamePage());   // 大堂里随时能按的两个键
+                else if (k.tabKey.wasPressedThisFrame) app.MoveFocus(k.shiftKey.isPressed ? -1 : 1);
                 else if (!now && (k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) && (app.Page != null || app.DialogOpen))
                 { PawsButton.SetKeyboardMode(true); if (ev != null && ev.currentSelectedGameObject == null) app.MoveFocus(1); }
+                if (k.xKey.wasPressedThisFrame && !now) app.Hold();
                 // 正在打字时，Esc 只退出输入框，不离开这一页
                 if (k.escapeKey.wasPressedThisFrame) { if (now || typing) { if (ev != null) ev.SetSelectedGameObject(null); } else app.Escape(); }
             }
             if (m != null && (m.leftButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 9)) PawsButton.SetKeyboardMode(false);
-            typing = now; ime.Want(now); app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null);
+            typing = now; ime.Want(now); app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null || app.DialogOpen);
         }
 
-        /// <summary>菜单只画到每秒 60 帧左右，省电也安静；牌桌上不限制。</summary>
+        /// <summary>菜单只画到每秒 60 帧左右，省电也安静；大堂和牌桌上不限制。</summary>
         void Pace()
         {
-            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.AtTable ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
+            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.AtTable || app.AtHall ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
         }
 
-        /// <summary>有菜单页面时放出鼠标；从牌桌上打开的，关掉后还原成牌桌原来的样子。</summary>
+        /// <summary>有菜单页面时放出鼠标；从牌桌上打开的，关掉后还原成牌桌原来的样子。大堂自己会再锁上。</summary>
         void FreeCursor(bool free)
         {
             if (free == freed) return; freed = free;
@@ -118,7 +120,7 @@ namespace Paws.Flow
             if (Screen.width != s.Width || Screen.height != s.Height || Screen.fullScreenMode != mode) Screen.SetResolution(s.Width, s.Height, mode);
             var rp = (QualitySettings.renderPipeline != null ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset; if (rp == null) return;
             // 打包后的程序里只改内存，不会动到工程里的设置文件
-            rp.renderScale = new[] { .7f, .85f, 1f }[s.Quality]; rp.msaaSampleCount = new[] { 1, 2, 4 }[s.Quality]; rp.shadowDistance = new[] { 4f, 6f, 9f }[s.Quality];
+            rp.renderScale = new[] { .7f, .85f, 1f }[s.Quality]; rp.msaaSampleCount = new[] { 1, 2, 4 }[s.Quality]; bool wide = self != null && self.app != null && self.app.AtHall; rp.shadowDistance = (wide ? new[] { 6f, 10f, 15f } : new[] { 4f, 6f, 9f })[s.Quality];   // 大堂比牌桌大得多
         }
 
         /// <summary>可选的分辨率：常见的几档里，屏幕放得下的。</summary>

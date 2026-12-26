@@ -56,8 +56,8 @@ namespace Paws.App.Editor
                 m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha); m.SetInt("_ZWrite", 0);
                 m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = (int)RenderQueue.Transparent; m.SetFloat("_Smoothness", 0); m.SetShaderPassEnabled("ShadowCaster", false);
             });
-            Scene<BootScene>(PawsScenes.Boot, _ => { }); Scene<TableScene>(PawsScenes.Table, _ => { }); Scene<TableScene>(PawsScenes.HandsLab, t => t.Lab = true);
-            EditorBuildSettings.scenes = new[] { PawsScenes.Boot, PawsScenes.Table, PawsScenes.HandsLab }.Select(n => new EditorBuildSettingsScene("Assets/Scenes/" + n + ".unity", true)).ToArray();
+            Scene<BootScene>(PawsScenes.Boot, _ => { }); Scene<TableScene>(PawsScenes.Table, _ => { }); Scene<TableScene>(PawsScenes.HandsLab, t => t.Lab = true); Scene<HallScene>(PawsScenes.Hall, _ => { });
+            EditorBuildSettings.scenes = new[] { PawsScenes.Boot, PawsScenes.Hall, PawsScenes.Table, PawsScenes.HandsLab }.Select(n => new EditorBuildSettingsScene("Assets/Scenes/" + n + ".unity", true)).ToArray();
             PlayerSettings.companyName = "ZhuaXiaLiuPai"; PlayerSettings.productName = "爪下留牌"; PlayerSettings.bundleVersion = "0.1.0"; PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true;
             PlayerSettings.SplashScreen.showUnityLogo = true;

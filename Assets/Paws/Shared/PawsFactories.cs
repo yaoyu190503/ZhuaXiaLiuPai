@@ -39,6 +39,10 @@ namespace Paws.Shared
     public static class PawsFactories
     {
         public static ICharacterFactory Characters = new StubCharacterFactory();
+        /// <summary>搭大堂。没登记时是 null。</summary>
+        public static System.Func<Transform, IHallView> Hall;
+        /// <summary>大堂里站着走路的动物。没登记时是 null。</summary>
+        public static IWalkerFactory Walkers;
         public static MakeTable Table = StubTable.Create;
         public static Func<ICharacterRig, ISeatCamera> SeatCamera;
         public static Func<HandsSetup, IHandsDriver> Hands;

@@ -37,3 +37,8 @@ save('PawPunch', .10 * norm(wind) + .85 * norm(low) + .55 * norm(fat) + .22 * no
 n = int(.55 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); snap = band(nz, 2600, 9000) * np.exp(-t / .0045); body = band(nz, 500, 1500) * np.exp(-t / .012); s = np.clip(t - .035, 0, None); on = (t >= .035)
 ting = sum(a * np.sin(2 * np.pi * f * s) * np.exp(-s / d) for f, a, d in [(2637, 1, .13), (3951, .45, .09), (5274, .22, .06)]) * on
 save('BadgeOn', (.60 * norm(snap) + .35 * norm(body) + .55 * norm(ting)) * np.clip(t / .0006, 0, 1), .62)
+# 脚步：肉垫踩在石头地面上，闷闷的一下，带一点点爪尖碰地。四种，走起来不会一模一样
+for k in range(4):
+    n = int(.17 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); f = 96 + 9 * k; late = .012 + .003 * k; s = np.clip(t - late, 0, None); on = t >= late
+    pad = np.sin(2 * np.pi * (f * t - 70 * t * t)) * np.exp(-t / .034); skin = band(nz, 220, 1100) * np.exp(-t / .017); claw = band(rng.standard_normal(n), 2600, 6200) * np.exp(-s / .0035) * on
+    save(f'Step{k + 1}', (.80 * norm(pad) + .50 * norm(skin) + (.10 + .02 * k) * norm(claw)) * np.clip(t / .0015, 0, 1), .55)

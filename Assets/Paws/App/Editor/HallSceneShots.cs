@@ -1,0 +1,55 @@
+using System;
+using System.IO;
+using UnityEngine;
+using Paws.App.Shots;
+using Paws.Core;
+using Paws.Flow;
+using Paws.Shared;
+
+namespace Paws.App.Editor
+{
+    /// <summary>大堂实景的截图：第一人称、提示、名字、开着的页面。手动推进时间摆拍。</summary>
+    static class HallSceneShots
+    {
+        const float Dt = 1f / 30; static HallScene hall; static FlowApp app;
+
+        /// <summary>开好房间，等 friends 位进来，站到 at，看着 yaw、pitch。</summary>
+        static Camera Make(int friends, Vector3 at, float yaw, float pitch = 0, string animal = "fox", Action<FlowApp> then = null, float after = 5.5f)
+        {
+            PawsBootstrap.Register(); var canvas = FlowRunner.MakeCanvas(null); string dir = Path.Combine(Path.GetTempPath(), "paws_shot"); if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            app = new FlowApp(canvas, new FlowStore(dir) { FirstLanguage = Lang.Now }, new LocalRoomService(7)) { LoadScene = _ => { } }; app.Me.Name = "狐狸不吃葱"; app.Me.AnimalId = animal; app.Me.Done = true;
+            app.Rooms.Create(app.Me.Name, animal, 6, RoomAccess.Code, null, app.Me.Look); app.Rooms.Tick(.5f); hall = new GameObject("Hall").AddComponent<HallScene>(); hall.Build(app); app.AttachHall(); GameSettings.Current.ReduceShake = false;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = hall.Camera; canvas.planeDistance = .05f; canvas.sortingOrder = 50; canvas.scaleFactor = .8f; hall.Hud.Canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false; hall.Hud.Canvas.scaleFactor = .8f; hall.Voice.enabled = true; hall.Camera.aspect = 16f / 9; hall.Me.Put(new Pose(at, Quaternion.Euler(0, yaw, 0))); hall.Me.Pitch = pitch;
+            for (float t = 0; t < 40 && app.Rooms.Room.Players.Count < friends + 1; t += Dt) Run(Dt); then?.Invoke(app); Run(after); hall.Body.Put(hall.Me.At, hall.Me.Yaw); Run(Dt); return hall.Camera;
+        }
+        static void Run(float s, HallInput i = default) { for (int n = Mathf.Max(1, Mathf.RoundToInt(s / Dt)); n > 0; n--) { app.Tick(Dt); hall.Step(i, false, Dt); hall.Look(); } ((Paws.World.HallView)hall.View).ReflectNow(hall.Camera); Canvas.ForceUpdateCanvases(); hall.Look(); }
+
+        [PawsShot("hallui_a_enter")] static Camera A() => Make(3, new Vector3(0, 0, -4.7f), 0);
+        [PawsShot("hallui_a_alone")] static Camera A2() => Make(0, new Vector3(-.95f, 0, -4.35f), 8);
+        [PawsShot("hallui_b_table")] static Camera B() => Make(2, new Vector3(-2.75f, 0, -2.5f), -72, 14);
+        [PawsShot("hallui_b_gate")] static Camera B2() => Make(0, new Vector3(-1.85f, 0, 4.75f), 0);
+        [PawsShot("hallui_b_holdem")] static Camera B3() => Make(4, new Vector3(-3.9f, 0, .55f), -88, 12);
+        [PawsShot("hallui_b_shop")] static Camera B4() => Make(0, new Vector3(5.2f, 0, 2.75f), 90);
+        [PawsShot("hallui_c_mirror")] static Camera C() => Make(0, new Vector3(-3.95f, 0, -4.2f), 180, 3);
+        [PawsShot("hallui_c_mirror_panda")] static Camera C2() => Make(1, new Vector3(-3.8f, 0, -4.5f), 184, 8, "panda");
+        [PawsShot("hallui_d_down")] static Camera D() => Make(0, new Vector3(0, 0, -2.6f), 0, 62);
+        [PawsShot("hallui_d_walk")] static Camera D2() { Make(0, new Vector3(0, 0, -4.7f), 0, 42); Run(.5f, new HallInput { Move = Vector2.up }); return hall.Camera; }
+        [PawsShot("hallui_e_games")] static Camera E() => Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new GamePage()));
+        [PawsShot("hallui_e_call")] static Camera E2() => Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Rooms.Call(GameCatalog.Paws, "terrace", 6, true), .9f);
+        [PawsShot("hallui_e_shop")] static Camera E3() => Make(0, new Vector3(5.2f, 0, 2.75f), 90, 0, "fox", a => a.Use(HallDo.Shop, ""));
+        [PawsShot("hallui_e_menu")] static Camera E4() => Make(2, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new HallMenuPage()));
+        /// <summary>放在说明里的图：不带角上的小条和消息。</summary>
+        static Camera Poster(Camera c, bool hud = false) { app.TopLayer.gameObject.SetActive(false); hall.Hud.Canvas.enabled = hud; hall.Voice.gameObject.SetActive(false); return c; }
+        [PawsShot("poster_hall")] static Camera P1() => Poster(Make(4, new Vector3(-.5f, 0, -4.9f), 4, 0, "fox", null, 3.2f));
+        [PawsShot("poster_mirror")] static Camera P2() => Poster(Make(2, new Vector3(-3.8f, 0, -4.4f), 184, 6, "panda"));
+        [PawsShot("poster_games")] static Camera P3() => Poster(Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new GamePage())));
+        [PawsShot("poster_shop")] static Camera P4() => Poster(Make(2, new Vector3(3.9f, 0, 2.2f), 78));
+        [PawsShot("poster_lounge")] static Camera P5() => Poster(Make(4, new Vector3(-1.2f, 0, -.9f), -96, 6));
+        /// <summary>从上面看大家站的位置。</summary>
+        [PawsShot("hallui_z_top")] static Camera Z()
+        {
+            Make(5, new Vector3(0, 0, -4.35f), 0); foreach (var n in new[] { "Ceiling", "Beams" }) hall.View.Root.Find(n).gameObject.SetActive(false); hall.Camera.enabled = false; hall.Hud.Canvas.enabled = false; app.PageLayer.root.gameObject.SetActive(false);
+            var c = new GameObject("Top").AddComponent<Camera>(); c.transform.position = new Vector3(0, 13.5f, -.01f); c.transform.LookAt(Vector3.zero); c.fieldOfView = 60; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; return c;
+        }
+    }
+}

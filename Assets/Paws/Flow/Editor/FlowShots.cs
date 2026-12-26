@@ -20,19 +20,21 @@ namespace Paws.Flow.Editor
         static void Doors(FlowApp a, bool near, bool far) { var d = a.Rooms.Room.Doors; d.Clear(); if (near) d.Add(new RoomDoor { Address = "192.168.1.23", Code = RoomDoor.Encode(System.Net.IPAddress.Parse("192.168.1.23"), RoomDoor.BasePort) }); if (far) d.Add(new RoomDoor { Far = true, Address = "26.84.112.7", Code = RoomDoor.Encode(System.Net.IPAddress.Parse("26.84.112.7"), RoomDoor.BasePort) }); }
         static void HostRoom(FlowApp a, int friends, bool near = true, bool far = true, int seats = 5)
         {
-            a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }); string code = a.Rooms.Room.Doors[0].Code; Doors(a, near, far); a.Show(new LobbyPage()); string[] who = { "阿珍", "老周", "小满" }, animal = { "cat", "otter", "panda" };
-            for (int i = 0; i < friends; i++) { var g = Net(); g.Join(code, who[i], animal[i], _ => { }); int n = i + 2; Spin(() => a.Rooms.Room.Players.Count == n && g.Room != null); if (i == 0) g.SetReady(true); } Spin(() => friends == 0 || a.Rooms.Room.Players.Count(p => p.Ready) > 0);
+            a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }); string code = a.Rooms.Room.Doors[0].Code; Doors(a, near, far); a.Show(new DeskPage()); string[] who = { "阿珍", "老周", "小满" }, animal = { "cat", "otter", "panda" };
+            for (int i = 0; i < friends; i++) { var g = Net(); g.Join(code, who[i], animal[i], _ => { }); int n = i + 2; Spin(() => a.Rooms.Room.Players.Count == n && g.Room != null); }
         }
-        static void GuestRoom(FlowApp a) { var h = Net(); h.Create("老周", "otter", 4, RoomAccess.Code, _ => { }); bool ok = false; a.Rooms.Join(h.Room.Code, a.Me.Name, a.Me.AnimalId, r => ok = true); Spin(() => ok); a.Show(new LobbyPage()); }
+        static void GuestRoom(FlowApp a) { var h = Net(); h.Create("老周", "otter", 4, RoomAccess.Code, _ => { }); bool ok = false; a.Rooms.Join(h.Room.Code, a.Me.Name, a.Me.AnimalId, r => ok = true); Spin(() => ok); a.Show(new DeskPage()); }
         static void Unreachable(FlowApp a) { a.JoinText = RoomDoor.Encode(System.Net.IPAddress.Loopback, RoomDoor.BasePort + 7); a.Show(new JoinPage()); Click("Join"); Spin(() => !a.Rooms.Busy, 6); }
         [PawsShot("net_01_create")] static Camera N01() => Online(a => a.Show(new CreatePage()));
         [PawsShot("net_02_join")] static Camera N02() => Online(a => a.Show(new JoinPage()));
         [PawsShot("net_03_unreachable")] static Camera N03() => Online(Unreachable);
-        [PawsShot("net_04_lobby_host")] static Camera N04() => Online(a => HostRoom(a, 2));
-        [PawsShot("net_04_lobby_host_alone")] static Camera N05() => Online(a => HostRoom(a, 0, true, false, 6));
-        [PawsShot("net_04_lobby_no_bots")] static Camera N09() => Online(a => { HostRoom(a, 2, true, true, 6); a.Rooms.SetBots(false); a.Rooms.SetPlace("terrace"); });
-        [PawsShot("net_04_lobby_host_bigtext")] static Camera N06() => Online(a => { GameSettings.Current.TextSize = 2; HostRoom(a, 1, false, false, 4); });
-        [PawsShot("net_05_lobby_guest")] static Camera N07() => Online(GuestRoom);
+        [PawsShot("net_04_desk_host")] static Camera N04() => Online(a => HostRoom(a, 2));
+        [PawsShot("net_04_desk_host_alone")] static Camera N05() => Online(a => HostRoom(a, 0, true, false, 6));
+        [PawsShot("net_07_games")] static Camera N10() => Online(a => { HostRoom(a, 2, true, true, 6); a.Show(new GamePage()); });
+        [PawsShot("net_07_games_no_bots")] static Camera N11() => Online(a => { HostRoom(a, 2, true, true, 6); GameSettings.Current.Bots = false; a.Show(new GamePage(GameCatalog.Paws, "terrace")); });
+        [PawsShot("net_07_call")] static Camera N12() => Online(a => { HostRoom(a, 2, true, true, 6); nets[1].Call(GameCatalog.Paws, "train", 5, true); Spin(() => a.Counting); a.Tick(.6f); });
+        [PawsShot("net_04_desk_host_bigtext")] static Camera N06() => Online(a => { GameSettings.Current.TextSize = 2; HostRoom(a, 1, false, false, 4); });
+        [PawsShot("net_05_desk_guest")] static Camera N07() => Online(GuestRoom);
         [PawsShot("net_06_lost")] static Camera N08() => Online(a => { a.Show(new MenuPage()); a.Ask(Lang.T("房主走了，这桌散了"), Lang.T("已经回到主菜单。可以再输入一次房间码，或者自己开一桌。"), (Lang.T("知道了"), Look.Lamp, null)); });
 
         static Camera Make(Action<FlowApp> go, float scale = .8f, string name = "狐狸不吃葱", string animal = "fox", IRoomService rooms = null)
@@ -42,8 +44,8 @@ namespace Paws.Flow.Editor
             GameSettings.Current = new GameSettings { Language = Lang.Now }; app = new FlowApp(c, new FlowStore(Path.Combine(Path.GetTempPath(), "paws_flow_shots")) { FirstLanguage = Lang.Now }, rooms ?? new LocalRoomService(11)); app.Me.Name = name; app.Me.AnimalId = animal; go(app); return cam;
         }
         static void Run(FlowApp a, float seconds) { for (float t = 0; t < seconds; t += .1f) a.Tick(.1f); }
-        static void Lobby(FlowApp a, float wait, int seats = 6) { a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }, a.Me.Look); Run(a, .5f); a.Show(new LobbyPage()); Run(a, wait); }
-        static void JoinWith(FlowApp a, string code) { a.JoinText = code; a.Show(new JoinPage()); Click("Join"); Run(a, 1.2f); }
+        static void Lobby(FlowApp a, float wait, int seats = 6) { a.Rooms.Create(a.Me.Name, a.Me.AnimalId, seats, RoomAccess.Code, _ => { }, a.Me.Look); Run(a, .5f); a.Show(new DeskPage()); Run(a, wait); }
+        static void JoinWith(FlowApp a, string code) { a.JoinText = code; a.Show(new JoinPage()); Click("Join"); Run(a, 1.2f); if (a.Rooms.Room != null) a.Show(new DeskPage()); }
         static void Click(string n) => app.Reachable().OfType<PawsButton>().First(b => b.name == n).onClick.Invoke();
 
         static void Roles(FlowApp a) => a.Show(new RolePage(new RolePage.Role { Animal = a.Me.AnimalId, Look = a.Me.Look, Name = a.Me.Name }, Lang.T("选好了"), _ => { }));
@@ -52,7 +54,7 @@ namespace Paws.Flow.Editor
         {
             var was = AnimalCatalog.All.Select(x => x.ModelReady).ToArray(); foreach (var x in AnimalCatalog.All) x.ModelReady = x.Number % 4 != 1; Roles(a); for (int i = 0; i < was.Length; i++) AnimalCatalog.All[i].ModelReady = was[i];
         }
-        static void Countdown(FlowApp a) { Lobby(a, 24f); a.Rooms.SetReady(true); a.Rooms.StartCountdown(); Run(a, .6f); }
+        static void Countdown(FlowApp a) { Lobby(a, 24f); a.Rooms.Call(GameCatalog.Paws, "hotel", 6, true); Run(a, 1.6f); }
         static void Result(FlowApp a) { Lobby(a, 1f); a.Show(new ResultPage(new TableResult { Played = 3, Hidden = 2, Remaining = 2, Smokes = 4, EmptyActs = 11, Seconds = 143 })); }
         /// <summary>翻牌翻到几成。</summary>
         static void Turning(FlowApp a, string arrow, float at) { a.Show(new MenuPage()); CardTurn.Always = true; Click(arrow); CardTurn.Always = false; ((MenuPage)a.Page).Cards.Pose(at); }
@@ -61,8 +63,8 @@ namespace Paws.Flow.Editor
         [PawsShot("turn_right_3")] static Camera T3() => Make(a => Turning(a, "AnimalNext", .60f));
         [PawsShot("turn_right_4")] static Camera T4() => Make(a => Turning(a, "AnimalNext", .80f));
         [PawsShot("turn_left_2")] static Camera T5() => Make(a => Turning(a, "AnimalPrev", .36f));
-        static void SameName(FlowApp a) { Lobby(a, 12f, 4); a.Me.Name = a.Rooms.Room.Players.First(p => !p.IsLocal).Name; a.Rooms.ChangeProfile(a.Me.Name, a.Me.AnimalId); a.Rooms.SetReady(true); }
-        static void BigLobby(FlowApp a) { GameSettings.Current.TextSize = 2; a.Rooms.Create("十二个字的名字也要放得下", "otter", 5, RoomAccess.InviteOnly, _ => { }); Run(a, .5f); a.Show(new LobbyPage()); Run(a, 6); }
+        static void SameName(FlowApp a) { Lobby(a, 12f, 4); a.Me.Name = a.Rooms.Room.Players.First(p => !p.IsLocal).Name; a.Rooms.ChangeProfile(a.Me.Name, a.Me.AnimalId); }
+        static void BigLobby(FlowApp a) { GameSettings.Current.TextSize = 2; a.Rooms.Create("十二个字的名字也要放得下", "otter", 5, RoomAccess.InviteOnly, _ => { }); Run(a, .5f); a.Show(new DeskPage()); Run(a, 6); }
 
         /// <summary>按钮的每种状态排成一张表：平时、悬停、按下、键盘选中、禁用、已选。</summary>
         [PawsShot("flow_00_button_states")] static Camera S00() => Make(a =>
@@ -94,10 +96,16 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_06_join_busy")] static Camera S06B() => Make(a => { a.JoinText = "PAWS22"; a.Show(new JoinPage()); Click("Join"); Run(a, .4f); });
         [PawsShot("flow_07_join_error_full")] static Camera S07() => Make(a => JoinWith(a, "FULL66"));
         [PawsShot("flow_07_join_error_format")] static Camera S08() => Make(a => JoinWith(a, "PAWS2!"));
-        [PawsShot("flow_08_lobby")] static Camera S09() => Make(a => Lobby(a, 5.5f));
-        [PawsShot("flow_08_lobby_guest")] static Camera S09C() => Make(a => { JoinWith(a, "PAWS22"); Run(a, 3); });
-        [PawsShot("flow_08_lobby_invite_bigtext")] static Camera S09D() => Make(BigLobby);
+        [PawsShot("flow_08_desk")] static Camera S09() => Make(a => Lobby(a, 5.5f));
+        [PawsShot("flow_08_desk_guest")] static Camera S09C() => Make(a => { JoinWith(a, "PAWS22"); Run(a, 3); });
+        [PawsShot("flow_08_desk_invite_bigtext")] static Camera S09D() => Make(BigLobby);
         [PawsShot("flow_09_countdown")] static Camera S10() => Make(Countdown);
+        [PawsShot("flow_17_games")] static Camera S30() => Make(a => { Lobby(a, 0); a.Show(new GamePage()); });
+        [PawsShot("flow_17_games_soon")] static Camera S31() => Make(a => { Lobby(a, 0); a.Show(new GamePage(GameCatalog.Holdem)); });
+        [PawsShot("flow_17_games_bigtext")] static Camera S32() => Make(a => { GameSettings.Current.TextSize = 2; GameSettings.Current.Bots = false; Lobby(a, 5); a.Show(new GamePage()); });
+        [PawsShot("flow_17_hall_menu")] static Camera S33() => Make(a => { Lobby(a, 0); a.Show(new HallMenuPage()); });
+        [PawsShot("flow_17_hall_menu_bigtext")] static Camera S34() => Make(a => { GameSettings.Current.TextSize = 2; Lobby(a, 0); a.Show(new HallMenuPage()); });
+        [PawsShot("flow_17_soon")] static Camera S35() => Make(a => { Lobby(a, 0); a.Use(HallDo.Shop, ""); });
         [PawsShot("flow_10_table_menu")] static Camera S11() => OverTable(a => a.OpenTableMenu());
         [PawsShot("flow_10_table_hint")] static Camera S11C() => OverTable(a => { });
         [PawsShot("flow_10_table_leave")] static Camera S11B() => OverTable(a => { a.OpenTableMenu(); Click("Leave"); });
@@ -114,7 +122,7 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_16_makeover_cloth")] static Camera S22() => Make(a => Makeover(a, 2, new AnimalLook { Outfit = "tux", Hat = "tophat", Trim = "#A23B4E" }, "cat"));
         [PawsShot("flow_16_makeover_fur")] static Camera S23() => Make(a => Makeover(a, 3, new AnimalLook { Fur = "#7FB2D9", Hat = "straw", Glasses = "shades" }, "frog"));
         [PawsShot("flow_16_makeover_bigtext", Width = 1440, Height = 900)] static Camera S24() => Make(a => { GameSettings.Current.TextSize = 2; Makeover(a, 0, null, "capybara"); }, .9f);
-        [PawsShot("flow_16_lobby_dressed")] static Camera S25() => Make(a => { a.Me.Look = smart; Lobby(a, 5.5f); });
+        [PawsShot("flow_16_desk_dressed")] static Camera S25() => Make(a => { a.Me.Look = smart; Lobby(a, 5.5f); });
         [PawsShot("flow_16_menu_dressed")] static Camera S26() => Make(a => { a.Me.Look = smart; a.Show(new MenuPage()); });
         /// <summary>2D 头像戴上每一样东西。</summary>
         [PawsShot("flow_16_portraits_dressed", Width = 1600, Height = 1000)] static Camera S27() => Make(a =>
@@ -143,7 +151,7 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_w_04_menu", Width = 1440, Height = 900)] static Camera W04() => Make(a => a.Show(new MenuPage()), .9f);
         [PawsShot("flow_w_05_create", Width = 1440, Height = 900)] static Camera W05() => Make(a => a.Show(new CreatePage()), .9f);
         [PawsShot("flow_w_07_join_error", Width = 1440, Height = 900)] static Camera W07() => Make(a => JoinWith(a, "FULL66"), .9f);
-        [PawsShot("flow_w_08_lobby_same_name", Width = 1440, Height = 900)] static Camera W08() => Make(SameName, .9f);
+        [PawsShot("flow_w_08_desk_same_name", Width = 1440, Height = 900)] static Camera W08() => Make(SameName, .9f);
         [PawsShot("flow_w_09_countdown", Width = 1440, Height = 900)] static Camera W09() => Make(Countdown, .9f);
         [PawsShot("flow_w_10_table_menu", Width = 1440, Height = 900)] static Camera W10() => OverTable(a => a.OpenTableMenu(), .9f);
         [PawsShot("flow_w_11_result", Width = 1440, Height = 900)] static Camera W11() => Make(Result, .9f);

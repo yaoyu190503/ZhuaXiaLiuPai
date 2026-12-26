@@ -38,7 +38,8 @@ namespace Paws.Characters
             var s = Shape.Wrap(Ink.Fur, Torso, around, rows); foreach (var m in body.Torso) s.Paint(m.Key, m.Value, Skin); return s;
         }
         /// <summary>躯干。outfit 是衣服的编号（LookCatalog.Outfits）；平常衣服胸前都有一只大口袋，不穿衣服时是斜挎的牌兜；正装没有，见 BodyFormal。</summary>
-        public static Shape BuildTorso(BodyPlan body, string outfit)
+        /// <summary>standing 是站着用的：不带腿，腿另外做，见 BodyLegs。</summary>
+        public static Shape BuildTorso(BodyPlan body, string outfit, bool standing = false)
         {
             bool print = outfit == "stripe" || outfit == "aloha"; bool pouch = Tailor.HasPouch(outfit); var s = Bare(body, outfit == "aloha" ? 42 : print ? 38 : pouch ? 32 : 36); float lift = ApronLift; Ink legs = Ink.Trousers; Ink[] All(params Ink[] more) { var l = new List<Ink>(Skin); l.AddRange(more); return l.ToArray(); }
             float Seen(Vector3 p, float f) => p.y < .630f ? -.01f : f; // 裤腰以下的花纹会被盖掉，不用画，省一大半的面
@@ -49,7 +50,7 @@ namespace Paws.Characters
                 case "vest": s.Paint(Ink.Apron, Tailor.Vest, Skin); s.Paint(Ink.Trousers, p => .60f - p.y).Raise(Ink.Apron, ApronLift); Buttons(.840f, .816f); break;
                 case "apron": s.Paint(Ink.Shirt, p => Tailor.Shirt(outfit, p), Skin).Paint(Ink.Trousers, p => .60f - p.y); Apron(); s.Raise(Ink.Shirt, Tailor.ShirtLift); break;
                 case "bare": s.Paint(Ink.Apron, Tailor.Sling, Skin).Raise(Ink.Apron, ApronLift); legs = Ink.Fur; lift = .003f; break;
-                case "suit": case "tux": case "gown": case "tang": case "trench": case "pilot": Formal(s, outfit); if (outfit == "gown") legs = Ink.Apron; break;
+                case "suit": case "tux": case "gown": case "tang": case "trench": case "pilot": Formal(s, outfit, standing); if (outfit == "gown") legs = Ink.Apron; break;
                 default: // 套头的上衣
                     s.Paint(outfit == "stripe" ? Ink.Shirt : Ink.Apron, p => Tailor.Shirt(outfit, p), Skin); var cloth = new[] { Ink.Shirt, Ink.Apron, Ink.Trim, Ink.HatPale, Ink.Gold };
                     if (outfit == "tee") s.Paint(Ink.Trim, p => Tailor.Collar(p) + .013f, Ink.Apron).Paint(Ink.Trim, Paw, Ink.Apron);
@@ -58,7 +59,7 @@ namespace Paws.Characters
                     else if (outfit == "aloha") s.Paint(Ink.HatPale, p => Seen(p, Tailor.Flower(AnimalBodies.Around(p), p.y, out _)), Ink.Apron).Paint(Ink.Gold, p => { Tailor.Flower(AnimalBodies.Around(p), p.y, out float h); return Seen(p, h); }, Ink.HatPale).Paint(Ink.Trim, p => Tailor.OpenCollar(p) + .020f, cloth);
                     s.Paint(Ink.Trousers, p => .640f - p.y, cloth); foreach (var c in cloth) s.Raise(c, c == Ink.Trim && outfit == "aloha" ? ApronLift + .003f : ApronLift); if (outfit == "aloha") Buttons(.862f, .826f); break;
             }
-            s.Raise(Ink.Trousers, .003f); Legs(); if (pouch) Pocket(); if (body.Spines) Spines(); return s;
+            s.Raise(Ink.Trousers, .003f); if (!standing) Legs(); if (pouch) Pocket(); if (body.Spines) Spines(); return s;
 
             // 离布边 8 毫米的一圈缝线
             void Stitch() => s.Paint(Ink.Pocket, p => p.y < .66f || p.y > .97f ? -.05f : .0016f - Mathf.Abs(Tailor.Overalls(p) - .0065f), Ink.Apron);

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Paws.Core;
+using Paws.Shared;
 
 namespace Paws.Flow
 {
@@ -16,6 +17,8 @@ namespace Paws.Flow
         public AnimalPreview Preview;
         public abstract void Build();
         public virtual void Tick(float dt) { }
+        /// <summary>不挡住后面的大堂或牌桌，只压暗一点。</summary>
+        protected void Veil(float dark = .66f) { var v = Ui.Fill(App.BackLayer, "Veil").gameObject.AddComponent<Image>(); v.color = new Color(.05f, .04f, .08f, dark); }
         /// <summary>按 Esc 或返回按钮。</summary>
         public virtual void GoBack() { }
         public virtual void Closed() { }
@@ -29,7 +32,7 @@ namespace Paws.Flow
     }
 
     /// <summary>
-    /// 整套流程：当前在哪一页、房间、存档、进出牌桌。不依赖播放模式，测试和截图里也能直接用。
+    /// 整套流程：当前在哪一页、房间、存档、进出大堂和牌桌。不依赖播放模式，测试和截图里也能直接用。
     /// </summary>
     public sealed class FlowApp
     {
@@ -44,11 +47,14 @@ namespace Paws.Flow
         /// <summary>换场景、退出、调分辨率由外面接手，测试里换成记录用的函数。</summary>
         public Action<string> LoadScene = _ => { }; public Action Quit = () => { }; public Action<GameSettings> ApplyScreen = _ => { };
 
-        Func<Page> afterBoot; Func<TableResult> tableResult; Action<bool> tableBlock; GameObject hint; bool started; int practiceSeats;
+        Func<Page> afterBoot; Func<TableResult> tableResult; Action<bool> tableBlock; GameObject hint; bool started; int practiceSeats; string going; CallBanner banner;
         CanvasGroup pageGroup; Text toast; RectTransform toastBox; float toastLeft; GameObject lastFocus;
 
         public PlayerProfile Me => Store.Profile;
         public bool AtTable => tableResult != null;
+        /// <summary>在大堂里走动。没有打开页面和弹窗时，键盘鼠标归大堂管。</summary>
+        public bool AtHall { get; private set; }
+        public bool Walking => AtHall && Page == null && !DialogOpen;
         public bool DialogOpen => DialogLayer.childCount > 0;
 
         public FlowApp(Canvas canvas, FlowStore store, IRoomService rooms)
@@ -56,7 +62,7 @@ namespace Paws.Flow
             Canvas = canvas; Store = store; Rooms = rooms; BackLayer = Ui.Fill(canvas.transform, "BackLayer"); PageLayer = Ui.Fill(canvas.transform, "Pages"); DialogLayer = Ui.Fill(canvas.transform, "Dialogs"); TopLayer = Ui.Fill(canvas.transform, "Top");
             pageGroup = PageLayer.gameObject.AddComponent<CanvasGroup>(); BuildTop();
             rooms.Notice += n => { Notes.Add(n); if (Notes.Count > 30) Notes.RemoveAt(0); };
-            rooms.Notice += n => { if (AtTable) Toast(n, 4.5f); };
+            rooms.Notice += n => { if (AtTable || AtHall) Toast(n, 4.5f); };
             rooms.Started += s => EnterTable(s); rooms.Lost += Lost;
         }
 
@@ -64,18 +70,19 @@ namespace Paws.Flow
         /// <summary>房间没了（房主走了、断线了、被请出去了）：不管在哪一页，都平安回到主菜单，再说清楚原因。</summary>
         void Lost(string why)
         {
-            lost = why; if (AtTable) LeaveTable(); else if (Page is LoadingPage) afterBoot = () => new MenuPage(); else { Show(new MenuPage()); Explain(); }
+            lost = why; if (AtTable) LeaveTable(); else if (AtHall) LeaveHall(); else if (Page is LoadingPage) afterBoot = () => new MenuPage(); else { Show(new MenuPage()); Explain(); }
         }
         void Explain() { if (lost == null) return; string why = lost; lost = null; Ask(why, Lang.T("已经回到主菜单。可以再输入一次房间码，或者自己开一桌。"), (Lang.T("知道了"), Look.Lamp, null)); }
 
-        /// <summary>牌桌上左上角写的：和谁在玩。</summary>
-        string TagText => !Rooms.IsOnline ? DemoText : TableSession.Current == null || !TableSession.Current.Online ? Lang.T("和电脑玩") : TableSession.Current.Follows ? Lang.F("联机　来回 {0} 毫秒", TableSession.Current.Wire.Ping) : Lang.T("联机　你是房主");
+        /// <summary>大堂和牌桌上左上角写的：和谁在玩。</summary>
+        string TagText => !Rooms.IsOnline ? DemoText : AtHall ? HallTag : TableSession.Current == null || !TableSession.Current.Online ? Lang.T("和电脑玩") : TableSession.Current.Follows ? Lang.F("联机　来回 {0} 毫秒", TableSession.Current.Wire.Ping) : Lang.T("联机　你是房主");
+        string HallTag { get { var r = Rooms.Room; return r == null || r.Players.Count < 2 ? Lang.T("大堂里只有你") : r.IAmHost ? Lang.F("{0} 个人　你是房主", r.Players.Count) : Lang.F("{0} 个人　来回 {1} 毫秒", r.Players.Count, Rooms.Ping); } }
         Text demoText; float tagIn;
         RectTransform demoTag;
-        /// <summary>菜单里放左下角；牌桌上放左上角，左下角留给右手的按键面板。</summary>
+        /// <summary>菜单里放左下角；大堂和牌桌上放左上角。</summary>
         void PlaceDemoTag(bool table)
         {
-            if (demoTag == null) return; if (Rooms.IsOnline) demoTag.gameObject.SetActive(table); demoText.text = TagText;
+            if (demoTag == null) return; demoTag.gameObject.SetActive(table || !Rooms.IsOnline); demoText.text = TagText;
             demoTag.anchorMin = demoTag.anchorMax = demoTag.pivot = table ? new Vector2(0, 1) : Vector2.zero; demoTag.anchoredPosition = new Vector2(20, table ? -16 : 16);
         }
 
@@ -85,7 +92,7 @@ namespace Paws.Flow
             var tag = Ui.Rect(TopLayer, 0, 0, 250, 34, new Color(.08f, .07f, .11f, .86f), 0, 6, "DemoTag"); demoTag = tag.rectTransform;
             Ui.Oval(tag.transform, 12, 11, 12, 12, FlowStyle.Lamp, 0); demoText = Ui.Label(tag.transform, DemoText, 34, 1, 210, 32, 19, FlowStyle.Cream); PlaceDemoTag(false);
             var t = Ui.Rect(TopLayer, 0, 0, 760, 58, FlowStyle.Ink, 4, 9, "Toast"); t.Line = FlowStyle.Lamp; toastBox = t.rectTransform; toastBox.anchorMin = toastBox.anchorMax = new Vector2(.5f, 0); toastBox.anchoredPosition = new Vector2(0, 42);
-            toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false);
+            toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false); banner = new CallBanner(this);
         }
 
         // ---- 切页 ----
@@ -127,13 +134,15 @@ namespace Paws.Flow
         {
             if (DialogOpen) { var c = dialogCancel; CloseDialog(); c?.Invoke(); }
             else if (AtTable && Page == null) OpenTableMenu();
+            else if (AtHall && Page == null) Show(new HallMenuPage());
             else Page?.GoBack();
         }
 
         public void Tick(float dt)
         {
             Rooms.Tick(dt); if (Page != null) { Page.Back?.Tick(dt); Page.Preview?.Tick(dt); Page.Tick(dt); }
-            if (AtTable && Rooms.IsOnline && (tagIn -= dt) <= 0) { tagIn = 1; demoText.text = TagText; }
+            if (AtTable || AtHall) { bool clear = Page == null; if (demoTag.gameObject.activeSelf != clear) demoTag.gameObject.SetActive(clear); if (hint != null && hint.activeSelf != clear) hint.SetActive(clear); }   // 有页面打开时，角上这两块会压住页面的按钮
+            banner.Tick(dt); if ((AtTable || AtHall) && Rooms.IsOnline && (tagIn -= dt) <= 0) { tagIn = 1; demoText.text = TagText; }
             if (toastLeft > 0 && (toastLeft -= dt) <= 0) toastBox.gameObject.SetActive(false);
         }
 
@@ -141,28 +150,70 @@ namespace Paws.Flow
         /// <summary>启动场景准备好了。第一次进来是启动页；从牌桌回来时接着走结算或主菜单。</summary>
         public void BootReady()
         {
-            DetachTable();
+            DetachTable(); DetachHall();
             if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); Show(new SplashPage()); if (Store.Warning != "") Toast(Store.Warning, 9); return; }
             var next = afterBoot; afterBoot = null; Show(next != null ? next() : new MenuPage()); Explain();
         }
         public void EnterFromSplash() { if (Me.Done) Show(new MenuPage()); else Show(new NamePage()); }
         public void SaveProfile() { Me.Done = true; Store.SaveProfile(); if (Store.Warning != "") Toast(Store.Warning, 6); }
         /// <summary>换语言：存好，当前这一页和左下角的标记马上换过来。牌桌上不换，那边的字和牌面开局时就摆好了。</summary>
-        public void SetLanguage(string id) { if (AtTable || Lang.Now == id) return; GameSettings.Current.Language = id; SaveSettings(); PlaceDemoTag(false); toastLeft = 0; toastBox.gameObject.SetActive(false); Redraw(); }
+        public void SetLanguage(string id) { if (AtTable || Lang.Now == id) return; GameSettings.Current.Language = id; SaveSettings(); PlaceDemoTag(AtHall); if (AtHall) MakeHint(); toastLeft = 0; toastBox.gameObject.SetActive(false); Redraw(); }
         public void SaveSettings() { GameSettings.Apply(GameSettings.Current); Store.SaveSettings(); }
+
+        /// <summary>换场景：先盖住画面。going 记着最后要去哪，半路改主意时，先载入好的那个场景就不用搭了。</summary>
+        void Go(string scene) { going = scene; Show(new LoadingPage(scene)); LoadScene(scene); }
+
+        // ---- 大堂 ----
+        /// <summary>自己开一个房间，进大堂。</summary>
+        public void OpenHall(RoomAccess access = RoomAccess.Code, Action<RoomReply> done = null)
+        {
+            var from = Page; Notes.Clear(); Rooms.Create(Me.Name, Me.AnimalId, RoomState.MaxPlayers, access, r => { if (Page != from) return; if (r.Ok) EnterHall(); else Toast(Lang.F("{0}。{1}", r.Reason, r.NextStep)); done?.Invoke(r); }, Me.Look);
+        }
+        /// <summary>已经在房间里了，进大堂。打完一局也从这里回去。</summary>
+        public void EnterHall() { if (Application.isPlaying && PawsFactories.Walkers != null && Rooms.Room != null) foreach (var p in Rooms.Room.Players) PawsFactories.Walkers.Warm(p.AnimalId, p.Look); DetachHall(); Go(PawsScenes.Hall); }
+        /// <summary>大堂场景载入好了，先问一声还要不要搭：可能半路就开局了，或者房间没了。</summary>
+        public bool HallWanted => going == null || going == PawsScenes.Hall;
+        /// <summary>大堂搭好了，把画面交给它。</summary>
+        public void AttachHall()
+        {
+            if (!started) { started = true; Store.Load(); } DetachTable(); AtHall = true; Show(null); PlaceDemoTag(true); MakeHint(); ApplyScreen(GameSettings.Current); if (lost != null) LeaveHall();   // 大堂还没搭好，房主就走了
+        }
+        void DetachHall() { if (!AtHall) return; AtHall = false; DropHint(); PlaceDemoTag(false); ApplyScreen(GameSettings.Current); }
+        void LeaveHall() { DetachHall(); Rooms.Leave(); afterBoot = () => new MenuPage(); Go(PawsScenes.Boot); }
+        /// <summary>关掉页面：在大堂里就接着走，不在就回主菜单。</summary>
+        public void Home() => Show(AtHall ? null : new MenuPage());
+        /// <summary>大堂里走到一处按了 E。</summary>
+        public void Use(HallDo what, string id)
+        {
+            switch (what)
+            {
+                case HallDo.Game: Show(new GamePage(id)); break;
+                case HallDo.Place: Show(new GamePage(GameCatalog.Paws, id)); break;
+                case HallDo.Desk: Show(new DeskPage()); break;
+                case HallDo.Mirror: Show(new ProfilePage(true)); break;
+                case HallDo.Leave: AskLeaveHall(); break;
+                case HallDo.Shop: Ask(Lang.T("道具商店还在筹备"), Lang.T("以后在这里用筹码换小道具，带到牌桌上用。规则定下来就开门。"), (Lang.T("知道了"), Look.Lamp, null)); break;
+                case HallDo.Chips: Ask(Lang.T("筹码柜台还在筹备"), Lang.T("以后在这里领筹码，只在这栋楼里用。规则定下来就开门。"), (Lang.T("知道了"), Look.Lamp, null)); break;
+            }
+        }
+        public void AskLeaveHall() => Ask(Lang.T("离开大酒店？"), Rooms.Room != null && Rooms.Room.IAmHost && Rooms.Room.Players.Count > 1 ? Lang.T("你是房主，你走了，大家都会回到主菜单。") : Lang.T("想回来的话，再开一次，或者再输入一次房间码。"), (Lang.T("离开"), Look.Brick, BackToMenu), (Lang.T("留下"), Look.Night, null));
+        /// <summary>有人叫大家坐下，正在数。</summary>
+        public bool Counting => Rooms.Room != null && Rooms.Room.Phase == RoomPhase.Countdown;
+        /// <summary>等一下，我还没好。</summary>
+        public void Hold() { if (!Counting) return; var r = Rooms.Hold(); if (!r.Ok) Toast(r.Reason); }
 
         // ---- 牌桌 ----
         /// <summary>和电脑玩：空位全由电脑坐，不用等人，也不用联网。</summary>
         public void Practice(int seats)
         {
             practiceSeats = seats; Rooms.Leave(); var rng = new System.Random(); var s = new TableSession { SeatCount = seats, LocalSeat = 0, Seed = rng.Next(1, int.MaxValue), FullRound = true }; s.Place = PlaceCatalog.Settle(GameSettings.Current.Place, s.Seed);
-            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? Lang.F("陪练{0}", i) : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0, Ready = true });
+            for (int i = 0; i < seats; i++) s.Players.Add(new SeatPlayer { Seat = i, Name = i > 0 ? Lang.F("陪练{0}", i) : Me.Name != "" ? Me.Name : Nickname.Default, AnimalId = i == 0 ? Me.AnimalId : LocalRoomService.PickAnimal(s.Players.Select(p => p.AnimalId), rng), Look = i == 0 ? AnimalLook.Clean(Me.Look) : new AnimalLook(), IsLocal = i == 0, IsHost = i == 0 });
             EnterTable(s);
         }
         void EnterTable(TableSession s)
         {
-            if (Application.isPlaying) foreach (var p in s.Players) Paws.Shared.PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 趁着换场景，先在后台把大家的头和毛算好
-            TableSession.Current = s; TableSession.Finished = FinishTable; Show(new LoadingPage()); LoadScene(PawsScenes.Table);
+            if (Application.isPlaying) foreach (var p in s.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look); // 趁着换场景，先在后台把大家的头和毛算好
+            TableSession.Current = s; TableSession.Finished = FinishTable; DetachHall(); Go(PawsScenes.Table);
         }
 
         /// <summary>牌桌场景摆好了，把暂停菜单挂上去。直接打开牌桌场景时也走这里。</summary>
@@ -171,26 +222,31 @@ namespace Paws.Flow
             if (!started) { started = true; Store.Load(); ApplyScreen(GameSettings.Current); }
             DetachTable(); tableResult = result ?? (() => new TableResult()); tableBlock = block; TableSession.Finished = FinishTable; Show(null); PlaceDemoTag(true);
             if (lost != null) { LeaveTable(); return; }   // 牌桌还没摆好，房主就走了
-            var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, Lang.T("Esc 菜单"), 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
+            MakeHint();
         }
-        void DetachTable() { tableResult = null; tableBlock = null; PlaceDemoTag(false); if (hint != null) { Ui.Remove(hint); hint = null; } }
+        void MakeHint()
+        {
+            DropHint(); var h = Ui.Rect(TopLayer, 0, 0, 132, 38, new Color(.08f, .07f, .11f, .86f), 0, 6, "EscHint"); var r = h.rectTransform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-20, -16); Ui.Label(r, Lang.T("Esc 菜单"), 0, 1, 132, 36, 20, FlowStyle.Cream, TextAnchor.MiddleCenter); hint = h.gameObject;
+        }
+        void DropHint() { if (hint != null) { Ui.Remove(hint); hint = null; } }
+        void DetachTable() { tableResult = null; tableBlock = null; PlaceDemoTag(false); if (!AtHall) DropHint(); }
 
         public void OpenTableMenu() { tableBlock?.Invoke(true); if (hint != null) hint.SetActive(false); Show(new TableMenuPage()); }
         public void CloseTableMenu() { Show(null); if (hint != null) hint.SetActive(true); tableBlock?.Invoke(false); }
         public void EndTable() => FinishTable(tableResult != null ? tableResult() : new TableResult());
         void FinishTable(TableResult r)
         {
-            if (Rooms.IsOnline && Rooms.Room != null) Rooms.ReturnToLobby();   // 房主一收桌，大家都收
-            DetachTable(); afterBoot = () => new ResultPage(r); Show(new LoadingPage()); LoadScene(PawsScenes.Boot);
+            if (Rooms.Room != null) Rooms.ReturnToLobby();   // 房主一收桌，大家都收
+            DetachTable(); afterBoot = () => new ResultPage(r); Go(PawsScenes.Boot);
         }
-        public void LeaveTable() { DetachTable(); Rooms.Leave(); practiceSeats = 0; afterBoot = () => new MenuPage(); Show(new LoadingPage()); LoadScene(PawsScenes.Boot); }
+        public void LeaveTable() { DetachTable(); Rooms.Leave(); practiceSeats = 0; afterBoot = () => new MenuPage(); Go(PawsScenes.Boot); }
 
-        /// <summary>再来一局：有房间就回候场并清掉准备；练习就直接重开。</summary>
+        /// <summary>再来一局：和朋友玩就一起回大堂；和电脑玩就直接重开。</summary>
         public void PlayAgain()
         {
-            if (Rooms.Room != null) { Rooms.ReturnToLobby(); Show(new LobbyPage()); }
+            if (Rooms.Room != null) EnterHall();
             else Practice(practiceSeats > 0 ? practiceSeats : TableSession.Current != null ? TableSession.Current.SeatCount : 4);
         }
-        public void BackToMenu() { Rooms.Leave(); practiceSeats = 0; Show(new MenuPage()); }
+        public void BackToMenu() { practiceSeats = 0; if (AtHall) { LeaveHall(); return; } Rooms.Leave(); Show(new MenuPage()); }
     }
 }

@@ -8,7 +8,7 @@ namespace Paws.World
     {
         public static void Register()
         {
-            PawsFactories.Table = TableView.Create; PawsFactories.SeatCamera = SeatCameraView.Create;
+            PawsFactories.Table = TableView.Create; PawsFactories.SeatCamera = SeatCameraView.Create; PawsFactories.Hall = HallView.Create;
             GameSettings.MarkConnected(nameof(GameSettings.LookSpeed)); GameSettings.MarkConnected(nameof(GameSettings.FieldOfView)); GameSettings.MarkConnected(nameof(GameSettings.ReduceShake));
         }
     }

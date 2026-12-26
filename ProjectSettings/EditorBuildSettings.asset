@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Boot.unity
     guid: 460868cb18e949c49ba5f836e22b7678
   - enabled: 1
+    path: Assets/Scenes/Hall.unity
+    guid: fea6aeac8ae9658439dcf42ecec22b18
+  - enabled: 1
     path: Assets/Scenes/Table.unity
     guid: 694dc8c024b0b564591df2f8b322b98f
   - enabled: 1

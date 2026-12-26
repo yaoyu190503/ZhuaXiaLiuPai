@@ -80,8 +80,8 @@ namespace Paws.Flow
         {
             Scene(FlowStyle.Night, Mid + 28, 150, -9, 1.3f, 760); bool latin = Lang.Latin;
             Ui.Title(Root, Lang.T("爪下留牌"), 96, 40, latin ? 500 : 640, 140, 104, FlowStyle.Cream, TextAnchor.MiddleLeft, 8); Ui.Seal(Root, Lang.T("打烊"), latin ? 620 : 560, 58, 46, -7); Ui.Languages(App, FlowStyle.W - 40 - Ui.LanguagesWide, 34);
-            float y = 214; PawsButton B(string t, Look k, System.Action a, float h = 72) { var b = Ui.Button(Root, t, 100, y, 420, h, k, a, 29); y += h + 14; return b; }
-            First = B(Lang.T("开一局"), Look.Lamp, () => App.Show(new CreatePage()), 104); B(Lang.T("输入房间码"), Look.Cream, () => App.Show(new JoinPage()), 76); B(Lang.T("玩法介绍"), Look.Cream, () => App.Show(new CardsPage(() => App.Show(new MenuPage())))); B(Lang.T("个人资料"), Look.Night, () => App.Show(new ProfilePage())); B(Lang.T("设置"), Look.Night, () => App.Show(new SettingsPage(() => App.Show(new MenuPage())))); B(Lang.T("退出"), Look.Night, GoBack, 56);
+            float y = 196; PawsButton B(string t, Look k, System.Action a, float h = 66, int size = 27) { var b = Ui.Button(Root, t, 100, y, 420, h, k, a, size); y += h + 11; return b; }
+            First = B(Lang.T("进大堂"), Look.Lamp, () => App.OpenHall(), 104, 38); B(Lang.T("输入房间码"), Look.Cream, () => App.Show(new JoinPage()), 74, 29); B(Lang.T("开一局"), Look.Cream, () => App.Show(new CreatePage())); B(Lang.T("玩法介绍"), Look.Cream, () => App.Show(new CardsPage(() => App.Show(new MenuPage())))); B(Lang.T("个人资料"), Look.Night, () => App.Show(new ProfilePage())); B(Lang.T("设置"), Look.Night, () => App.Show(new SettingsPage(() => App.Show(new MenuPage())))); B(Lang.T("退出"), Look.Night, GoBack, 56);
 
             // 这就是你坐下后的样子。换一只马上存好
             pick = new AnimalPick(Root, Mid, 204, CardWide, 560, App.Me.Name, App.Me.AnimalId, App.Me.Look, (id, look) => { App.Me.AnimalId = id; App.Me.Look = look; App.SaveProfile(); }); Preview = pick.Preview;

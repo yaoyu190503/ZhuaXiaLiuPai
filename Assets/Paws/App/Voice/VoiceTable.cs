@@ -10,7 +10,7 @@ using Paws.Shared;
 namespace Paws.App
 {
     /// <summary>
-    /// 牌桌上的语音：把自己的小包交给 Link，把别人的小包分到各自的嘴边，再在右上角显示麦克风开没开、谁在说话。
+    /// 牌桌上和大堂里的语音：把自己的小包交给 Link，把别人的小包分到各自的嘴边，再在右上角显示麦克风开没开、谁在说话。
     /// 联机时 Link 是 NetVoice，由房主转给大家；自己练习时是 ParrotLink：对面那位陪练会把你的话学一遍。
     /// </summary>
     public sealed class VoiceTable : MonoBehaviour
@@ -21,6 +21,8 @@ namespace Paws.App
         IVoiceLink link; IVoice voice; ITalker mine; int me; readonly float[] pcm = new float[VoiceFormat.Frame]; Shape lamp, bar; Text text; float barWidth; RectTransform tag;
         /// <summary>谁在说话的头像和语音条。没有镜头时是 null。</summary>
         public VoiceRows Rows { get; private set; }
+        /// <summary>有页面打开时不收 M 键，免得改名字时打个 m 就静音了。</summary>
+        public bool InputBlocked;
 
         public static VoiceTable Create(Transform parent, TableSession session, List<ICharacterRig> rigs, List<SeatPlayer> players, ISeatCamera cam, IVoice voice, System.Func<int, string> nameOf = null)
         {
@@ -44,7 +46,7 @@ namespace Paws.App
         void Update()
         {
             if (link is ParrotLink p) p.On = GameSettings.Current.VoiceParrot && GameSettings.Current.Voice != 0; link?.Tick(Mathf.Min(Time.unscaledDeltaTime, .1f)); if (voice != null && mine != null && voice.Talking) mine.Say(voice.Loud, voice.Bright);
-            var k = Keyboard.current; if (k != null && k[Key.M].wasPressedThisFrame) Toggle(); Advance(Mathf.Min(Time.unscaledDeltaTime, .1f));
+            var k = Keyboard.current; if (k != null && !InputBlocked && k[Key.M].wasPressedThisFrame) Toggle(); Advance(Mathf.Min(Time.unscaledDeltaTime, .1f));
         }
         /// <summary>推进右上角的画面。截图和测试直接调用。</summary>
         public void Advance(float dt)

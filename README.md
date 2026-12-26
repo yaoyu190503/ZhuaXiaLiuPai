@@ -5,6 +5,7 @@
 ![海边露台上的一桌牌](docs/cover.jpg)
 
 - **4 到 6 人一桌**，和朋友联机；人不齐由电脑补位，一个人也能玩
+- **酒店大堂**：大家先进同一个大堂，第一人称走来走去，说说话、照照镜子，挑张桌子再一起坐下（新做的，下一版发布，现在[用 Unity 打开](#用-unity-打开)就能走进去）
 - **20 只动物**，帽子、衣服、毛色、五官都能改
 - **4 个场景**：雨夜餐馆、夜行列车、海边露台、老酒店大厅
 - **中文、英语、德语**，同桌可以各用各的
@@ -13,9 +14,10 @@
 | | |
 |---|---|
 | ![抓住了](docs/caught.jpg) | ![老酒店大厅](docs/hotel.jpg) |
-| ![主菜单](docs/menu.jpg) | ![开一局](docs/start.jpg) |
+| ![酒店大堂](docs/hall.jpg) | ![今晚玩什么](docs/start.jpg) |
+| ![更衣镜](docs/mirror.jpg) | ![主菜单](docs/menu.jpg) |
 
-**只想玩** → [直接玩](#直接玩)　|　**想看工程、自己改** → [用 Unity 打开](#用-unity-打开)　|　[English quick start](#english-quick-start)
+**只想玩** → [直接玩](#直接玩)　|　**想看工程** → [用 Unity 打开](#用-unity-打开)　|　**想拿它做自己的游戏** → [共创说明](共创说明.md)　|　[English quick start](#english-quick-start)
 
 ---
 
@@ -77,7 +79,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 1. 在 Unity 下方的 **Project** 窗口里，打开 `Assets` → `Scenes`，**双击 `Boot`**。
 2. 点窗口正上方的 **▶** 按钮。
-3. 起个名字，选一只动物，主菜单点 **开一局** → **和电脑玩**。
+3. 起个名字，选一只动物。主菜单点 **进大堂**，到处走走；想马上打牌就点 **开一局** → **和电脑玩**。
 
 再点一次 ▶ 就停下。
 
@@ -102,6 +104,8 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 3. **藏牌**：点一张牌，按住 `S` 或 `D`。1.5 秒牌脱手，再过半秒掉到桌下就藏好了。在这之前都会被抓。最后一张不能藏。
 4. **抓人**：警长看到有人藏牌，按 `F` 吹哨，再指那个人。指对了，警徽换给他；指错了，警长罚摸 1 张。警长自己不能藏牌。
 
+牌桌上的按键：
+
 | 按键 | 做什么 |
 |---|---|
 | 移动鼠标 | 转头看人，别人也看得到你在看谁 |
@@ -116,18 +120,34 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 | `M` | 开关麦克风，语音默认是关的 |
 | `Esc` | 菜单 |
 
+在大堂里走动时，按键是这些（下一版才有）：
+
+| 按键 | 做什么 |
+|---|---|
+| `W` `A` `S` `D` | 走路，按住 `Shift` 跑 |
+| 移动鼠标 | 看四周 |
+| `E` | 用面前的东西：坐下、照镜子、问前台、出门 |
+| `G` | 随时挑个游戏，叫大家坐下 |
+| `Tab` | 看房间码和客人 |
+| `X` | 有人叫坐下时，喊“等一下” |
+
 一共 90 张牌，除了常规牌还有响铃、加单、抽牌、贴牌、私账五种特殊牌。每种有什么用，主菜单的 **玩法介绍** 里有图有字。
 
 ![六件正装，十只动物](docs/clothes.jpg)
 
 ## 和朋友一起玩
 
-一个人开桌当房主，把 6 位房间码发给朋友，朋友点 **输入房间码** 加入。每个人要用同一个版本的游戏，都到 [发布页](https://github.com/yaoyu190503/ZhuaXiaLiuPai/releases/latest) 下载最新的就行。
+一个人当房主，把 6 位房间码发给朋友，朋友点 **输入房间码** 加入。
+
+- 现在发布的 v0.1：房主点 **开一局** → **和朋友玩**，人到齐了朋友点 **准备**，房主点 **开局**。
+- 工程里的新版：房主点 **进大堂**，按 `Tab` 看房间码。人到了以后，谁都可以挑个游戏叫大家坐下，不用等房主。
+
+每个人要用同一个版本的游戏，都到 [发布页](https://github.com/yaoyu190503/ZhuaXiaLiuPai/releases/latest) 下载最新的就行。
 
 - 在同一个 Wi-Fi：直接就能连。
 - 各在各家：游戏没有自己的服务器，要先用一个虚拟局域网软件把几台电脑连起来。
 
-详细步骤和连不上怎么办，看 [怎么一起玩](文档/怎么一起玩.txt)。
+详细步骤和连不上怎么办，看 [怎么一起玩](文档/怎么一起玩.txt)（写的是新版；v0.1 看压缩包里自带的那份）。
 
 ## 常见问题
 
@@ -147,7 +167,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 |---|---|
 | `Assets/Scenes` | 场景，从 `Boot` 开始 |
 | `Assets/Paws/Core` | 规则：出牌、抓人、联机消息、三种语言 |
-| `Assets/Paws/World` | 四个场景、桌子、灯光 |
+| `Assets/Paws/World` | 酒店大堂、四个场景、桌子、灯光 |
 | `Assets/Paws/Characters` | 动物、毛发、衣服 |
 | `Assets/Paws/Hands` | 双手动作和牌 |
 | `Assets/Paws/Flow` | 菜单和各个页面 |
@@ -159,7 +179,9 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 ## 版权
 
-- 游戏的代码、牌面和音乐：版权归作者所有。这个仓库**没有附开源许可证**，欢迎下载来看、来玩；想转载、改编或商用，请先在 Issues 里问一声。
+- 游戏的代码、牌面、动物、场景和音乐：版权归作者所有。
+- **可以下载、修改、做成你自己的免费游戏，写明来自《爪下留牌》就行。想拿去赚钱，先在 Issues 里谈。** 具体能做什么、怎么署名、想加新游戏从哪里开始，看 [共创说明](共创说明.md)。
+- 这不是通常说的“开源许可证”，因为不能拿去商用。
 - 字体 Noto Sans SC 按 SIL Open Font License 使用，见 [许可文件](Assets/Paws/Shared/Resources/Paws/NotoSansSC-LICENSE.txt)。
 
 ---
@@ -167,6 +189,8 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 ## English quick start
 
 *Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. Windows only.
+
+New in the project, coming in the next release: a hotel lobby you walk around in first person with your friends, before you all sit down at a table together.
 
 **Just play**
 
@@ -184,4 +208,4 @@ To play with friends on the same Wi-Fi, one player hosts and shares the 6-charac
 3. **Open**: in Unity Hub choose **Add project from disk** and pick the extracted folder, the one that contains `Assets`. The first import takes a few minutes.
 4. **Play**: in the Project window double-click `Assets/Scenes/Boot`, then press **▶**.
 
-No open-source license is attached. All rights reserved by the author. Please open an issue before reusing anything.
+**Make your own game from it:** you may change it and share your own free version as long as you credit *Sleight of Paw*. Anything that earns money needs permission first. See [the terms](共创说明.md#english). This is not an open-source license.

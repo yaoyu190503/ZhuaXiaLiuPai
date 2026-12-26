@@ -64,8 +64,8 @@ namespace Paws.Tests.Core
         /// <summary>联机时收到的是中文原句，各自翻成自己的语言；不认识的、空位不够的都不显示。</summary>
         [Test] public void Heard_TranslatesKnownSentencesOnly()
         {
-            Speak("en"); Assert.AreEqual("Kiki sat down", Lang.Heard("{0} 坐下了", new[] { "Kiki" })); Speak("de"); Assert.AreEqual("Kiki setzt sich dazu", Lang.Heard("{0} 坐下了", new[] { "Kiki" })); Speak("zh"); Assert.AreEqual("Kiki 坐下了", Lang.Heard("{0} 坐下了", new[] { "Kiki" }));
-            foreach (string id in new[] { "zh", "en" }) { Speak(id); Assert.IsNull(Lang.Heard("随便写的一句", new string[0])); Assert.IsNull(Lang.Heard("{0} 坐下了", new string[0])); Assert.IsNull(Lang.Heard(null, null)); }
+            Speak("en"); Assert.AreEqual("Kiki came in", Lang.Heard("{0} 进来了", new[] { "Kiki" })); Speak("de"); Assert.AreEqual("Kiki ist da", Lang.Heard("{0} 进来了", new[] { "Kiki" })); Speak("zh"); Assert.AreEqual("Kiki 进来了", Lang.Heard("{0} 进来了", new[] { "Kiki" }));
+            foreach (string id in new[] { "zh", "en" }) { Speak(id); Assert.IsNull(Lang.Heard("随便写的一句", new string[0])); Assert.IsNull(Lang.Heard("{0} 进来了", new string[0])); Assert.IsNull(Lang.Heard(null, null)); }
         }
 
         /// <summary>每张牌在英语、德语里都换上了自己的红标签：和中文版不同，彼此也不同；其余的地方不变。</summary>
