@@ -15,7 +15,7 @@ using Paws.Shared;
 namespace Paws.App.Editor
 {
     /// <summary>
-    /// 一次启动做完：-executeMethod Paws.App.Editor.PawsCli.Run -paws setup,test,shots,build [-shotFilter 前缀]
+    /// 一次启动做完：-executeMethod Paws.App.Editor.PawsCli.Run -paws setup,test,shots,build [-shotFilter 前缀] [-release 正式版] [-releaseCheck 正式版的设置，只多带自动检查]
     /// 结果看日志里以 PAWS 开头的行。退出码 0 成功，2 测试失败，3 截图出错，4 打包失败，5 其他错误。
     /// </summary>
     public static class PawsCli
@@ -24,6 +24,7 @@ namespace Paws.App.Editor
         /// <summary>打包放哪里。制作人可能正开着平时那份在玩，自查用 -buildTo 打到别处，不去动它。</summary>
         public static string ExePath => Arg("-buildTo") ?? "Builds/ZhuaXiaLiuPai/ZhuaXiaLiuPai.exe";
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+        static bool Flag(string n) => Array.IndexOf(Environment.GetCommandLineArgs(), n) >= 0;
 
         [MenuItem("爪下留牌/重建全部")] public static void Setup()
         {
@@ -70,11 +71,13 @@ namespace Paws.App.Editor
             f(new GameObject(name).AddComponent<T>()); EditorSceneManager.SaveScene(s, "Assets/Scenes/" + name + ".unity");
         }
 
-        [MenuItem("爪下留牌/打包 Windows 开发版")] public static void BuildMenu() => Build();
-        static bool Build()
+        [MenuItem("爪下留牌/打包 Windows 开发版")] public static void BuildMenu() => Build(false, false);
+        /// <summary>release：给别人玩的正式版，没有开发面板和自动检查。check：同样是正式版，只把自动检查编进去，用来测，不发出去。</summary>
+        static bool Build(bool release, bool check)
         {
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
-            var r = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.Development);
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray(), locationPathName = ExePath, targetGroup = BuildTargetGroup.Standalone, target = BuildTarget.StandaloneWindows64,
+                options = release || check ? BuildOptions.None : BuildOptions.Development, extraScriptingDefines = check ? new[] { "DEVELOPMENT_BUILD" } : null });
             Debug.Log("PAWS build " + r.summary.result + " errors=" + r.summary.totalErrors + " MB=" + r.summary.totalSize / 1048576); return r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
         }
 
@@ -140,7 +143,7 @@ namespace Paws.App.Editor
                 if (what.Contains("setup")) Setup();
                 if (what.Contains("test") && !Test()) code = 2;
                 if (what.Contains("shots") && !Shots(Arg("-shotFilter"))) code = code == 0 ? 3 : code;
-                if (what.Contains("build") && !Build()) code = 4;
+                if (what.Contains("build") && !Build(Flag("-release"), Flag("-releaseCheck"))) code = 4;
             }
             catch (Exception e) { Debug.LogError("PAWS crashed " + e); code = 5; }
             Debug.Log("PAWS exit " + code); EditorApplication.Exit(code);

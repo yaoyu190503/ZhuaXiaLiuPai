@@ -15,21 +15,35 @@
 | ![抓住了](docs/caught.jpg) | ![老酒店大厅](docs/hotel.jpg) |
 | ![主菜单](docs/menu.jpg) | ![开一局](docs/start.jpg) |
 
-[English quick start](#english-quick-start)
+**只想玩** → [直接玩](#直接玩)　|　**想看工程、自己改** → [用 Unity 打开](#用-unity-打开)　|　[English quick start](#english-quick-start)
 
 ---
 
-## 先看这里
+## 直接玩
 
-这个仓库放的是**游戏的工程文件**，要用免费的 Unity 打开。目前还没有放双击就能玩的安装包。
+不用装 Unity，也不用注册账号。需要 Windows 10 或 11 的 64 位电脑（目前只在 Windows 11 上试过），下载约 95 MB，解压后约 280 MB。
 
-需要准备：
+1. 打开 [发布页](https://github.com/yaoyu190503/ZhuaXiaLiuPai/releases/latest)，在 **Assets** 下面点 **ZhuaXiaLiuPai-v0.1-windows.zip**。旁边的 Source code 是工程文件，不能直接玩。
+2. 下载完，在压缩包上点右键 → **全部解压缩**。一定要先解压，不能直接在压缩包里打开。
+3. 打开解压出来的文件夹，双击 **ZhuaXiaLiuPai.exe**。
+4. 起个名字，选一只动物，主菜单点 **开一局** → **和电脑玩**。
+
+> **Windows 说“已保护你的电脑”**：因为游戏还没有买签名。确认是从上面的发布页下载的，再点“更多信息” → “仍要运行”。
+> 有些电脑开着“智能应用控制”，会直接拦下，不给“仍要运行”，这样的电脑暂时玩不了。
+
+不想玩了，把整个文件夹删掉就行，没有安装程序。名字和设置另外存在 `%USERPROFILE%\AppData\LocalLow\ZhuaXiaLiuPai`，想清干净可以一起删。
+
+---
+
+## 用 Unity 打开
+
+想看工程、自己改，才需要这一段。要准备：
 
 - 一台 Windows 10 或 11 的电脑（Mac 和 Linux 没有试过）
 - 大约 15 GB 空硬盘，大部分是 Unity 自己占的
 - 一个免费的 Unity 账号，装 Unity 时会让你登录
 
-## 第一步：下载
+### 第一步：下载工程
 
 **不会用 Git，就用这个办法：**
 
@@ -45,7 +59,7 @@
 git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 ```
 
-## 第二步：装 Unity
+### 第二步：装 Unity
 
 1. 到 [Unity 官网](https://unity.com/download) 下载 **Unity Hub**，装好并登录。它会让你领一个许可证，选免费的 **Personal**。
 2. 要装的版本是 **6000.3.31f1**。可以跳过这一条直接做第三步，Hub 发现你没有这个版本时会提示你装；也可以自己到 [版本列表](https://unity.com/releases/editor/archive) 里找。
@@ -53,13 +67,13 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 请用同一个版本。版本不同，Unity 会要求转换工程，可能出错。
 
-## 第三步：打开工程
+### 第三步：打开工程
 
 1. 打开 Unity Hub，点 **Projects（项目）** → **Add（添加）** → **Add project from disk（从磁盘添加项目）**。
 2. 选刚才解压出来的文件夹。选对的话，里面能直接看到 `Assets`、`Packages`、`ProjectSettings` 三个文件夹。
 3. 点列表里的这个工程。**第一次打开要等几分钟**，Unity 在整理素材，不是卡死了。以后就快了。
 
-## 第四步：开始玩
+### 第四步：开始玩
 
 1. 在 Unity 下方的 **Project** 窗口里，打开 `Assets` → `Scenes`，**双击 `Boot`**。
 2. 点窗口正上方的 **▶** 按钮。
@@ -69,7 +83,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 > 点了 ▶ 什么都没有？多半是没有先双击 `Boot`。
 
-## 想要一个能双击的 exe
+### 自己打一个 exe
 
 1. 菜单 **File** → **Build Profiles**，左边选 **Windows**。
 2. 点 **Build**，选一个空文件夹。
@@ -108,7 +122,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 ## 和朋友一起玩
 
-一个人开桌当房主，把 6 位房间码发给朋友，朋友点 **输入房间码** 加入。每个人要用同一个版本的游戏。
+一个人开桌当房主，把 6 位房间码发给朋友，朋友点 **输入房间码** 加入。每个人要用同一个版本的游戏，都到 [发布页](https://github.com/yaoyu190503/ZhuaXiaLiuPai/releases/latest) 下载最新的就行。
 
 - 在同一个 Wi-Fi：直接就能连。
 - 各在各家：游戏没有自己的服务器，要先用一个虚拟局域网软件把几台电脑连起来。
@@ -121,9 +135,11 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 **打开时说有编译错误，问要不要进安全模式**　先看版本是不是 6000.3.31f1。版本对的话，关掉 Unity，删掉工程里的 `Library` 文件夹再打开。这个文件夹是自动生成的，删了会重新做。
 
-**Windows 说“已保护你的电脑”**　自己打出来的 exe 没有买签名，所以会提示。确认是你自己做的，再点“更多信息” → “仍要运行”。
+**双击以后没反应，或者说缺文件**　多半是没有先解压，或者只拿出了 `.exe`。整个文件夹要放在一起。
 
-**还是不行**　在 [Issues](https://github.com/yaoyu190503/ZhuaXiaLiuPai/issues) 里留言，写上你的 Unity 版本，再附一张报错的截图。
+**连不上朋友**　看 [怎么一起玩](文档/怎么一起玩.txt) 的第四节。
+
+**还是不行**　在 [Issues](https://github.com/yaoyu190503/ZhuaXiaLiuPai/issues) 里留言，写上你是直接玩还是用 Unity 打开的，再附一张截图。
 
 ## 文件夹里有什么
 
@@ -150,11 +166,22 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 ## English quick start
 
-*Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. This repository holds the Unity project; there is no ready-made download yet. Developed and tested on Windows only.
+*Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. Windows only.
+
+**Just play**
+
+1. Open the [latest release](https://github.com/yaoyu190503/ZhuaXiaLiuPai/releases/latest) and download **ZhuaXiaLiuPai-v0.1-windows.zip** (not "Source code").
+2. Extract the whole zip, then double-click **ZhuaXiaLiuPai.exe**.
+3. If Windows shows "Windows protected your PC", that is because the game is not code-signed. Choose **More info** → **Run anyway** only if you got it from the release page above.
+4. Switch the language at the top right of the title screen.
+
+To play with friends on the same Wi-Fi, one player hosts and shares the 6-character room code. Friends elsewhere need a virtual LAN tool first, because the game has no server of its own.
+
+**Open the project in Unity**
 
 1. **Download**: click the green **Code** button → **Download ZIP**, then extract it. Or run `git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git`.
 2. **Install Unity**: get [Unity Hub](https://unity.com/download) and Unity **6000.3.31f1**. The free Personal license is enough.
 3. **Open**: in Unity Hub choose **Add project from disk** and pick the extracted folder, the one that contains `Assets`. The first import takes a few minutes.
-4. **Play**: in the Project window double-click `Assets/Scenes/Boot`, then press **▶**. Switch the language at the top right of the title screen.
+4. **Play**: in the Project window double-click `Assets/Scenes/Boot`, then press **▶**.
 
 No open-source license is attached. All rights reserved by the author. Please open an issue before reusing anything.

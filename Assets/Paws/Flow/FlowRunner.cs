@@ -69,10 +69,8 @@ namespace Paws.Flow
 #endif
                 gameObject.AddComponent<FlowSelfTest>().Out = test; return System.IO.Path.Combine(test, "save"); }
 #endif
-#if DEVELOPMENT_BUILD
             // 自动检查一律用自己的临时存档：玩家自己的设置和名字，检查时既不读也不改
             { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.FindIndex(a, x => x.EndsWith("SelfTest") || x.EndsWith("Smoke") || x == "-worldCheck"); if (i >= 0 && i + 1 < a.Length) return System.IO.Path.Combine(a[i + 1], "save"); }
-#endif
             return Application.persistentDataPath;
         }
 

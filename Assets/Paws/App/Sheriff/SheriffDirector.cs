@@ -95,7 +95,7 @@ namespace Paws.App
             if (Game.Phase == SheriffPhase.Watching && k != null)
             {
                 if (k.fKey.wasPressedThisFrame && !Game.Hands(me).Frozen && !Game.Blow(me) && !mine && !Game.Closed) View.Nudge(Lang.T("只有警长能吹哨抓人"));
-                if (!online && k.f2Key.wasPressedThisFrame && !Game.Closed && (Application.isEditor || Debug.isDebugBuild)) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
+                if (!online && k.f2Key.wasPressedThisFrame && !Game.Closed && PawsDev.On) Appoint(mine ? Others[0] : me);   // 练习用：要回警徽，或者让给左手边那位
             }
             else if (Game.Phase == SheriffPhase.Pointing && mine)
             {

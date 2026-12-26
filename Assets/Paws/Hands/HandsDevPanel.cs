@@ -19,7 +19,7 @@ namespace Paws.Hands
         readonly HandsController hands; readonly RectTransform panel; readonly Text state; readonly Camera cam;
         readonly List<(RectTransform rect, Action act)> buttons = new List<(RectTransform, Action)>();
         Camera other; int view;   // 0 关，1 小窗，2 全屏
-        static bool Allowed => Application.isEditor || Debug.isDebugBuild;
+        static bool Allowed => PawsDev.On;
 
         public HandsDevPanel(HandsController c, HandsHud hud)
         {
