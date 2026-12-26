@@ -77,7 +77,7 @@ namespace Paws.Core
 
         public void Leave()
         {
-            CancelPending(); gone.Clear(); walking = false; peers = 0; hostCallsIn = HostCallsAfter; if (game != null) { game.Close(); Show(); } if (Room == null) return; Room = null; Changed?.Invoke();
+            CancelPending(); gone.Clear(); walking = false; peers = 0; Fold(); hostCallsIn = HostCallsAfter; if (game != null) { game.Close(); Show(); } if (Room == null) return; Room = null; Changed?.Invoke();
         }
 
         // ---- 房间里的操作 ----
@@ -93,7 +93,7 @@ namespace Paws.Core
         public RoomReply Hold() => Do(r => r.Hold(r.Me));
         public RoomReply MoveTo(int seat) => Do(r => r.Move(r.Me, seat), Lang.F("你换到了 {0} 号座", seat + 1));
         public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do(r => r.ChangeProfile(r.Me, name, animalId, look));
-        public RoomReply ReturnToLobby() => Do(r => { r.ResetForNextRound(); arrivalIn = SlowGap; hostCallsIn = HostCallsAfter; return RoomReply.Fine; });
+        public RoomReply ReturnToLobby() => Do(r => { Fold(); r.ResetForNextRound(); arrivalIn = SlowGap; hostCallsIn = HostCallsAfter; return RoomReply.Fine; });
 
         public RoomReply Kick(int seat)
         {
@@ -131,16 +131,28 @@ namespace Paws.Core
             }
         }
 
+        // ---- 接进来的小游戏：虚拟玩家和补位的电脑一样，由规则里的 Think 替他们想 ----
+        PartyHost party; int dealt = -1; public PartyState Party { get; private set; } public event Action PartyMoved; public PartyHost PartyHost => party;
+        public void PartyReady() { if (party != null && Room?.Me != null) { party.Arrive(Room.Me.Peer); Deal(); } }
+        public void PlayParty(int act, int n = 0) { if (party != null && Room?.Me != null) { party.Do(Room.Me.Peer, act, n); Deal(); } }
+        public void CloseParty() { if (party != null) { party.Close(); Deal(); } }
+        void Fold() { party = null; dealt = -1; if (Party == null) return; Party = null; PartyMoved?.Invoke(); }
+        void Deal() { if (party == null || dealt == party.Changes) return; dealt = party.Changes; Party = party.See(Room.Me.Peer); PartyMoved?.Invoke(); }
+        void Begin(PartyRules rules, TableSession s)
+        {
+            party = new PartyHost(rules, s.Players, id => Room?.Players.FirstOrDefault(p => p.Peer == id), n => rng.Next(n), p => !p.IsLocal); party.Said += (zh, name) => Notice?.Invoke(Lang.F(zh, name ?? "")); dealt = -1; Deal(); Started?.Invoke(s);
+        }
+
         // ---- 时间推进 ----
         public void Tick(float dt)
         {
             clock += dt; if (pending != null && (pendingIn -= dt) <= 0) { pending(); return; }
-            if (Room == null || Room.Phase == RoomPhase.InGame) return; Friends21(dt); Game.Tick(dt); Show();
+            if (Room != null && party != null) { party.Tick(dt); Party?.Pass(dt); Deal(); if (party.Finished) ReturnToLobby(); return; } if (Room == null || Room.Phase == RoomPhase.InGame) return; Friends21(dt); Game.Tick(dt); Show();
             if (Room.Phase == RoomPhase.Countdown)
             {
                 if ((Room.CountdownLeft -= dt) > 0) return;
                 if (Room.Game == GameCatalog.Blackjack) { Room.StopCountdown(); Game.SeatAll(Room.Players.Select(p => p.Peer)); Show(); Changed?.Invoke(); return; } Game.Close(); Show();
-                Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; Changed?.Invoke(); var s = Room.ToSession(rng.Next(1, int.MaxValue)); s.Settle = (winner, left) => { var b = Room?.PayUp(winner, left); Changed?.Invoke(); return b; }; Started?.Invoke(s); return;
+                Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; Changed?.Invoke(); var s = Room.ToSession(rng.Next(1, int.MaxValue)); if (s.Game != "") { Begin(PartyGames.Find(s.Game), s); return; } s.Settle = (winner, left) => { var b = Room?.PayUp(winner, left); Changed?.Invoke(); return b; }; Started?.Invoke(s); return;
             }
             bool dirty = false;
             if (Room.Players.Count < fillTo && (arrivalIn -= dt) <= 0)

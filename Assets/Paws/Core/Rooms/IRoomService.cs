@@ -60,6 +60,18 @@ namespace Paws.Core
         /// <summary>坐下、下注、要牌……n 是坐几号位或者押多少。能不能做由房主说了算。</summary>
         void Play(TwentyAct act, int n = 0);
 
+        // ---- 接进来的小游戏 ----
+        /// <summary>小游戏的桌面，我该看见的那一份。没在玩就是 null，打完回大堂时也变回 null。</summary>
+        PartyState Party { get; }
+        /// <summary>小游戏的桌面变了。</summary>
+        event Action PartyMoved;
+        /// <summary>我这边的画面搭好了。大家都到了才开始。</summary>
+        void PartyReady();
+        /// <summary>我要做一件事。能不能做由房主说了算。</summary>
+        void PlayParty(int act, int n = 0);
+        /// <summary>房主：不玩了，押的都退，大家回大堂。</summary>
+        void CloseParty();
+
         void Tick(float deltaTime);
     }
 }

@@ -12,7 +12,9 @@ namespace Paws.Flow
     /// </summary>
     public sealed class GamePage : Page
     {
-        string game; readonly List<(PawsButton Button, System.Func<bool> On)> picks = new List<(PawsButton, System.Func<bool>)>(); RectTransform side; PawsButton go, bots; Text note; readonly Dictionary<int, PawsButton> seats = new Dictionary<int, PawsButton>(); string shown;
+        string game; readonly List<(PawsButton Button, System.Func<bool> On)> picks = new List<(PawsButton, System.Func<bool>)>(); RectTransform side; PawsButton go, bots; Text note; readonly Dictionary<int, PawsButton> seats = new Dictionary<int, PawsButton>(); string shown; RectTransform list;
+        /// <summary>左边一页放几个；从第几页看起。</summary>
+        const int PerPage = 5; int leaf;
         static GameSettings Last => GameSettings.Current; RoomState Room => App.Rooms.Room;
         /// <summary>从哪张桌子、哪扇门过来的，就先替你选好。</summary>
         public GamePage(string gameId = "", string place = "") { game = GameCatalog.Find(gameId).Id; if (place != "") Last.Place = place; }
@@ -20,15 +22,24 @@ namespace Paws.Flow
         public override void Build()
         {
             Veil(); picks.Clear(); var c = Ui.Card(Root, 100, 64, 1400, 772, FlowStyle.NightDeep, "Games"); Ui.Title(c, Lang.T("今晚玩什么？"), 36, 14, 700, 80, 50, FlowStyle.Cream); Ui.Seal(c, Lang.T("挑桌"), 1300, 20, 42); Ui.Button(c, Lang.T("← 回大堂"), 1040, 26, 230, 56, Look.Night, GoBack, 24, "Back");
-            for (int i = 0; i < GameCatalog.All.Count; i++)
-            {
-                var g = GameCatalog.All[i]; var b = Ui.Button(c, null, 36, 112 + i * 206, 420, 188, Look.Card, () => { game = g.Id; Side(); Refresh(); }, 30, "Game_" + g.Id); picks.Add((b, () => game == g.Id)); if (g.Id == game) First = b;
-                Ui.Rect(b.Body, 10, 10, 122, 168, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 28, 50, 86, FlowStyle.Cream, 3); else { Ui.CardBack(b.Body, 30, 46, 62, 12); Ui.CardBack(b.Body, 54, 50, 62, -10); }
-                Ui.Label(b.Body, Lang.T(g.Name), 148, 18, 258, 50, 33, FlowStyle.Ink); Ui.Para(b.Body, Lang.T(g.Hint), 148, 70, 258, 62, 21, FlowStyle.BrickDeep); Ui.Label(b.Body, g.Ready ? Lang.F("{0}–{1} 人", g.Min, g.Max) : Lang.T("还在筹备"), 148, 136, 258, 36, 21, g.Ready ? FlowStyle.Ink : FlowStyle.Brick);
-            }
+            leaf = Mathf.Max(0, GameCatalog.All.ToList().FindIndex(g => g.Id == game)) / PerPage; list = Ui.Box(c, "List", 36, 112, 420, 640); List();
             side = Ui.Box(c, "Side", 492, 104, 850, 636); Side(); App.Rooms.Changed += Refresh; Refresh();
         }
         public override void Closed() => App.Rooms.Changed -= Refresh;
+
+        /// <summary>左边那一排游戏。三个以内一张张大的；多了就矮一点，再多就翻页。</summary>
+        void List()
+        {
+            Ui.Clear(list); picks.RemoveAll(p => p.Button == null || p.Button.name.StartsWith("Game_")); int all = GameCatalog.All.Count, pages = (all + PerPage - 1) / PerPage, n = pages > 1 ? PerPage : all; float step = Mathf.Min(206, (pages > 1 ? 572f : 618f) / n), h = step - (step > 200 ? 18 : 12); bool big = h > 160;
+            for (int i = 0; i < PerPage && leaf * PerPage + i < all; i++)
+            {
+                var g = GameCatalog.All[leaf * PerPage + i]; var b = Ui.Button(list, null, 0, i * step, 420, h, Look.Card, () => { game = g.Id; Side(); Refresh(); }, 30, "Game_" + g.Id); picks.Add((b, () => game == g.Id)); if (g.Id == game || First == null) First = b; float k = Mathf.Min(1, (h - 20) / 168), mid = h / 2;
+                Ui.Rect(b.Body, 10, 10, 122, h - 20, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 71 - 43 * k, mid - 44 * k, 86 * k, FlowStyle.Cream, 3); else { Ui.CardBack(b.Body, 71 - 41 * k, mid - 48 * k, 62 * k, 12); Ui.CardBack(b.Body, 71 - 17 * k, mid - 44 * k, 62 * k, -10); }
+                Ui.Label(b.Body, Lang.T(g.Name), 148, big ? 18 : h * .08f, 258, big ? 50 : 40, big ? 33 : 28, FlowStyle.Ink); string many = g.Ready ? Lang.F("{0}–{1} 人", g.Min, g.Max) : Lang.T("还在筹备"); var ink = g.Ready ? FlowStyle.Ink : FlowStyle.Brick; if (big) { Ui.Para(b.Body, Lang.T(g.Hint), 148, 70, 258, 62, 21, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, 136, 258, 36, 21, ink); } else { Ui.Label(b.Body, Lang.T(g.Hint), 148, h * .08f + 40, 262, 30, 19, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, h - 38, 258, 30, 18, ink); }
+            }
+            if (pages < 2) return; Ui.Button(list, "◀", 0, 578, 120, 50, Look.Night, () => Turn(-1), 24, "PagePrev").interactable = leaf > 0; Ui.Label(list, (leaf + 1) + " / " + pages, 130, 578, 160, 50, 23, FlowStyle.CreamDim, TextAnchor.MiddleCenter); Ui.Button(list, "▶", 300, 578, 120, 50, Look.Night, () => Turn(1), 24, "PageNext").interactable = leaf < pages - 1;
+        }
+        void Turn(int by) { leaf += by; List(); Refresh(); }
 
         void Side()
         {
@@ -38,7 +49,7 @@ namespace Paws.Flow
                 Ui.Title(side, Lang.T(g.Name), 0, 60, 840, 110, 74, FlowStyle.Cream, TextAnchor.MiddleCenter, 7); Ui.Label(side, Lang.T(g.Hint), 0, 176, 840, 50, 28, FlowStyle.LampLight, TextAnchor.MiddleCenter);
                 Ui.CardBack(side, 290, 270, 116, 16); Ui.CardBack(side, 362, 258, 116, 0); Ui.CardBack(side, 434, 270, 116, -16); Ui.Para(side, Lang.T("桌子已经摆在大堂里了，规则还没做。\n定下来以后，就从这里开。"), 90, 480, 660, 100, 27, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
             }
-            if (g.Id == GameCatalog.Blackjack) { Twenty(); return; }
+            if (g.Id == GameCatalog.Blackjack) { Twenty(); return; } if (g.Rules != null) { Plugged(g.Rules); return; }
             Ui.Title(side, Lang.T("在哪里打"), 0, 0, 500, 48, 31, FlowStyle.Cream, TextAnchor.MiddleLeft, 4); const float w = 160, gap = 11;
             for (int i = 0; i < PlaceCatalog.Choices.Count; i++)
             {
@@ -58,6 +69,14 @@ namespace Paws.Flow
             foreach (string s in new[] { Lang.T("和大象庄家比，谁离 21 点近谁赢，超过 21 点就输。"), Lang.T("J、Q、K 都算 10 点，A 算 1 点或者 11 点。"), Lang.T("头两张就是 21 点，叫黑杰克，赔一倍半。"), Lang.T("庄家不到 17 点必须要牌，到了 17 点就停。"), Lang.F("每人进大堂领 {0} 筹码，打五手看一次名次，随时能坐下，随时能走。", Chips.Say(Chips.Start)) }) { Ui.Oval(c.transform, 22, y + 14, 12, 12, FlowStyle.Lamp, 0, "Dot"); Ui.Para(c.transform, s, 50, y, 540, 56, 22, FlowStyle.Cream); y += 55; }
             PokerArt.Draw(c.transform, 12 + 13, 700, 60, 116, -12); PokerArt.Draw(c.transform, 0, 610, 78, 116, 8); Ui.Rect(side, 0, 374, 844, 96, new Color(.08f, .07f, .11f, .75f), 0, 8, "Note"); note = Ui.Para(side, "", 24, 380, 796, 84, 23, FlowStyle.Cream, TextAnchor.MiddleLeft); go = Ui.Button(side, " ", 0, 490, 844, 124, Look.Lamp, Go, 44, "Go");
         }
+        /// <summary>接进来的小游戏：怎么玩、在哪里打、几个座位、要不要电脑补位。</summary>
+        void Plugged(PartyRules g)
+        {
+            Ui.Title(side, Lang.T("怎么玩"), 0, 0, 500, 44, 30, FlowStyle.Cream, TextAnchor.MiddleLeft, 4); var c = Ui.Rect(side, 0, 48, 844, 22 + g.Guide.Count * 35, new Color(.08f, .07f, .11f, .75f), 0, 8, "Guide"); for (int i = 0; i < g.Guide.Count; i++) { Ui.Oval(c.transform, 22, 23 + i * 35, 11, 11, FlowStyle.Lamp, 0, "Dot"); Ui.Label(c.transform, g.Guide[i], 48, 11 + i * 35, 780, 35, 22, FlowStyle.Cream, TextAnchor.MiddleLeft, false); }
+            float y = 262; if (g.UsesPlace) { const float w = 160, gap = 11; for (int i = 0; i < PlaceCatalog.Choices.Count; i++) { var p = PlaceCatalog.Choices[i]; var b = Ui.Button(side, p.Name, i * (w + gap), y, w, 62, Look.Cream, () => { Last.Place = p.Id; Refresh(); }, 23, "Place_" + p.Id); picks.Add((b, () => Last.Place == p.Id)); } y += 76; }
+            int n = g.Max - g.Min + 1; float sw = Mathf.Min(134, (490f - 10 * (n - 1)) / n); for (int k = g.Min; k <= g.Max; k++) { int s = k; var b = seats[k] = Ui.Button(side, Lang.F("{0} 人桌", k), (k - g.Min) * (sw + 10), y, sw, 62, Look.Cream, () => { Last.Seats = s; Refresh(); }, 23, "Seats" + k); picks.Add((b, () => Seats == s)); }
+            bots = Ui.Button(side, " ", 500, y, 344, 62, Look.Cream, () => { Last.Bots = !Last.Bots; Refresh(); }, 25, "Bots"); picks.Add((bots, () => Last.Bots)); y += 78; Ui.Rect(side, 0, y, 844, 74, new Color(.08f, .07f, .11f, .75f), 0, 8, "Note"); note = Ui.Para(side, "", 24, y + 4, 796, 66, 22, FlowStyle.Cream, TextAnchor.MiddleLeft); y += 88; go = Ui.Button(side, " ", 0, y, 844, Mathf.Min(124, 622 - y), Look.Lamp, Go, 42, "Go");
+        }
         /// <summary>人多了，小桌子坐不下，就换大一点的。</summary>
         int Seats => game == GameCatalog.Blackjack ? TwentyTable.Chairs : Mathf.Clamp(Last.Seats, Mathf.Max(GameCatalog.Find(game).Min, Room != null ? Room.Players.Count : 1), GameCatalog.Find(game).Max);
 
@@ -66,7 +85,7 @@ namespace Paws.Flow
             if (Room == null) return; int people = Room.Players.Count; foreach (var s in seats) { s.Value.interactable = s.Key >= people; } foreach (var p in picks) { p.Button.Chosen = p.On(); p.Button.Repaint(); } if (go == null) return; if (game == GameCatalog.Blackjack) { Say21(people); return; }
             bots.Label.text = Last.Bots ? Lang.T("电脑补位：开") : Lang.T("电脑补位：关"); var can = Room.CanCall(game, Seats, Last.Bots); go.interactable = can.Ok; go.Label.text = people > 1 ? Lang.T("叫大家坐下") : Lang.T("坐下开一局"); go.Repaint();
             note.text = Ui.Glue(Room.Phase == RoomPhase.InGame ? Lang.T("上一局还没收，等房主回来") : Room.Phase == RoomPhase.Countdown ? Lang.T("已经有人叫大家坐下了，马上入座。") : can.Error == RoomError.NotEnoughPlayers ? Lang.F("不要电脑补位的话，至少要 {0} 个人，现在有 {1} 个。", GameCatalog.Find(game).Min, people)
-                : people == 1 ? Lang.F("大堂里只有你。现在就能开，别的座位都由电脑坐。最先出完牌的赢，别人每剩一张付 {0} 筹码。", Chips.PerCard) : !Last.Bots ? Lang.F("就你们 {0} 个人打，空椅子撤走。数 5 秒一起入座，没好的人可以喊等一下。", people) : Seats > people ? Lang.F("你们 {0} 个人，再加 {1} 个电脑。数 5 秒一起入座，没好的人可以喊等一下。", people, Seats - people) : Lang.F("你们 {0} 个人正好坐满。数 5 秒一起入座，没好的人可以喊等一下。", people));
+                : people == 1 && GameCatalog.Find(game).Rules != null ? Lang.T("大堂里只有你。现在就能开，别的座位都由电脑坐。") : people == 1 ? Lang.F("大堂里只有你。现在就能开，别的座位都由电脑坐。最先出完牌的赢，别人每剩一张付 {0} 筹码。", Chips.PerCard) : !Last.Bots ? Lang.F("就你们 {0} 个人打，空椅子撤走。数 5 秒一起入座，没好的人可以喊等一下。", people) : Seats > people ? Lang.F("你们 {0} 个人，再加 {1} 个电脑。数 5 秒一起入座，没好的人可以喊等一下。", people, Seats - people) : Lang.F("你们 {0} 个人正好坐满。数 5 秒一起入座，没好的人可以喊等一下。", people));
         }
         void Say21(int people)
         {
@@ -180,7 +199,7 @@ namespace Paws.Flow
         {
             var r = app.Rooms.Room; bool on = r != null && r.Phase == RoomPhase.Countdown && r.Players.Count > 1; if (box.gameObject.activeSelf != on) box.gameObject.SetActive(on); if (!on) { shown = null; return; }
             num.text = Mathf.Max(1, Mathf.CeilToInt(r.CountdownLeft)).ToString(); string key = r.Caller + r.Game + r.Place + r.Chairs + Lang.Now; if (key == shown) return; shown = key; var by = r.CalledBy;
-            who.text = by == null || by.IsLocal ? Lang.T("你叫大家坐下") : Lang.F(/*zh*/"{0} 叫大家坐下", r.DisplayName(by)); what.text = Lang.T(GameCatalog.Find(r.Game).Name) + "　·　" + PlaceCatalog.NameOf(r.Place); hold.Label.text = Lang.T("X　等一下");
+            who.text = by == null || by.IsLocal ? Lang.T("你叫大家坐下") : Lang.F(/*zh*/"{0} 叫大家坐下", r.DisplayName(by)); var g = GameCatalog.Find(r.Game); what.text = Lang.T(g.Name) + (g.Rules != null && !g.Rules.UsesPlace ? "" : "　·　" + PlaceCatalog.NameOf(r.Place)); hold.Label.text = Lang.T("X　等一下");
         }
     }
 }

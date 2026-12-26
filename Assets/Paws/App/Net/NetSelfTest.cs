@@ -62,7 +62,9 @@ namespace Paws.App
         /// <summary>本来就该认得的牌：打到桌上过的、被抓时亮给全桌看的、从我手里抽走的。</summary>
         readonly HashSet<int> fair = new HashSet<int>();
         void Watch() { foreach (var c in G.Table) fair.Add(c.Id); if (T.Sheriff.Game.Returned > 0) fair.Add(T.Sheriff.Game.Returned); if (G.Trick.Card > 0 && G.Trick.From == Me) fair.Add(G.Trick.Card); foreach (var c in M(Me).Hand) fair.Add(c.Id); }
-        bool autoSlap = true; void LateUpdate() { if (T != null && T.Round != null && G.Phase == RoundPhase.Play) Watch(); if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
+        /// <summary>前半场要查的东西多，谁快出完了就先从牌堆补几张，免得还没查到抢铃和抓人，牌局就先打完了。</summary>
+        bool topUp = true; void TopUp() { if (!host || !topUp || T == null || T.Round == null || G.Phase != RoundPhase.Play || G.Bell.On || T.Round.Paused) return; foreach (int s in G.Seats) { var m = M(s); while (m.Hand.Count < 4 && m.Touch == null && m.Flight == null && m.Hiding == null && T.Pile.Count > 0 && m.Draw(T.Pile) != null) { } } }
+        bool autoSlap = true; void LateUpdate() { TopUp(); if (T != null && T.Round != null && G.Phase == RoundPhase.Play) Watch(); if (autoSlap && T != null && T.Round != null && G.Bell.Phase == BellPhase.Slap && G.Bell.Clock > .35f) G.Slap(Me); }
         /// <summary>等到轮到真人、没人在抢铃：接下来十几秒没人出牌，手不会忽然被定住。</summary>
         IEnumerator Calm() { for (float t = 0; t < 60; t += Time.unscaledDeltaTime) { bool person = G.Turn == 0 || G.Turn == 1; if (G.Phase == RoundPhase.Play && !G.Bell.On && person && G.Clock < 5 && !T.Round.Paused) yield break; if (person && G.Clock >= 5) PlayQuick(); yield return null; } }
         string Sum() => G.Winner + "|" + string.Join(",", G.Table.Select(c => c.Id + ":" + c.Face.ArtName)) + "|" + T.Pile.Count + "|" + string.Join(";", G.Seats.Select(s => string.Join(",", M(s).Hand.Select(c => c.Id)) + "/" + string.Join(",", M(s).Hidden.Select(c => c.Id))));
@@ -92,6 +94,32 @@ namespace Paws.App
             yield return Tap(Key.Space); yield return Until("都站起来了", () => W().ChairOf(me) < 0 && H.Me.Seat == null && Pal.Seat == null, 12); yield return Wait(1);
         }
 
+        // ---- 接进来的小游戏，-netPart party 单独跑 ----
+        PartyScene Q;
+        /// <summary>小游戏画面里的按钮不归流程管，按名字找到它，用鼠标真的点一下。</summary>
+        IEnumerator Press(string n) { var b = FindObjectsByType<PawsButton>(FindObjectsSortMode.None).FirstOrDefault(x => x.name == n); if (b == null) { Expect("找得到按钮 " + n, false); yield break; } Vector2 p = b.GetComponentInParent<Canvas>().worldCamera.WorldToScreenPoint(b.transform.position); yield return Point(p, false); yield return Point(p, true); yield return Point(p, false); }
+        IEnumerator SitDown(string mark, bool call)
+        {
+            if (call) { yield return Tap(Key.G); yield return Click("Game_sample"); yield return Click("Seats4"); yield return Click("Place_train"); yield return Shot("选小游戏"); yield return Click("Go"); } yield return Until("在数了" + mark, () => app.Counting, 40); yield return Wait(.5f); yield return Shot("倒计时");
+            yield return Until("小游戏的桌子摆好了" + mark, () => (Q = FindFirstObjectByType<PartyScene>()) != null && app.AtParty && app.Rooms.Party != null, 45); yield return Until("等到对方也坐好才开始" + mark, () => app.Rooms.Party.Stage == PartyStage.Play, 25); Expect("画面没出错", Q.Failed == null);
+        }
+        IEnumerator PartyWalk()
+        {
+            var r = app.Rooms; int me = r.Room.Me.Peer; ((ITableWire)r).Voice += Heard; yield return Wait(1); yield return SitDown("", !host); string who = string.Join(",", Q.Setup.People.Select(p => p.Peer + p.AnimalId)); Tell("who_" + host, who); yield return Until("两边坐的是同样几位 " + who, () => Told("who_" + !host) == who, 10); yield return Shot("小游戏_开局");
+            FakeMic.Speak = true; yield return Wait(1.2f); FakeMic.Speak = false; yield return Wait(.5f); Expect("小游戏里听得到对方 " + voices + " 包", voices > 25); var room = (Paws.Party.PartyRoom)Q.Room; bool menu = false, mouseDone = false, shot = false, leak = false, cheer = false; int most = 0;
+            for (float t = 0; t < 170 && r.Party != null && r.Party.Stage == PartyStage.Play; t += Time.unscaledDeltaTime)
+            {
+                foreach (var p in Q.Setup.People) if (p.Peer != me && room.Body(p.Peer).Held.Any(c => c != Poker.Hidden)) leak = true; most = Mathf.Max(most, r.Party.OnTable(me)); if (!menu && !host && room.Bar.Keys == "") { menu = true; yield return Tap(Key.Escape); yield return Wait(.3f); yield return Shot("小游戏_客人菜单"); Expect("客人的菜单里不能收桌", app.Page is PartyMenuPage && !app.Reachable().Any(b => b.name == "Close")); yield return Tap(Key.Escape); }
+                if (room.Bar.Keys == "12") { yield return Wait(.4f); if (!shot) yield return Shot("小游戏_轮到我"); shot = true; if (!mouseDone) { mouseDone = true; yield return Press("Party_1"); } else yield return Tap(Key.Digit1); yield return Wait(.4f); } if (!cheer && room.Tags.Count > 0 && r.Party != null && r.Party.Purses.All(p => p.OnTable == 0)) { cheer = true; yield return Wait(.5f); yield return Shot("小游戏_比大小"); } yield return null;
+            }
+            Expect("用鼠标和按键都跟上了，最多押 " + most, mouseDone && most == 200); Expect("没看到别人手里的牌", !leak); Expect("打完了，没作废", r.Party != null && r.Party.Stage == PartyStage.Done && !r.Party.Broken); yield return Wait(.6f); Expect("名次亮出来了", Q.Curtain.Now == PartySheet.Ranking); yield return Shot("小游戏_名次"); string sum = string.Join(",", r.Party.Purses.Select(p => p.Peer + ":" + p.Chips + ":" + p.Net)); Tell("psum_" + host, sum); yield return Until("两边的名次和筹码一样 " + sum, () => Told("psum_" + !host) == sum, 8); if (host) yield return Press("PartyHome");
+            yield return Until("一起回到大堂", () => app.AtHall && app.Page == null && r.Room.Phase == RoomPhase.Lobby, 25); string purse = string.Join(",", r.Room.Players.OrderBy(p => p.Peer).Select(p => p.Peer + ":" + p.Chips)); Tell("ppurse_" + host, purse); yield return Until("筹码带回了大堂，两边一样 " + purse, () => Told("ppurse_" + !host) == purse, 25); Expect("我的筹码对得上", sum.Contains(me + ":" + r.Room.Me.Chips + ":")); yield return Wait(1); yield return Shot("又在大堂");
+            // 第二局：客人打到一半走了，房主接着打，再收桌
+            yield return SitDown("（第二局）", host); yield return Wait(2.2f); if (!host) { yield return Tap(Key.Escape); yield return Click("Leave"); yield return Wait(.2f); yield return Shot("小游戏_离开"); yield return Click("Btn_" + Lang.T("离开")); yield return Until("回到主菜单", () => app.Page is MenuPage, 20); Expect("房间没了", r.Room == null); }
+            else { yield return Until("看到客人走了", () => r.Party != null && r.Party.Purses.Any(p => p.Gone), 30); yield return Wait(1); yield return Shot("小游戏_客人走了"); Expect("桌子还在，画面没出错", app.AtParty && Q.Failed == null && r.Room.Players.Count == 1); yield return Tap(Key.Escape); yield return Wait(.2f); yield return Shot("小游戏_房主菜单"); yield return Click("Close"); yield return Until("收桌，回到大堂", () => app.AtHall && app.Page == null, 20); }
+            Say("走完，问题数 " + errors); yield return Wait(.5f); Application.Quit(errors == 0 ? 0 : 1);
+        }
+
         IEnumerator EnterTable(string mark)
         {
             // 第一局客人叫，第二局房主叫
@@ -111,6 +139,7 @@ namespace Paws.App
             {
                 yield return Click("Btn_" + Lang.T("输入房间码")); yield return Shot("加入"); yield return Until("拿到房间码", () => Told("code") != null, 60); app.PageLayer.GetComponentInChildren<UnityEngine.UI.InputField>().text = Told("code"); yield return Click("Join"); yield return Until("填码就进来了", () => app.AtHall && app.Page == null, 25);
             }
+            if (Arg("-netPart") == "party") { yield return PartyWalk(); yield break; }
             yield return Stroll(); yield return Twenty(); yield return EnterTable(""); voices = 0; ((ITableWire)app.Rooms).Voice -= Heard; T.Net.Wire.Voice += Heard; if (host) Tell("star", Enumerable.Range(0, 4).First(G.IsSheriffCard).ToString());
 
             // 抽身份：警长那张留给客人，这样后面藏牌、抓人每次都一样。真打的时候谁也不知道是哪张
@@ -173,6 +202,7 @@ namespace Paws.App
             Say("延迟 " + app.Rooms.GetType().Name + " " + ((NetRoomService)app.Rooms).Ping + " 毫秒");
 
             // 两边都加快打完
+            topUp = false;
             int purse = app.Rooms.Room.Me.Chips; string chips = ""; string Purses() => string.Join(",", app.Rooms.Room.Players.OrderBy(p => p.Peer).Select(p => p.Peer + ":" + p.Chips + ":" + p.Debt));
             Time.timeScale = 4; for (float t = 0; t < 130 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
             if (!host) { var leaked = T.Hands.Where(h => h.Setup.Seat != Me).SelectMany(h => M(h.Setup.Seat).Hand).Where(c => c.Known && !fair.Contains(c.Id)).Select(c => c.Id + ":" + c.Face.ArtName).ToArray(); Expect("除了亮出来过的 " + fair.Count + " 张，认不出别人手里的牌 " + string.Join(",", leaked), leaked.Length == 0); }

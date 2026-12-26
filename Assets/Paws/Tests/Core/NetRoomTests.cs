@@ -14,7 +14,7 @@ namespace Paws.Tests.Core
     {
         readonly List<NetRoomService> open = new List<NetRoomService>();
         [SetUp] public void Up() => NetRoomService.OnlyThisPc = true;
-        [TearDown] public void Down() { foreach (var s in open) s.Leave(); open.Clear(); NetPipe.Lag = NetPipe.Jitter = 0; NetRoomService.OnlyThisPc = false; }
+        [TearDown] public void Down() { foreach (var s in open) s.Leave(); open.Clear(); NetPipe.Lag = NetPipe.Jitter = 0; NetRoomService.OnlyThisPc = false; PartyGames.Samples = false; PartyHost.Log = _ => { }; }
         NetRoomService New() { var s = new NetRoomService(); open.Add(s); return s; }
         bool Until(Func<bool> done, double seconds = 4) { double end = NetPipe.Clock + seconds, last = NetPipe.Clock; while (NetPipe.Clock < end) { double now = NetPipe.Clock; foreach (var s in open.ToList()) s.Tick((float)(now - last)); last = now; if (done()) return true; Thread.Sleep(1); } return false; }
         NetRoomService Host(int seats = 4) { var h = New(); RoomReply got = null; h.Create("房主", "fox", seats, RoomAccess.Code, r => got = r); Assert.IsTrue(got.Ok, got.Reason); return h; }
@@ -81,6 +81,24 @@ namespace Paws.Tests.Core
         {
             var h = Host(6); var a = Friend(h, "一一"); TableSession got = null; h.Started += s => got = s; Assert.IsTrue(a.Call(GameCatalog.Blackjack, "hotel", 6, true).Ok); Assert.IsTrue(Until(() => a.Twenty.ChairOf(a.Room.Me.Peer) >= 0 && a.Twenty.ChairOf(0) >= 0 && a.Room.Phase == RoomPhase.Lobby, 8)); Assert.IsNull(got); Assert.AreEqual(3, Friend(h, "二二").Room.Players.Count);
             h.Play(TwentyAct.Ready); a.Play(TwentyAct.Ready); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Deal, 6)); Assert.IsTrue(h.Room.Players.Count(p => p.Chips < Chips.Start) == 2); Call(h, 4); Assert.IsTrue(Until(() => got != null, 8)); Assert.IsTrue(h.Room.Players.All(p => p.Worth == Chips.Start || h.Twenty.Played > 0)); Assert.AreEqual(TwentyPhase.Idle, h.Twenty.Phase); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Idle));
+        }
+        /// <summary>接进来的小游戏：三台电脑看到的桌面和筹码一样，别人的牌发过来就是扣着的；客人按的由房主算；走了一位照样打完；收桌一起回大堂，输赢留着。</summary>
+        [Test] public void Party_SameTableEverywhere_BackToTheHall()
+        {
+            PartyGames.Samples = true; var logs = new List<string>(); PartyHost.Log = logs.Add; var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer, B = b.Room.Me.Peer; var got = new Dictionary<NetRoomService, TableSession>(); var said = new List<string>(); foreach (var s in open) { var x = s; x.Started += t => got[x] = t; x.Notice += n => said.Add(x.Room.Me.Name + "：" + n); }
+            bool All(Func<NetRoomService, bool> f, double sec = 4) => Until(() => open.Where(x => x.Room != null).All(f), sec); string Look(NetRoomService s) => s.Party == null ? "" : s.Party.Stage + "|" + s.Party.Table?.GetType().Name + "|" + string.Join(",", s.Party.Purses.Select(p => p.Peer + ":" + p.Chips + ":" + p.OnTable + ":" + p.Net + ":" + p.Gone)); byte[] Table(NetRoomService s, int viewer) { var w = new WireWriter(); s.Party.Table.Write(w, viewer); return w.ToArray(); }
+            Assert.IsTrue(a.Call("sample", "train", 5, true).Ok); Assert.IsTrue(All(s => got.ContainsKey(s) && s.Party != null, 9)); Assert.IsTrue(got.Values.All(t => t.Game == "sample" && t.Place == "train" && t.SeatCount == 5 && t.Players.Count(p => p.Bot) == 2)); Assert.AreEqual(1, got.Values.Select(t => string.Join(",", t.Players.OrderBy(p => p.Seat).Select(p => p.Peer + p.Name + p.AnimalId))).Distinct().Count()); Assert.IsNotNull(got[a].Wire, "说话要用");
+            h.PartyReady(); a.PartyReady(); Until(() => false, .3); Assert.AreEqual(PartyStage.Wait, a.Party.Stage, "还差一位"); b.PartyReady(); Assert.IsTrue(All(s => s.Party.Stage == PartyStage.Play)); Assert.IsTrue(Until(() => Look(a) == Look(h) && Look(b) == Look(h))); CollectionAssert.AreEqual(Table(h, 999), Table(a, 999)); CollectionAssert.AreNotEqual(Table(h, 0), Table(a, 0), "客人手里没有房主那张牌");
+            Assert.AreEqual(9900, a.Room.Players.First(p => p.Peer == A).Chips); Assert.IsTrue(Until(() => { foreach (var s in open) s.PlayParty(1); return h.Party.Purses.Take(3).All(p => p.OnTable == 200) || h.Party.Purses.All(p => p.OnTable == 0); }, 25), Look(h)); a.PlayParty(int.MinValue, int.MaxValue); Assert.IsTrue(Until(() => h.Party.Purses.All(p => p.OnTable == 0) && Look(a) == Look(h) && Look(b) == Look(h), 25), Look(h) + "\n" + Look(a)); Assert.AreEqual(3 * Chips.Start + 2 * Chips.Start, h.Party.Purses.Sum(p => p.Chips));
+            b.Leave(); Assert.IsTrue(Until(() => h.Party.Purses.First(p => p.Peer == B).Gone && a.Party.Purses.First(p => p.Peer == B).Gone)); CollectionAssert.Contains(said, "一一：二二 离开了"); a.CloseParty(); Assert.IsTrue(h.Party.Stage == PartyStage.Play, "只有房主能收桌"); h.CloseParty(); Assert.IsTrue(Until(() => h.Party == null && a.Party == null && h.Room.Phase == RoomPhase.Lobby && a.Room.Phase == RoomPhase.Lobby)); Assert.AreEqual(h.Room.Players.First(p => p.Peer == A).Chips, a.Room.Me.Chips); CollectionAssert.IsEmpty(logs);
+            got.Clear(); Call(h, 4); Assert.IsTrue(Until(() => got.Count == 2, 8)); Assert.AreEqual("", got[a].Game); Assert.IsNull(a.Party);
+        }
+        /// <summary>一个人和电脑玩小游戏：不用等谁，断不了线；打完看完名次自己回大堂。</summary>
+        [Test] public void Party_AloneWithComputers() { PartyGames.Samples = true; var h = Host(4); TableSession s = null; h.Started += x => s = x; Assert.IsTrue(h.Call("sample", "hotel", 3, true).Ok); Assert.IsTrue(Until(() => s != null, 3)); Assert.IsNull(s.Wire); h.PartyReady(); for (int i = 0; i < 4000 && h.Party != null; i++) h.Tick(.05f); Assert.IsNull(h.Party); Assert.AreEqual(RoomPhase.Lobby, h.Room.Phase); Assert.AreEqual(Chips.Start - 300, h.Room.Me.Chips); }
+        /// <summary>插着的小游戏不一样，进不来。</summary>
+        [Test] public void Party_DifferentGames_CannotJoin()
+        {
+            var h = Host(); using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) { s.Connect(IPAddress.Loopback, h.Port); var p = new NetPipe(s); p.Send(1, new WireWriter().Int(0x50415753).Short(NetRoomService.Version).Int(PartyGames.Stamp + 1).Text("少一个").Text("fox").Look(null)); p.Flush(); int why = -1; Until(() => { p.Poll((k, r) => { if (why < 0) why = r.Byte(); }); return why >= 0; }); Assert.AreEqual((int)RoomError.VersionMismatch, why); }
         }
         /// <summary>大堂里走动：各人说自己在哪，其他人都看得到；不说了就过几秒消失；走了马上消失。</summary>
         [Test] public void Walking_EveryoneSeesEveryone()

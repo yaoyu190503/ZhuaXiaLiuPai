@@ -23,9 +23,14 @@ namespace Paws.Core
         public static bool Has(string id) { foreach (var l in All) if (l.Id == id) return true; return false; }
         internal static void Use(string id) => Now = Has(id) ? id : Chinese;
 
+        // 小游戏自带的句子。公共的表里已经有的以公共的为准
+        static readonly Dictionary<string, (string En, string De)> more = new Dictionary<string, (string, string)>();
+        public static void Add(IEnumerable<(string Zh, string En, string De)> words) { foreach (var x in words) if (!string.IsNullOrEmpty(x.Zh) && !Words.Table.ContainsKey(x.Zh)) more[x.Zh] = (x.En, x.De); }
+        static bool Find(string zh, out (string En, string De) w) => Words.Table.TryGetValue(zh, out w) || more.TryGetValue(zh, out w);
+
         public static string T(string zh)
         {
-            if (string.IsNullOrEmpty(zh)) return zh; if (Latin && Words.Table.TryGetValue(zh, out var w)) return Now == German ? w.De : w.En;
+            if (string.IsNullOrEmpty(zh)) return zh; if (Latin && Find(zh, out var w)) return Now == German ? w.De : w.En;
             int cut = zh.IndexOf('|'); return cut < 0 ? zh : zh.Substring(0, cut);
         }
         /// <summary>带空位的句子，{0}、{1} 依次填。</summary>
@@ -37,7 +42,7 @@ namespace Paws.Core
         /// </summary>
         public static string Heard(string zh, string[] with)
         {
-            if (zh == null || !Words.Table.ContainsKey(zh)) return null; try { return F(zh, with); } catch (FormatException) { return null; }
+            if (zh == null || !Find(zh, out _)) return null; try { return F(zh, with); } catch (FormatException) { return null; }
         }
     }
 }

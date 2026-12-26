@@ -181,6 +181,8 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 | `Assets/Paws/Hands` | 双手动作和牌 |
 | `Assets/Paws/Flow` | 菜单和各个页面 |
 | `Assets/Paws/App` | 把上面这些接起来，还有联机、语音、音乐 |
+| `Assets/Paws/Games` | 接进大堂的小游戏，一个文件夹一个。现在只有一个给人照着写的样品 |
+| `Assets/Paws/Party` | 写小游戏用的现成牌桌：手牌、筹码、按钮。用法看 [怎么加一个小游戏](文档/怎么加一个小游戏.md) |
 | `Assets/Paws/Tests` | 自动测试，在 Unity 的 Test Runner 窗口里运行 |
 | `tools` | 开发时用的小脚本，只想玩的话用不到 |
 

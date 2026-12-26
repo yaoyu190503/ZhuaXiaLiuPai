@@ -3,7 +3,7 @@ using UnityEngine;
 using Paws.Core;
 using Paws.Shared;
 
-namespace Paws.App
+namespace Paws.Party
 {
     /// <summary>扑克牌的样子：圆角薄片，平放时牌面朝上（+Y），牌顶朝 +Z。52 张共用一张大图，每张只取自己那一格。</summary>
     public static class PokerLook

@@ -170,8 +170,8 @@ namespace Paws.Tests.Characters
                 Assert.Less(Mathf.Abs(e.Gaze.x), 24); Assert.That(e.Gaze.y, Is.InRange(-20f, 15f));
             }
             Assert.That(blinks, Is.InRange(7, 45), "一分钟眨眼次数"); Assert.Greater(open / (float)frames, .80f, "大部分时间睁着"); Assert.Less(longest, .8f, "不能一直闭着"); Assert.Greater(high - low, 15, "眼珠没怎么动");
-            var who = new GameObject("Who").transform; who.position = r.Head.TransformPoint(new Vector3(-.5f, 0, 1.6f)); ((IGaze)e).Watch = who; int seen = 0; for (int i = 0; i < frames; i++) { e.Advance(1 / 60f); if (Mathf.Abs(e.Gaze.x + 18) < 5) seen++; } UnityEngine.Object.DestroyImmediate(who.gameObject);
-            Assert.Greater(seen / (float)frames, .45f, "多半看着指定的人"); Debug.Log("PAWS eyes " + id + " 一分钟眨 " + blinks + " 次，看人 " + (100 * seen / frames) + "%");
+            var who = new GameObject("Who").transform; who.position = r.Head.TransformPoint(new Vector3(-.5f, 0, 1.6f)); ((IGaze)e).Watch = who; int seen = 0, watch = frames * 5; for (int i = 0; i < watch; i++) { e.Advance(1 / 60f); if (Mathf.Abs(e.Gaze.x + 18) < 5) seen++; } UnityEngine.Object.DestroyImmediate(who.gameObject);   // 往哪看是随机的，只量一分钟会忽高忽低
+            Assert.Greater(seen / (float)watch, .45f, "多半看着指定的人"); Debug.Log("PAWS eyes " + id + " 一分钟眨 " + blinks + " 次，看人 " + (100 * seen / watch) + "%");
         }
         /// <summary>开局现算六只动物的网格要多久。只打印，不设上限，换电脑会变。</summary>
         [Test] public void MeshBuildTime_IsLogged()

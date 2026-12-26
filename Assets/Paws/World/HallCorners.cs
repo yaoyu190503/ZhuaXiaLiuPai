@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using Paws.Core;
 using Paws.Shared;
@@ -69,8 +70,16 @@ namespace Paws.World
             var paws = Prim.Node("Paws", t, new Vector3(-4.15f, 0, -2.05f), Quaternion.Euler(0, 45, 0)); TableView.Bare(paws, Vector3.zero, 0, 4, PlaceCatalog.Hotel); for (int i = 0; i < 4; i++) { var p = M.Seat(i, 4); AtTable(v.Seat(paws, p.position + p.forward * .01f, p.rotation.eulerAngles.y, .42f), M.EdgeZ + .06f, M.TableTop); } Lamp(t, new Vector3(-4.15f, 1.98f, -2.05f), 1.15f, 5.2f); v.Map.Round(-4.15f, -2.05f, 1.02f); Round(v, GameCatalog.Paws, new Vector3(-4.15f, 0, -2.05f), 1.02f, 1.2f); Stand(v, t, new Vector3(-2.98f, 0, -.72f), 128, GameCatalog.Paws);
             Holdem(v, Prim.Node("Holdem", t, new Vector3(-5.75f, 0, 1.95f))); Lamp(t, new Vector3(-6.25f, 1.98f, 1.95f), 1.0f, 3.6f); Lamp(t, new Vector3(-5.25f, 1.98f, 1.95f), 1.0f, 3.6f); Stand(v, t, new Vector3(-3.78f, 0, 1.02f), 118, GameCatalog.Holdem);
             v.Blackjack = Prim.Node("Blackjack", v.Root, TwentyOne, Quaternion.Euler(0, 90, 0)); Blackjack(v, Prim.Node("Furniture", v.Blackjack)); Lamp(t, new Vector3(-6.62f, 2.05f, -3.35f), 1.2f, 3.7f); Stand(v, t, new Vector3(-5.50f, 0, -5.16f), 42, GameCatalog.Blackjack);
-            Shapes.Weld("HallLounge", t);
+            Shapes.Weld("HallLounge", t); Guests(v);
         }
+        /// <summary>接进来的小游戏，大堂里没有摆着自己桌子的，各立一块牌子，走过去按 E 就能开。最多四块，再多的按 G 挑。</summary>
+        static void Guests(HallView v)
+        {
+            var t = Prim.Node("Guests", v.Root); int n = 0; foreach (var g in GameCatalog.All.Where(g => g.Id != GameCatalog.Paws && g.Id != GameCatalog.Holdem && g.Id != GameCatalog.Blackjack).Take(signs.Length)) { var at = signs[n++]; Stand(v, t, new Vector3(at.x, 0, at.y), at.z, g.Id); var c = new Vector3(at.x, 0, at.y); v.Places.Add(new HallSpot { Do = HallDo.Game, Id = g.Id, A = c, B = c, Reach = 1.35f }); }
+            if (n > 0) Shapes.Weld("HallGuests" + n, t);
+        }
+        /// <summary>牌子立在哪里：x、z、朝哪边。都在商店前面那片空地上。</summary>
+        static readonly Vector3[] signs = { new Vector3(3.75f, -1.45f, -128), new Vector3(5.00f, -1.45f, -128), new Vector3(3.75f, -2.85f, -128), new Vector3(5.00f, -2.85f, -128) };
         static void Lamp(Transform t, Vector3 at, float size, float power) { PendantLamp.Shade("Pendant", t, at, size, 1.35f, HotelHall.Top); PendantLamp.Spot("Lamp", t, at + Vector3.up * .16f, Vector3.down, 62, 128, 4.2f, power, new Color(1f, .93f, .80f)); }
         /// <summary>圆桌四面都能走近：两条十字的边就够了。</summary>
         static void Round(HallView v, string game, Vector3 c, float r, float reach) { foreach (var d in new[] { Vector3.right, Vector3.forward }) v.Places.Add(new HallSpot { Do = HallDo.Game, Id = game, A = c - d * r * .7f, B = c + d * r * .7f, Reach = reach + r * .3f }); }

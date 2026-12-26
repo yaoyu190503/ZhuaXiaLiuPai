@@ -33,7 +33,11 @@ namespace Paws.Tests.App
         /// <summary>从大门口走得到的所有地方，十厘米一格。</summary>
         static HashSet<Vector2Int> Open()
         {
-            if (open != null) return open; var map = Place().Map; open = new HashSet<Vector2Int>(); var next = new Queue<Vector2Int>(); var s = Place().Spawn(1).position; next.Enqueue(new Vector2Int(Mathf.RoundToInt(s.x * 10), Mathf.RoundToInt(s.z * 10))); open.Add(next.Peek());
+            if (open == null) open = Flood(Place()); return open;
+        }
+        static HashSet<Vector2Int> Flood(IHallView v)
+        {
+            var map = v.Map; var open = new HashSet<Vector2Int>(); var next = new Queue<Vector2Int>(); var s = v.Spawn(1).position; next.Enqueue(new Vector2Int(Mathf.RoundToInt(s.x * 10), Mathf.RoundToInt(s.z * 10))); open.Add(next.Peek());
             while (next.Count > 0) { var c = next.Dequeue(); foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right }) { var n = c + d; if (Mathf.Abs(n.x) < 90 && Mathf.Abs(n.y) < 70 && !open.Contains(n) && map.Room(At(n)) >= R) { open.Add(n); next.Enqueue(n); } } } return open;
         }
         [Test] public void Spawn_SixSpots_ClearAndApart()
@@ -48,6 +52,19 @@ namespace Paws.Tests.App
                 var mid = (s.A + s.B) * .5f; int n = Open().Count(c => { var p = At(c); var d = mid - p; return d.magnitude < 2.5f && HallReach.Pick(v.Spots, p, d) == s; }); Assert.Greater(n, 25, s.Do + " " + s.Id + " 站得到的地方只有 " + n + " 格");
             }
             foreach (HallDo d in Enum.GetValues(typeof(HallDo))) Assert.IsTrue(v.Spots.Any(s => s.Do == d), d.ToString()); foreach (var g in GameCatalog.All) Assert.IsTrue(v.Spots.Any(s => s.Id == g.Id), g.Id); foreach (var p in PlaceCatalog.All) Assert.IsTrue(v.Spots.Any(s => s.Id == p.Id), p.Id); Assert.IsNull(HallReach.Pick(v.Spots, new Vector3(3.6f, 0, .6f), Vector3.forward));
+        }
+        /// <summary>接进来很多小游戏：大堂里最多立四块牌子，每块都走得到、按 E 就是它，也不挡别处的路。</summary>
+        [Test] public void ManyPluggedGames_SignsCanBeReached()
+        {
+            int before = Open().Count; using (new ExtraGames(5))
+            {
+                PawsBootstrap.Register(); var v = PawsFactories.Hall(null); try
+                {
+                    var cells = Flood(v); Assert.Greater(cells.Count, before - 4 * 50, "牌子把路堵了（一块牌子自己占 44 格左右）"); for (int i = 0; i < 6; i++) Assert.Greater(v.Map.Room(v.Spawn(i).position), R + .05f); var signs = v.Spots.Where(s => s.Do == HallDo.Game && PartyGames.Find(s.Id) != null).ToList(); Assert.AreEqual(4, signs.Count); Assert.AreEqual(4, signs.Select(s => s.Id).Distinct().Count());
+                    foreach (var s in v.Spots) { var mid = (s.A + s.B) * .5f; int n = cells.Count(c => { var p = At(c); var d = mid - p; return d.magnitude < 2.5f && HallReach.Pick(v.Spots, p, d) == s; }); Assert.Greater(n, 25, s.Do + " " + s.Id + " 站得到的地方只有 " + n + " 格"); }
+                }
+                finally { Object.DestroyImmediate(v.Root.gameObject); }
+            }
         }
         /// <summary>跑着到处乱撞两分钟：不穿墙，不陷进家具，也不会卡死在一个地方。</summary>
         [TestCase(1)] [TestCase(2)] [TestCase(3)] public void RunAround_NeverThroughWalls(int seed)

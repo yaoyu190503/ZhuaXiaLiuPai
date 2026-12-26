@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Paws.App;
+using Paws.Core;
+using Paws.Flow;
+using Paws.Party;
+using Paws.Shared;
+
+namespace Paws.Tests.App
+{
+    /// <summary>假装接进来了好几个小游戏：样品之外再添几个只有名字的。用完就撤掉。</summary>
+    public sealed class ExtraGames : IDisposable
+    {
+        static readonly System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic; readonly object was;
+        static void Set(string name, object v) => typeof(PartyGames).GetField(name, Hidden).SetValue(null, v);
+        public ExtraGames(int n) { var l = PartyGames.Every.ToList(); was = l.ToList(); for (int i = 0; i < n; i++) l.Add(new Extra(i)); Set("every", l); PartyGames.Samples = true; Set("shown", null); }
+        public void Dispose() { Set("every", was); Set("shown", null); PartyGames.Samples = false; }
+        sealed class Extra : PartyRules
+        {
+            readonly int n; public Extra(int n) { this.n = n; } public override string Id => "zz" + n; public override string Name => "添的游戏" + n; public override string Hint => "只有名字"; public override int Min => 2; public override int Max => 6; public override IReadOnlyList<string> Guide => new[] { "只是占个位置。" }; public override IEnumerable<(string Zh, string En, string De)> Words => new (string, string, string)[0];
+            public override IPartyGame NewGame(IReadOnlyList<SeatPlayer> people, Func<int, int> below) => throw new NotSupportedException(); public override IPartyTable Read(WireReader r) => throw new NotSupportedException(); public override (int Act, int N)? Think(IPartyTable table, int me) => null;
+        }
+    }
+
+    /// <summary>接进来的小游戏的画面：从大堂叫人坐下，一直打到回大堂。每个小游戏都跑一遍；样品再细看桌上摆的对不对。</summary>
+    public class PartySceneTests
+    {
+        const float Dt = 1f / 20; FlowApp app; PartyScene scene; readonly List<string> scenes = new List<string>(), logs = new List<string>(); LocalRoomService Rooms => (LocalRoomService)app.Rooms;
+        static IEnumerable<string> Ids() => PartyGames.Every.Select(g => g.Id).DefaultIfEmpty("");
+        [SetUp] public void Up() { PartyGames.Samples = true; PawsBootstrap.Register(); logs.Clear(); scenes.Clear(); PartyHost.Log = logs.Add; }
+        [TearDown] public void Down() { PartyGames.Samples = false; PartyHost.Log = _ => { }; TableSession.Current = null; GameSettings.Apply(new GameSettings()); foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()) UnityEngine.Object.DestroyImmediate(g); }
+
+        void Open(string id, int seats, int friends = 1, bool ready = true)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "paws_party_tests"); if (Directory.Exists(dir)) Directory.Delete(dir, true); app = new FlowApp(FlowRunner.MakeCanvas(null), new FlowStore(dir), new LocalRoomService(5)) { LoadScene = scenes.Add }; app.Me.Name = "测试"; app.Me.AnimalId = "fox"; app.Me.Done = true; app.Rooms.Create("测试", "fox", 6, RoomAccess.Code, null); for (float t = 0; t < 40 && (app.Rooms.Room == null || app.Rooms.Room.Players.Count < friends + 1); t += .1f) app.Tick(.1f);
+            app.EnterHall(); app.AttachHall(); Assert.IsTrue(app.Rooms.Call(id, "hotel", seats, true).Ok); for (float t = 0; t < 9 && app.Rooms.Party == null; t += .05f) app.Tick(.05f); Assert.AreEqual(PawsScenes.Party, scenes.Last()); Assert.IsFalse(app.AtHall); Assert.IsTrue(app.PartyWanted); scene = new GameObject("Party").AddComponent<PartyScene>(); scene.Build(app, TableSession.Current); app.AttachParty(); Assert.IsTrue(app.AtParty && app.Page == null); if (ready) app.Rooms.PartyReady(); Run(.1f);
+        }
+        void Run(float s) { for (float t = 0; t < s; t += Dt) { app.Tick(Dt); if (app.AtParty) scene.Step(Dt, app.Page != null || app.DialogOpen); } }
+        bool Until(Func<bool> done, float most, Action each = null) { for (float t = 0; t < most; t += Dt) { if (done()) return true; each?.Invoke(); Run(Dt); } return done(); }
+        /// <summary>轮到我时，照它自己的电脑补位那样做。</summary>
+        void Auto() { var p = app.Rooms.Party; if (p?.Table == null || p.Stage != PartyStage.Play) return; var a = PartyGames.Find(TableSession.Current.Game).Think(p.Table, app.Rooms.Room.Me.Peer); if (a != null) scene.Setup.Do(a.Value.Act, a.Value.N); }
+
+        /// <summary>每个小游戏：坐下、打完、看名次、回大堂，画面一次错都没有；名次和积分板对得上。</summary>
+        [Test] public void EveryGame_FromSittingDown_ToTheHall([ValueSource(nameof(Ids))] string id)
+        {
+            var g = PartyGames.Find(id); foreach (int seats in new[] { g.Min, g.Max }.Distinct())
+            {
+                Open(id, seats); Assert.IsNull(scene.Failed); Assert.AreEqual(seats, scene.Room.Rigs.Count); Assert.IsNotNull(scene.Room.Eyes.Camera); Assert.IsTrue(Until(() => app.Rooms.Party.Stage == PartyStage.Done, 3600, Auto), "打不完"); Assert.IsNull(scene.Failed); if (g.UsesChips) { Run(.2f); Assert.AreEqual(PartySheet.Ranking, scene.Curtain.Now); foreach (var r in app.Board.Rows) Assert.AreEqual(app.Rooms.Room.Players.First(p => p.Peer == r.Peer).Chips, r.Chips); }
+                Assert.IsTrue(Until(() => !app.AtParty, 20)); Assert.AreEqual(PawsScenes.Hall, scenes.Last()); Assert.AreEqual(RoomPhase.Lobby, app.Rooms.Room.Phase); CollectionAssert.IsEmpty(logs); UnityEngine.Object.DestroyImmediate(scene.gameObject);
+            }
+        }
+        /// <summary>样品：手里的牌、桌上的牌和筹码、字牌、按钮，跟着桌面走；该收的都收走。</summary>
+        [Test] public void Sample_TableShowsWhatIsThere()
+        {
+            Open("sample", 4, 1, false); var room = (PartyRoom)scene.Room; int me = app.Rooms.Room.Me.Peer; Assert.AreEqual(PartySheet.Wait, scene.Curtain.Now); app.Rooms.PartyReady(); Run(.2f); Assert.AreEqual(PartySheet.None, scene.Curtain.Now);
+            Assert.AreEqual(1, room.Body(me).Held.Count); Assert.AreNotEqual(Poker.Hidden, room.Body(me).Held[0]); foreach (var p in scene.Setup.People) if (p.Peer != me) CollectionAssert.AreEqual(new[] { Poker.Hidden }, room.Body(p.Peer).Held); Assert.AreEqual(4, room.On.Piles); Assert.AreEqual("100", room.Tags.Say("bet" + me)); Assert.AreEqual("", room.Bar.Keys);
+            Assert.IsTrue(Until(() => room.Bar.Keys == "12", 60)); app.Escape(); Run(.1f); Assert.IsTrue(app.Page is PartyMenuPage); Assert.AreEqual("", room.Bar.Keys, "开着菜单按不动"); Assert.IsFalse(room.Bar.Press('1')); app.Escape(); Run(.1f); Assert.IsNull(app.Page); Assert.IsFalse(room.Bar.Press('9')); Assert.IsTrue(room.Bar.Press('1')); Run(.1f); Assert.AreEqual("200", room.Tags.Say("bet" + me)); Assert.AreEqual("", room.Bar.Keys);
+            Assert.IsTrue(Until(() => room.Tags.Say("bet" + me) == null, 60), "分完钱，注收走了"); Run(1); Assert.AreEqual(0, room.On.Piles); Assert.AreEqual(0, room.On.Moving); Assert.AreEqual(4, room.On.Cards); Assert.AreEqual(0, room.Body(me).Held.Count);
+        }
+        /// <summary>画面出错只影响自己这一桌：说一声，照样能打完回大堂。</summary>
+        [Test] public void BrokenPicture_DoesNotStopTheGame()
+        {
+            Open("sample", 3); LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("画面出错了")); UnityEngine.Object.DestroyImmediate(scene.Room.Rigs[1].Root.gameObject); Run(1); Assert.IsNotNull(scene.Failed); Assert.AreEqual(PartySheet.Lame, scene.Curtain.Now); Assert.IsTrue(Until(() => !app.AtParty, 400)); Assert.AreEqual(PawsScenes.Hall, scenes.Last());
+        }
+        /// <summary>房主在菜单里收桌；还在换场景时桌子就收了，也会回大堂；离开就回主菜单。</summary>
+        [Test] public void Menu_CloseAndLeave()
+        {
+            Open("sample", 3); Run(3); app.Escape(); Click("Close"); Assert.IsNull(app.Page); Assert.IsTrue(Until(() => !app.AtParty, 3)); Assert.AreEqual(PawsScenes.Hall, scenes.Last()); Assert.AreEqual(Chips.Start, app.Rooms.Room.Me.Chips); UnityEngine.Object.DestroyImmediate(scene.gameObject);
+            app.AttachHall(); app.Rooms.Call("sample", "hotel", 3, true); for (float t = 0; t < 9 && app.Rooms.Party == null; t += .05f) app.Tick(.05f); app.Rooms.CloseParty(); app.Tick(.1f); Assert.IsTrue(app.PartyGone); app.AttachParty(); Assert.IsFalse(app.AtParty); Assert.AreEqual(PawsScenes.Hall, scenes.Last()); Open("sample", 3); app.Escape(); Click("Leave"); Assert.IsTrue(app.DialogOpen); app.Reachable().OfType<PawsButton>().First(b => b.name == "Btn_离开").onClick.Invoke(); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); Assert.IsNull(app.Rooms.Room);
+        }
+        void Click(string n) => app.Reachable().OfType<PawsButton>().First(b => b.name == n).onClick.Invoke();
+        /// <summary>接进来很多游戏时，挑游戏那一页会翻页，每个都点得到，右边的字和按钮都在卡片里。</summary>
+        [Test] public void GamePage_FitsPluggedGames()
+        {
+            Open("sample", 3); app.Rooms.CloseParty(); Until(() => !app.AtParty, 3); app.AttachHall(); app.Use(HallDo.Game, "sample"); Assert.IsTrue(app.Page is GamePage); foreach (string n in new[] { "Game_sample", "Place_train", "Seats2", "Seats6", "Bots", "Go" }) Assert.IsTrue(app.PageLayer.GetComponentsInChildren<PawsButton>().Any(b => b.name == n), n); Click("Place_train"); Click("Seats5"); Click("Go"); Assert.AreEqual("sample", app.Rooms.Room.Game); Assert.AreEqual("train", app.Rooms.Room.Place); Assert.AreEqual(5, app.Rooms.Room.Chairs);
+        }
+        /// <summary>游戏多到一页放不下：翻着看，每个都挑得到；从牌子过来的，直接翻到它那一页。</summary>
+        [Test] public void GamePage_TurnsPages()
+        {
+            Open("sample", 3); app.Rooms.CloseParty(); Until(() => !app.AtParty, 3); app.AttachHall(); using (new ExtraGames(5))
+            {
+                app.Show(new GamePage()); var seen = new List<string>(); PawsButton B(string n) => app.PageLayer.GetComponentsInChildren<PawsButton>().FirstOrDefault(b => b.name == n); for (int page = 0; page < 9; page++)
+                {
+                    Canvas.ForceUpdateCanvases(); var here = app.PageLayer.GetComponentsInChildren<PawsButton>().Where(b => b.name.StartsWith("Game_")).ToList(); Assert.That(here.Count, Is.InRange(1, 5)); foreach (var b in here) { b.onClick.Invoke(); Assert.IsTrue(b.Chosen, b.name); seen.Add(b.name.Substring(5)); } Assert.IsFalse(B("PagePrev").interactable != page > 0); if (!B("PageNext").interactable) break; Click("PageNext");
+                }
+                CollectionAssert.AreEqual(GameCatalog.All.Select(g => g.Id), seen); Assert.AreEqual(9, seen.Count); app.Escape(); app.Use(HallDo.Game, "zz4"); Assert.IsTrue(B("Game_zz4").Chosen, "从牌子过来，翻到它那一页"); app.Escape();
+            }
+        }
+    }
+}

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using Paws.Core;
+using Paws.Party;
 using Paws.Shared;
 using Paws.World;
 using Object = UnityEngine.Object;

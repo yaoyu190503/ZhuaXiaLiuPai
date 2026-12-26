@@ -7,8 +7,8 @@ using Paws.Core;
 namespace Paws.Flow
 {
     /// <summary>
-    /// 左上角的积分板：房间里每个人现在还有多少筹码，多的在上面。大堂、二十一点、爪下留牌都看得到，数一变马上跟着变，
-    /// 那一行亮几秒，写着加了多少、少了多少。二十一点推上桌的注还没输，也算在里面，分出输赢才变。
+    /// 左上角的积分板：房间里每个人现在还有多少筹码，多的在上面。大堂、二十一点、爪下留牌和接进来的小游戏都看得到，数一变马上跟着变，
+    /// 那一行亮几秒，写着加了多少、少了多少。推上桌的注还没输，也算在里面，分出输赢才变。
     /// 电脑的输赢由酒店出，不列。有页面打开时让开。
     /// </summary>
     public sealed class ScoreBoard
@@ -29,7 +29,7 @@ namespace Paws.Flow
 
         public void Tick(float dt)
         {
-            var r = app.Rooms.Room; if (r == null) purses.Clear(); else Watch(r, dt); bool on = r != null && (app.AtTable || app.AtHall) && app.Page == null; if (Showing != on) box.gameObject.SetActive(on); if (!on) { shown = null; return; }
+            var r = app.Rooms.Room; if (r == null) purses.Clear(); else Watch(r, dt); bool on = r != null && app.Inside && app.Page == null; if (Showing != on) box.gameObject.SetActive(on); if (!on) { shown = null; return; }
             string key = Lang.Now + GameSettings.Current.TextSize; foreach (var p in r.Players) key += "|" + p.Peer + r.DisplayName(p) + p.AnimalId + p.Look.Key + purses[p.Peer].Chips + "," + p.Debt + "," + purses[p.Peer].Delta; if (key != shown) { shown = key; Draw(r); }
             foreach (var p in purses.Values) if (p.Tag != null) p.Tag.alpha = Mathf.Clamp01(p.Left / Fade);
         }
@@ -40,7 +40,7 @@ namespace Paws.Flow
             foreach (int gone in purses.Keys.Where(k => r.Players.All(p => p.Peer != k)).ToList()) purses.Remove(gone);
             foreach (var p in r.Players)
             {
-                int has = p.Chips + (app.Rooms.Twenty?.OnTable(p.Peer) ?? 0); if (!purses.TryGetValue(p.Peer, out var u)) { purses[p.Peer] = new Purse { Chips = has }; continue; }
+                int has = p.Chips + (app.Rooms.Twenty?.OnTable(p.Peer) ?? 0) + (app.Rooms.Party?.OnTable(p.Peer) ?? 0); if (!purses.TryGetValue(p.Peer, out var u)) { purses[p.Peer] = new Purse { Chips = has }; continue; }
                 if (u.Chips != has) { u.Delta = has - u.Chips; u.Chips = has; u.Left = DeltaSeconds; } else if (u.Left > 0 && (u.Left -= dt) <= 0) { u.Left = 0; u.Delta = 0; }
             }
         }

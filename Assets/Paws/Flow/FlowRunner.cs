@@ -101,7 +101,7 @@ namespace Paws.Flow
         /// <summary>菜单只画到每秒 60 帧左右，省电也安静；大堂和牌桌上不限制。</summary>
         void Pace()
         {
-            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.AtTable || app.AtHall ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
+            double hz = Screen.currentResolution.refreshRateRatio.value; int want = app.Inside ? 1 : Mathf.Max(1, (int)System.Math.Round(hz / 60)); if (OnDemandRendering.renderFrameInterval != want) OnDemandRendering.renderFrameInterval = want;
         }
 
         /// <summary>有菜单页面时放出鼠标；从牌桌上打开的，关掉后还原成牌桌原来的样子。大堂自己会再锁上。</summary>

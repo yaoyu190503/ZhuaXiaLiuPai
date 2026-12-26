@@ -25,6 +25,8 @@ namespace Paws.Core
     {
         public int SeatCount = 4; public int LocalSeat = 0; public int Seed = 20261224;
         public List<SeatPlayer> Players = new List<SeatPlayer>();
+        /// <summary>接进来的小游戏的编号；空的是爪下留牌。</summary>
+        public string Game = "";
         /// <summary>在哪里打，见 PlaceCatalog。开局时已经定好，不会是“随机”。</summary>
         public string Place = "";
         /// <summary>谁先当警长，-1 是本人。</summary>
@@ -77,5 +79,5 @@ namespace Paws.Core
     }
 
     /// <summary>场景名。</summary>
-    public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab", Hall = "Hall"; }
+    public static class PawsScenes { public const string Boot = "Boot", Table = "Table", HandsLab = "HandsLab", Hall = "Hall", Party = "Party"; }
 }

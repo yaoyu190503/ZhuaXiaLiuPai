@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/HandsLab.unity
     guid: cf1028939d94f4e42bad4e67d2ea7d83
+  - enabled: 1
+    path: Assets/Scenes/Party.unity
+    guid: f0312f02b8f1bfc46991d0d043febc68
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

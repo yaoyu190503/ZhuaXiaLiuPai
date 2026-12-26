@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Sample", "rootNamespace": "Paws.Games.Sample", "references": ["Paws.Core"], "includePlatforms": [], "noEngineReferences": true, "autoReferenced": true }

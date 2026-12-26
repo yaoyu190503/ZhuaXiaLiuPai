@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Sample.View", "rootNamespace": "Paws.Games.Sample", "references": ["Paws.Games.Sample","Paws.Core","Paws.Shared","Paws.World","Paws.Flow","Paws.Party","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

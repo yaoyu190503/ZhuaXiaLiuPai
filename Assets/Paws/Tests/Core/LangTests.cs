@@ -14,10 +14,10 @@ namespace Paws.Tests.Core
     {
         [TearDown] public void Down() => GameSettings.Apply(new GameSettings());
         static void Speak(string id) => GameSettings.Apply(new GameSettings { Language = id });
-        static bool Han(string s) => s.Any(c => c >= 0x4E00 && c <= 0x9FFF || c >= 0x3001 && c <= 0x303F || c >= 0xFF01 && c <= 0xFF60);
+        internal static bool Han(string s) => s.Any(c => c >= 0x4E00 && c <= 0x9FFF || c >= 0x3001 && c <= 0x303F || c >= 0xFF01 && c <= 0xFF60);
 
         /// <summary>源码里的每个字符串，注释不算：在哪个文件第几行、前面紧挨着什么、内容。</summary>
-        static IEnumerable<(string At, string Before, string Line, string Text)> Literals(string path)
+        internal static IEnumerable<(string At, string Before, string Line, string Text)> Literals(string path)
         {
             string s = File.ReadAllText(path).Replace("\r\n", "\n"); int i = 0;
             while (i < s.Length)
@@ -31,8 +31,8 @@ namespace Paws.Tests.Core
             }
         }
         /// <summary>给玩家看的代码。自查、开发面板、编辑器里的不算。</summary>
-        static IEnumerable<string> Files() => new[] { "Core", "Shared", "World", "Characters", "Hands", "Flow", "App" }.SelectMany(d => Directory.GetFiles(Path.Combine(Application.dataPath, "Paws", d), "*.cs", SearchOption.AllDirectories)).Where(p => !Regex.IsMatch(p.Replace('\\', '/'), "/Editor/|/Core/Lang/|SelfTest|SelfCheck|SmokeRunner|DevPanel"));
-        static bool Marked(string before) => Regex.IsMatch(before, @"(Lang\.[TF]\(|/\*zh\*/)$");
+        static IEnumerable<string> Files() => new[] { "Core", "Shared", "World", "Characters", "Hands", "Flow", "Party", "App" }.SelectMany(d => Directory.GetFiles(Path.Combine(Application.dataPath, "Paws", d), "*.cs", SearchOption.AllDirectories)).Where(p => !Regex.IsMatch(p.Replace('\\', '/'), "/Editor/|/Core/Lang/|SelfTest|SelfCheck|SmokeRunner|DevPanel"));
+        internal static bool Marked(string before) => Regex.IsMatch(before, @"(Lang\.[TF]\(|/\*zh\*/)$");
         static HashSet<string> Used()
         {
             var all = new HashSet<string>(Files().SelectMany(Literals).Where(l => Marked(l.Before)).Select(l => l.Text)); foreach (var a in AnimalCatalog.All) { all.Add(a.ZhName); all.Add(a.Marks); }
@@ -47,17 +47,21 @@ namespace Paws.Tests.Core
         }
         [Test] public void EveryTranslation_IsWellFormed()
         {
-            string Holes(string s) => string.Join(",", Regex.Matches(s, @"\{\d+\}").Cast<Match>().Select(m => m.Value).OrderBy(x => x)); var fonts = new[] { PawsFont.Regular, PawsFont.Bold };
             foreach (string id in new[] { Lang.English, Lang.German }) foreach (string zh in Lang.Known)
             {
-                Speak(id); string s = Lang.T(zh); Assert.IsNotEmpty(s, zh); Assert.AreEqual(Holes(zh), Holes(s), zh); Assert.IsFalse(Han(s), s); Assert.IsFalse(Regex.IsMatch(s, "[„“”‘’…–—]"), "这个字体里弯引号和省略号太宽：" + s); Assert.IsFalse(s != s.Trim() && zh == zh.Trim() && !zh.StartsWith("，") && !zh.StartsWith("（"), "多了空格：" + s);
-                foreach (char c in s) if (c > ' ') foreach (var f in fonts) Assert.IsTrue(f.HasCharacter(c), f.name + " 里没有 " + c);
+                Speak(id); Good(zh, Lang.T(zh));
             }
+        }
+        /// <summary>这一句外文写得对不对：空位一样多、没有中文、没有这个字体里不好看的弯引号和省略号，每个字母字体里都有。小游戏自带的句子也用它查。</summary>
+        internal static void Good(string zh, string s)
+        {
+            string Holes(string x) => string.Join(",", Regex.Matches(x, @"\{\d+\}").Cast<Match>().Select(m => m.Value).OrderBy(y => y)); Assert.IsNotEmpty(s, zh); Assert.AreEqual(Holes(zh), Holes(s), zh); Assert.IsFalse(Han(s), s); Assert.IsFalse(Regex.IsMatch(s, "[„“”‘’…–—]"), "这个字体里弯引号和省略号太宽：" + s); Assert.IsFalse(s != s.Trim() && zh == zh.Trim() && !zh.StartsWith("，") && !zh.StartsWith("（"), "多了空格：" + s);
+            foreach (char c in s) if (c > ' ') foreach (var f in new[] { PawsFont.Regular, PawsFont.Bold }) Assert.IsTrue(f.HasCharacter(c), f.name + " 里没有 " + c);
         }
         /// <summary>新写的句子忘了套 Lang.T，这里会指出是哪个文件哪一行。</summary>
         [Test] public void NoBareChinese_InPlayerFacingCode()
         {
-            var bare = Files().SelectMany(Literals).Where(l => Han(l.Text) && !Marked(l.Before) && !l.Before.EndsWith("/*raw*/") && !l.Text.StartsWith("Btn_") && !Regex.IsMatch(l.Line, @"Debug\.Log|Exception\(|Log\(|string\[\] Friends") && !Regex.IsMatch(l.At, "AnimalCatalog|LookContracts|RoomDoor")).Select(l => l.At + " " + l.Text).ToList(); CollectionAssert.IsEmpty(bare);
+            var bare = Files().SelectMany(Literals).Where(l => Han(l.Text) && !Marked(l.Before) && !l.Before.EndsWith("/*raw*/") && !l.Text.StartsWith("Btn_") && !Regex.IsMatch(l.Line, @"Debug\.Log|Exception\(|Log\(|Tell\(|string\[\] Friends") && !Regex.IsMatch(l.At, "PartyGames|AnimalCatalog|LookContracts|RoomDoor")).Select(l => l.At + " " + l.Text).ToList(); CollectionAssert.IsEmpty(bare);
         }
         [Test] public void Chinese_ShowsTheOriginal_NoteAfterBarIsHidden() { Assert.AreEqual("打烊", Lang.T("打烊|窗上的牌子")); Assert.AreEqual("响铃3", new CardFace(CardKind.Bell, 3).DisplayName); Speak("en"); Assert.AreEqual("Bell 3", new CardFace(CardKind.Bell, 3).DisplayName); Speak("de"); Assert.AreEqual("Klingel 3", new CardFace(CardKind.Bell, 3).DisplayName); Speak("??"); Assert.AreEqual(Lang.Chinese, Lang.Now, "不认识的语言当中文"); }
 

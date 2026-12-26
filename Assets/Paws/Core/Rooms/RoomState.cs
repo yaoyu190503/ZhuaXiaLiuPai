@@ -183,11 +183,11 @@ namespace Paws.Core
         public TableSession ToSession(int seed, Random rng = null)
         {
             var names = Players.ToDictionary(p => p, DisplayName); Settle(Bots ? Math.Max(Chairs, Players.Count) : Players.Count); rng = rng ?? new Random(seed);
-            var s = new TableSession { SeatCount = SeatCount, Seed = seed, FullRound = true, Place = PlaceCatalog.Settle(Place, seed) }; int n = 0;
+            var s = new TableSession { SeatCount = SeatCount, Seed = seed, FullRound = true, Place = PlaceCatalog.Settle(Place, seed), Game = PartyGames.Find(Game)?.Id ?? "" }; int n = 0;
             for (int i = 0; i < SeatCount; i++)
             {
                 var p = At(i)?.Clone(); if (p != null) { p.Name = names[At(i)]; if (p.IsLocal) s.LocalSeat = i; }
-                else p = new SeatPlayer { Seat = i, Name = Lang.F("陪练{0}", ++n), Bot = true, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
+                else p = new SeatPlayer { Seat = i, Name = Lang.F("陪练{0}", ++n), Bot = true, Peer = PartyHost.BotPeer + i, AnimalId = LocalRoomService.PickAnimal(Players.Concat(s.Players).Select(x => x.AnimalId), rng) }; s.Players.Add(p);
             }
             return s;
         }

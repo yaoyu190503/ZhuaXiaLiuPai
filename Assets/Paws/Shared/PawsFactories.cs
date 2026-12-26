@@ -44,6 +44,8 @@ namespace Paws.Shared
         /// <summary>大堂里站着走路的动物。没登记时是 null。</summary>
         public static IWalkerFactory Walkers;
         public static MakeTable Table = StubTable.Create;
+        /// <summary>同一张桌子、同一个地方，但是没有爪下留牌专用的桌铃、浅缝和烟灰缸，中间是一大块空着的毡布。接进来的小游戏用。</summary>
+        public static MakeTable PlainTable = StubTable.Create;
         public static Func<ICharacterRig, ISeatCamera> SeatCamera;
         public static Func<HandsSetup, IHandsDriver> Hands;
         /// <summary>牌桌上的暂停菜单。参数：取结算数据；菜单开关时通知外面。</summary>
