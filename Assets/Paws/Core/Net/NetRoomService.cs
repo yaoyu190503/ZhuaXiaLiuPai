@@ -20,12 +20,12 @@ namespace Paws.Core
         /// <summary>这么久没有某人的消息，就当他不在大堂里。</summary>
         public const double WalkGone = 4;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 11;
+        public const int Version = 12;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;
 
-        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Act, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks, Twenty }
+        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Act, Give, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks, Twenty }
 
         sealed class Guest { public NetPipe Pipe; public int Id; public bool In, Seated; public double Since, NextPing; public long Token; public EndPoint Udp; }
 
@@ -154,6 +154,17 @@ namespace Paws.Core
             if (Room == null) return new RoomReply(RoomError.NotInRoom); var p = Room.At(seat); string name = p != null ? Room.DisplayName(p) : ""; bool counting = Room.Phase == RoomPhase.Countdown; if (p != null && !p.IsLocal) game?.Leave(p.Peer); var r = Room.Kick(Room.Me, seat); if (!r.Ok) return r; Pocket(p);
             var g = guests.FirstOrDefault(x => x.Id == p.Peer); if (g != null) { g.In = false; walks.Remove(g.Id); g.Pipe.Send((int)M.Kicked); g.Pipe.Flush(); g.Pipe.Close(); guests.Remove(g); } Tell(/*zh*/"{0} 被请出去了", null, null, name); Stopped(counting); Share(); return r;
         }
+        /// <summary>送筹码。客人先按自己看到的算一遍够不够，再请房主改。</summary>
+        public RoomReply Give(int peer, int n)
+        {
+            if (Room?.Me == null) return new RoomReply(RoomError.NotInRoom); if (IsHost) return Give(Room.Me, peer, n); var copy = Room.Copy(); var ok = copy.Give(copy.Me, peer, n, Twenty.Held(myId)); if (ok.Ok) host?.Send((int)M.Give, w.Clear().Short(peer).Int(n)); return ok;
+        }
+        RoomReply Give(SeatPlayer from, int peer, int n)
+        {
+            var r = Room.Give(from, peer, n, game.Table.Held(from.Peer)); if (!r.Ok) return r; Tell(/*zh*/"{0} 送给 {1} {2} 筹码", null, null, Room.DisplayName(from), Room.DisplayName(Room.Players.First(p => p.Peer == peer)), n.ToString()); game.Trim(from.Peer); Share(); Deal21(); return r;
+        }
+        /// <summary>打完算筹码：只有房主算，算完马上让大家都看到。</summary>
+        RoundBill PayUp(int winner, List<(int Seat, int Cards)> left) { if (Room == null) return null; var b = Room.PayUp(winner, left); Share(); return b; }
         /// <summary>房主收了这一局，大家回大堂。客人自己先回来也行，等房主。</summary>
         public RoomReply ReturnToLobby()
         {
@@ -165,7 +176,7 @@ namespace Paws.Core
         void Begin()
         {
             if (Room.Game == GameCatalog.Blackjack) { Room.StopCountdown(); game.SeatAll(Room.Players.Select(p => p.Peer)); Share(); return; } game.Close(); Deal21();   // 二十一点就在大堂里打：把大家请到吧凳上就行
-            Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); Share();
+            Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); s.Settle = PayUp; Share();
             if (Room.Players.Count == 1) { Started?.Invoke(s); return; }   // 只有房主自己：和电脑玩，走不联机的那条路，不用等谁
             s.Deal = TableDeal.Shuffle(s.SeatCount); s.Wire = this; int looks = rng.Next(1, int.MaxValue);
             foreach (var g in guests)
@@ -295,6 +306,7 @@ namespace Paws.Core
                 case M.Hold: Apply(who, (x, p) => x.Hold(p), null, HoldNote); break;
                 case M.Walk: Put(g.Id, r.Spot()); break;
                 case M.Act: var act = (TwentyAct)r.Pick((int)TwentyAct.NoInsure); int much = r.Int(); if (Room.Phase != RoomPhase.InGame) { this.game.Do(who.Peer, act, much); Deal21(); } break;
+                case M.Give: int peer = r.Short(); int many = r.Int(); Give(who, peer, many); break;
                 case M.Move: int seat = r.Byte(); Apply(who, (x, p) => x.Move(p, seat), null, MovedNote, (seat + 1).ToString()); break;
                 case M.Profile: string name = r.Name(), animal = r.Animal(); var look = r.Look(); Apply(who, (x, p) => x.ChangeProfile(p, name, animal, look), null, null); break;
                 case M.AtTable: if (Room.Phase == RoomPhase.InGame && !g.Seated) { g.Seated = true; here.Add(who.Seat); Arrived?.Invoke(who.Seat); } break;

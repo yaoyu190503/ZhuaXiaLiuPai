@@ -60,6 +60,22 @@ namespace Paws.Tests.Core
             Assert.IsTrue(Until(() => { foreach (var s in new[] { a, h }) { int me = s.Room.Me.Peer; var t = s.Twenty; if (t.Can(me, TwentyAct.NoInsure, 0)) s.Play(TwentyAct.NoInsure); else if (t.Can(me, TwentyAct.Stand, 0)) s.Play(TwentyAct.Stand); } return open.All(s => s.Twenty.Phase == TwentyPhase.Pay); }, 25)); Assert.IsTrue(Until(() => Look(a) == Look(h) && Look(b) == Look(h))); Assert.IsFalse(b.Twenty.HouseHides); Assert.AreEqual(Chips.Start + b.Twenty.Seats[4].Won, b.Room.Players.First(p => p.Peer == A).Chips);
             int kept = h.Room.Players.First(p => p.Peer == A).Chips; a.Leave(); Assert.IsTrue(Until(() => h.Room.Players.Count == 2 && b.Room.Players.Count == 2)); Assert.IsTrue(Until(() => b.Twenty.Seats[4].Empty)); var again = Friend(h, "一一"); Assert.IsTrue(Until(() => again.Room.Me.Chips == kept && again.Twenty.Seats[1].Peer == 0), "回来接着用原来的筹码，也看得到正在打的桌子");
         }
+        /// <summary>送筹码：客人送、房主送，三台电脑看到的数一样；坐在桌边押着的不能送；送多了、送给自己都不行。</summary>
+        [Test] public void Give_EveryoneSeesIt()
+        {
+            var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer, B = b.Room.Me.Peer; Assert.IsTrue(Until(() => open.All(s => s.Room.Players.Count == 3))); var heard = new List<string>(); h.Notice += heard.Add; int Has(NetRoomService s, int peer) => s.Room.Players.First(p => p.Peer == peer).Chips; bool All(int x, int y, int z) => Until(() => open.All(s => (Has(s, 0), Has(s, A), Has(s, B)) == (x, y, z)));
+            Assert.IsTrue(a.Give(B, 1000).Ok); Assert.IsTrue(All(10000, 9000, 11000)); CollectionAssert.Contains(heard, "一一 送给 二二 1000 筹码"); Assert.IsTrue(h.Give(A, 5000).Ok); Assert.IsTrue(All(5000, 14000, 11000)); Assert.IsTrue(b.Give(0, 500).Ok); Assert.IsTrue(All(5500, 14000, 10500));
+            Assert.AreEqual(RoomError.ChipsShort, a.Give(B, 14001).Error); Assert.AreEqual(RoomError.PlayerGone, a.Give(A, 100).Error); Assert.AreEqual(RoomError.ChipsShort, h.Give(A, -100).Error); a.Play(TwentyAct.Sit, 0); b.Play(TwentyAct.Sit, 1); Assert.IsTrue(Until(() => open.All(s => s.Twenty.ChairOf(A) == 0 && s.Twenty.ChairOf(B) == 1))); a.Play(TwentyAct.Bet, 13000); a.Play(TwentyAct.Ready); Assert.IsTrue(Until(() => a.Twenty.Seats[0].Ready)); Assert.AreEqual(RoomError.ChipsShort, a.Give(B, 5000).Error, "押着一万三，只剩一千能送"); Assert.IsTrue(a.Give(B, 1000).Ok); Assert.IsTrue(All(5500, 13000, 11500));
+        }
+        /// <summary>打完爪下留牌：房主算一次账，三台电脑的筹码都对；中途走的那位由酒店付；回到大堂筹码还是那些。</summary>
+        [Test] public void Settle_ReachesEveryone_AndStays()
+        {
+            var h = Host(5); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer; Assert.IsTrue(Until(() => open.All(s => s.Room.Players.Count == 3))); TableSession sh = null, sa = null; h.Started += s => sh = s; a.Started += s => { sa = s; a.Ready(); }; b.Started += s => b.Ready(); Call(h, 5); Assert.IsTrue(Until(() => sh != null && sa != null && h.Here.Count == 2, 8)); Assert.IsNotNull(sh.Settle); Assert.IsNull(sa.Settle, "客人不算账，等着看");
+            Assert.AreEqual(RoomError.WrongPhase, a.Give(0, 100).Error); b.Leave(); Assert.IsTrue(Until(() => open.Where(s => s.Room != null).All(s => s.Room.Players.Count == 2))); int seatA = h.Room.Players.First(p => p.Peer == A).Seat, seatH = h.Room.Me.Seat; var bill = sh.Settle(seatA, Enumerable.Range(0, 5).Where(s => s != seatA).Select(s => (s, s == seatH ? 7 : 2)).ToList()); Assert.AreEqual(700 + 3 * 200, bill.Total);
+            Assert.IsTrue(Until(() => a.Room.Me.Chips == 11300 && a.Room.At(seatH).Chips == 9300)); h.ReturnToLobby(); Assert.IsTrue(Until(() => a.Room.Phase == RoomPhase.Lobby)); Assert.AreEqual((9300, 11300), (h.Room.Me.Chips, h.Room.At(seatA).Chips)); var again = Friend(h, "二二"); Assert.AreEqual(10000, again.Room.Me.Chips, "走的人自己没付");
+        }
+        /// <summary>只有房主和电脑打，也算筹码。</summary>
+        [Test] public void Settle_AloneWithBots() { var h = Host(4); TableSession s = null; h.Started += x => s = x; Call(h, 4); Assert.IsTrue(Until(() => s != null, 2)); s.Settle(0, new List<(int, int)> { (1, 3), (2, 1), (3, 6) }); Assert.AreEqual(11000, h.Room.Me.Chips); s.Settle(2, new List<(int, int)> { (0, 4), (1, 3), (3, 6) }); Assert.AreEqual(10600, h.Room.Me.Chips); }
         /// <summary>叫大家玩二十一点：数完都坐上吧凳，房间还开着，别人还能进来。叫去打爪下留牌时，桌上没打完的注都退回来。</summary>
         [Test] public void Twenty_CalledTogether_ThenCardsElsewhere()
         {

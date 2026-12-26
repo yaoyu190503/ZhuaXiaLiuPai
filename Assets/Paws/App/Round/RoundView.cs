@@ -16,7 +16,7 @@ namespace Paws.App
         const float Dot = 46;
         static readonly Color dark = new Color(.08f, .07f, .11f, .90f);
 
-        readonly RoundDirector dir; readonly RectTransform canvas, stage, roles, strip, ask, call, mark, ribbon, partyTime; readonly CanvasGroup callFade; readonly Text rolesTitle, rolesNote, who, want, askText, callNote, markText, word, reason; readonly Shape rolesTime, time, partyLeft, stripBack, askBack, ribbonBack, ring;
+        readonly RoundDirector dir; readonly RectTransform canvas, stage, roles, strip, ask, call, mark, ribbon, partyTime; readonly CanvasGroup callFade; readonly Text rolesTitle, rolesNote, who, want, askText, callNote, markText, word, reason, paid; readonly Shape rolesTime, time, partyLeft, stripBack, askBack, ribbonBack, ring;
         readonly Shape[] dots = new Shape[RoundGame.Highest]; readonly Text[] nums = new Text[RoundGame.Highest]; string nudge; float nudgeLeft, callLeft, beat;
         /// <summary>抢铃的画面。</summary>
         public BellView Bell { get; private set; }
@@ -83,7 +83,7 @@ namespace Paws.App
 
             call = Ui.Box(stage, "Call", 440, 132, 800, 130); callFade = call.gameObject.AddComponent<CanvasGroup>(); callFade.blocksRaycasts = false; Ui.Title(call, Lang.T("轮到你了"), 0, 0, 800, 80, 64, FlowStyle.LampLight, TextAnchor.MiddleCenter, 7); callNote = Ui.Title(call, "", 0, 76, 800, 44, 32, FlowStyle.Cream, TextAnchor.MiddleCenter, 4);
 
-            ribbonBack = Ui.Rect(stage, 440, 14, 720, 150, FlowStyle.Green, 6, 14, "Ribbon"); ribbonBack.Shadow = new Color(.04f, .03f, .06f, .8f); ribbon = ribbonBack.rectTransform; word = Ui.Title(ribbon, "", 0, 2, 720, 98, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 6); reason = Ui.Label(ribbon, "", 20, 95, 680, 38, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); partyTime = Ui.Box(ribbon, "Party", 0, 0, 720, 150); partyLeft = Bar(partyTime, 24, 135, 672);
+            ribbonBack = Ui.Rect(stage, 440, 14, 720, 150, FlowStyle.Green, 6, 14, "Ribbon"); ribbonBack.Shadow = new Color(.04f, .03f, .06f, .8f); ribbon = ribbonBack.rectTransform; word = Ui.Title(ribbon, "", 0, 2, 720, 98, 72, FlowStyle.Cream, TextAnchor.MiddleCenter, 6); reason = Ui.Label(ribbon, "", 20, 95, 680, 38, 25, FlowStyle.Cream, TextAnchor.MiddleCenter); paid = Ui.Label(ribbon, "", 20, 70, 680, 34, 25, FlowStyle.LampLight, TextAnchor.MiddleCenter); partyTime = Ui.Box(ribbon, "Party", 0, 0, 720, 150); partyLeft = Bar(partyTime, 24, 135, 672);
             Bell = new BellView(d, canvas, stage); Trick = new TrickView(d, canvas, stage);
         }
         static Shape Bar(Transform p, float x, float y, float w)
@@ -99,7 +99,13 @@ namespace Paws.App
             nudgeLeft = callLeft = 0; var s = dir.Sheriff;
             if (p == RoundPhase.Roles) Put(rolesNote, Lang.F("{0} 张牌：1 张警长，{1} 张平民。抽到警长的先出牌。", G.RoleCount, G.RoleCount - 1));
             if (p == RoundPhase.Reveal) { bool mine = G.Sheriff == dir.Me; ribbonBack.color = mine ? FlowStyle.Night : FlowStyle.Green; Put(word, mine ? Lang.T("你是警长") : Lang.T("你是平民")); Put(reason, mine ? Lang.T("你先出牌，然后往左手边一位一位轮") : Lang.F("{0}抽到警长，先出牌", s.NameOf(G.Sheriff))); }
-            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? Lang.T("你赢了！") : Lang.F("{0}赢了", s.ShortOf(G.Winner))); }
+            if (p == RoundPhase.Over) { bool mine = G.Winner == dir.Me; ribbonBack.color = mine ? FlowStyle.Green : FlowStyle.BrickDeep; Put(word, mine ? Lang.T("你赢了！") : Lang.F("{0}赢了", s.ShortOf(G.Winner))); if (G.Bill != null) { word.fontSize = 54; word.rectTransform.anchoredPosition = new Vector2(360, -37); reason.rectTransform.anchoredPosition = new Vector2(360, -118); Put(paid, Paid(G.Bill)); } }
+        }
+        /// <summary>打完谁付了多少筹码，只说和自己有关的；别人的看左上角积分板。</summary>
+        string Paid(RoundBill b)
+        {
+            var l = b.Of(dir.Me); if (l == null) return Lang.F("大家按剩下的牌，一共付给你 {0} 筹码", Chips.Say(b.Total)); string to = b.ToHotel ? Lang.T("酒店") : dir.Sheriff.ShortOf(G.Winner);
+            return l.Short ? l.Paid == 0 ? Lang.F("你剩 {0} 张牌，手里没有筹码可付了", l.Cards) : Lang.F("你剩 {0} 张牌，把最后的 {1} 筹码付给了{2}", l.Cards, Chips.Say(l.Paid), to) : Lang.F("你剩 {0} 张牌，付给{2} {1} 筹码", l.Cards, Chips.Say(l.Paid), to);
         }
         public void TurnBegan(int seat)
         {

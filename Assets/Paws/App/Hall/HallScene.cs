@@ -96,7 +96,7 @@ namespace Paws.App
         {
             int chair = Game.ChairOf(Room.Me.Peer);
             if (chair >= 0 && clock - rose > Patience && !(At21(Me.Seat) && Me.Seat.Chair == chair)) { var to = View.Seats.First(s => At21(s) && s.Chair == chair); if ((to.At - Me.At).sqrMagnitude > 6) Me.Put(new Pose(to.At, Quaternion.Euler(0, to.Yaw, 0))); Me.Sit(to); satFor = 0; asked = clock; }   // 有人叫大家来玩，房主替我排好了位子
-            if (Me.Seat == null) { satFor = 0; if (i.Sit && Near != null) { Me.Sit(Near); if (At21(Near)) { asked = clock; rose = -9; App.Rooms.Play(TwentyAct.Sit, Near.Chair); } } return; }
+            if (Me.Seat == null) { satFor = 0; if (i.Sit && Near != null) { if (At21(Near) && Chips.Broke(Room.Me)) { App.Toast(Lang.T("筹码不够下注了，酒店只借一次。按 Tab 请朋友送，或者去赢一局爪下留牌"), 6); return; } Me.Sit(Near); if (At21(Near)) { asked = clock; rose = -9; App.Rooms.Play(TwentyAct.Sit, Near.Chair); } } return; }
             satFor += dt; if (i.Sit || !Me.AtTable && satFor > .5f && i.Move.sqrMagnitude > .25f) { Rise(); return; }   // 平常的椅子，一走就起来；牌桌边只认空格，免得碰到键就下了桌
             if (At21(Me.Seat)) { if (chair < 0 && clock - asked > Patience) { bool lost = Taken(Me.Seat); Me.Stand(); if (lost) App.Toast(Lang.T("这个位子有人了")); } return; }
             foreach (var f in folk.Values) if (f.Seat == Me.Seat && f.Peer < Room.Me.Peer) { Me.Stand(); App.Toast(Lang.T("这个位子有人了")); return; }   // 两个人同时坐一处，后来的让开

@@ -60,7 +60,7 @@ namespace Paws.Flow
             Kind(2, Lang.T("黑杰克"), FlowStyle.BrickDeep, 12, 0 + fish, Lang.T("头两张就是 21 点"), Lang.T("赔一倍半：\n押 1000 赢 1500"), Lang.T("庄家也是黑杰克，\n就算平手"));
             Kind(3, Lang.T("庄家"), FlowStyle.Green, 6 + bell, 9, Lang.T("不到 17 点必须要牌"), Lang.T("到了 17 点必须停"), Lang.T("庄家爆了，\n没爆的人都赢"));
             Kind(4, Lang.T("加倍、分牌、保险"), FlowStyle.Green, 7 + fish, 7 + bone, Lang.T("加倍：再押一份，\n只拿一张"), Lang.T("分牌：两张同点，\n拆成两手打"), Lang.T("保险：庄家亮 A 时买，\n他真是黑杰克就赔两倍"));
-            Kind(5, Lang.T("筹码"), FlowStyle.Dusk, 10 + bell, 12 + fish, Lang.F("每人先领 {0}，\n一整晚都算数", Chips.Say(Chips.Start)), Lang.F("输光了酒店借 {0}，\n记在账上", Chips.Say(Chips.Loan)), Lang.T("打五手看一次名次，\n随时能坐，随时能走"));
+            Kind(5, Lang.T("筹码"), FlowStyle.Dusk, 10 + bell, 12 + fish, Lang.F("每人先领 {0}，\n哪张桌上都能用", Chips.Say(Chips.Start)), Lang.F("输光了酒店借 {0}，\n一晚只借一次", Chips.Say(Chips.Loan)), Lang.T("还不够就请朋友送：\n按 Tab，点“送筹码”"));
         }
         void Kind(int i, string name, Color color, int one, int two, params string[] points)
         {

@@ -60,6 +60,23 @@ namespace Paws.Tests.Core
         {
             Open(1, C(K), N(10), N(6), N(9), C(Q)); g.Sit(0, 0); Bet(0, 10000); Go(TwentyPhase.Turns); Assert.IsFalse(T.Can(0, TwentyAct.Double, people[0].Chips), "没钱不能加倍"); Do(0, TwentyAct.Hit); Go(TwentyPhase.Pay); Assert.AreEqual(0, people[0].Chips); Go(TwentyPhase.Bets); Assert.AreEqual(2000, people[0].Chips); Assert.AreEqual(2000, people[0].Debt); Assert.AreEqual(0, people[0].Worth); Assert.AreEqual(2000, T.Seats[0].Bet, "上一手的一万押不起了，按手里有的来"); CollectionAssert.AreEqual(new[] { "P0" }, said); Assert.AreEqual(-10000, T.Seats[0].Net);
         }
+        /// <summary>酒店一晚只借一次。借过又输光：请下桌，坐不回来，桌子不卡；朋友送一点就能再坐。</summary>
+        [Test] public void SecondTimeBroke_LeavesTheTable_FriendsCanHelp()
+        {
+            Open(1, C(K), N(10), N(6), N(9), C(Q)); people[0].Chips = 2000; people[0].Debt = 2000; Assert.IsFalse(Chips.Broke(people[0])); g.Sit(0, 0); Bet(0, 2000); Go(TwentyPhase.Turns); Do(0, TwentyAct.Hit); Go(TwentyPhase.Pay); Assert.IsTrue(Chips.Broke(people[0])); Go(TwentyPhase.Idle); Assert.AreEqual(-1, T.ChairOf(0)); Assert.AreEqual((0, 2000), (people[0].Chips, people[0].Debt), "没有再借"); CollectionAssert.AreEqual(new[] { "P0" }, said);
+            Assert.IsFalse(g.Do(0, TwentyAct.Sit, 2)); g.SeatAll(new[] { 0 }); Assert.AreEqual(TwentyPhase.Idle, T.Phase); Assert.AreEqual(2, said.Count, "叫大家来玩时也说一声为什么没坐下"); people[0].Chips = 100; Assert.IsTrue(g.Do(0, TwentyAct.Sit, 2)); Assert.AreEqual(100, T.Seats[2].Bet); Assert.AreEqual(2000, people[0].Debt);
+        }
+        /// <summary>一桌两个人，一个下了桌，另一个照样接着打。</summary>
+        [Test] public void OneIsBroke_TheOtherGoesOn()
+        {
+            Open(2); people[0].Chips = 100; people[0].Debt = 2000; g.Sit(0, 0); g.Sit(1, 3); int hands = 0; for (int i = 0; i < 40 && T.ChairOf(0) >= 0; i++) { hands++; Go(TwentyPhase.Bets); if (T.ChairOf(0) < 0) break; Bet(0, people[0].Chips); Bet(1, 100); for (int k = 0; k < 4000 && T.Phase != TwentyPhase.Pay; k++) { g.Tick(.05f); foreach (int p in new[] { 0, 1 }) if (T.Can(p, TwentyAct.NoInsure, 0)) g.Do(p, TwentyAct.NoInsure); else if (T.Can(p, TwentyAct.Stand, 0)) g.Do(p, TwentyAct.Stand); } for (int k = 0; k < 4000 && T.Phase is TwentyPhase.Pay or TwentyPhase.Report; k++) { g.Tick(.05f); if (T.Phase == TwentyPhase.Report) foreach (int p in new[] { 0, 1 }) g.Do(p, TwentyAct.Ready); } }
+            Assert.AreEqual(-1, T.ChairOf(0), "每次都全押，打到底总会输光，打了 " + hands + " 手"); Assert.AreEqual(2000, people[0].Debt); Assert.AreEqual(3, T.ChairOf(1)); Go(TwentyPhase.Bets); Bet(1, 100); Go(TwentyPhase.Deal);
+        }
+        /// <summary>押着的筹码不能送人；没按好了时要留够最小的一注，摆着的注跟着变少。</summary>
+        [Test] public void Held_WhileBetting()
+        {
+            Open(2); g.Sit(0, 0); g.Sit(1, 1); Assert.AreEqual(100, T.Held(0)); Assert.AreEqual(0, T.Held(9)); g.Do(0, TwentyAct.Bet, 3000); Assert.AreEqual(100, T.Held(0)); people[0].Chips = 450; g.Trim(0); Assert.AreEqual(400, T.Seats[0].Bet); Assert.IsTrue(g.Do(0, TwentyAct.Ready)); Assert.AreEqual(400, T.Held(0)); Bet(1, 100); Go(TwentyPhase.Deal); Assert.AreEqual(50, people[0].Chips); Assert.AreEqual(0, T.Held(0), "已经押出去了，剩下的随便送");
+        }
         [Test] public void FiveHands_ThenRanking_ThenAgain()
         {
             Open(2); g.Sit(0, 1); g.Sit(1, 4); for (int n = 0; n < 5; n++) { Go(TwentyPhase.Bets); Assert.AreEqual(n, T.Played); Bet(0, 100); Bet(1, 200); for (int i = 0; i < 4000 && T.Phase != TwentyPhase.Pay; i++) { g.Tick(.05f); foreach (int p in new[] { 0, 1 }) { g.Do(p, TwentyAct.NoInsure); g.Do(p, TwentyAct.Stand); } } Assert.AreEqual(TwentyPhase.Pay, T.Phase); }
@@ -87,11 +104,21 @@ namespace Paws.Tests.Core
             var bad = w.ToArray(); bad[0] = 99; Assert.Throws<WireException>(() => TwentyTable.Read(new WireReader(bad), null)); Assert.Throws<WireException>(() => TwentyTable.Read(new WireReader(bad.Take(9).ToArray()), null));
         }
         /// <summary>乱打几千手：钱永远对得上，不会卡住，庄家不到 17 不停、过了 17 不要。</summary>
+        /// <summary>推上桌的注还不算输：手边加桌上，从押注到庄家亮牌都不变，结账那一下正好变这一手的输赢。积分板照它写。</summary>
+        [Test] public void OnTable_UntilPaid()
+        {
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                Open(2); var r = new Random(seed); g = new TwentyOne(p => people.FirstOrDefault(x => x.Peer == p), n => r.Next(n)); g.Sit(0, 0); g.Sit(1, 1); int Has(int i) => people[i].Chips + T.OnTable(i); Assert.AreEqual(0, T.OnTable(0)); g.Do(0, TwentyAct.Bet, 3000); Assert.AreEqual(10000, Has(0), "还没押定"); g.Do(0, TwentyAct.Ready); Bet(1, 100); Go(TwentyPhase.Deal); Assert.AreEqual(3000, T.OnTable(0)); Assert.AreEqual(7000, people[0].Chips); Assert.AreEqual(0, T.OnTable(9));
+                for (int i = 0; i < 4000 && T.Phase != TwentyPhase.Pay; i++) { Assert.AreEqual(10000, Has(0)); Assert.AreEqual(10000, Has(1)); foreach (int p in new[] { 0, 1 }) if (!g.Do(p, TwentyAct.NoInsure) && !g.Do(p, TwentyAct.Double)) g.Do(p, TwentyAct.Stand); g.Tick(.1f); }
+                Assert.AreEqual(TwentyPhase.Pay, T.Phase); Assert.AreEqual(10000 + T.Seats[0].Won, Has(0)); Assert.AreEqual(people[0].Chips, Has(0)); Assert.AreEqual(10000 + T.Seats[1].Won, Has(1));
+            }
+        }
         [Test] public void ThousandsOfHands_MoneyAddsUp()
         {
             Open(6); var r = new Random(5); int hands = 0; int[] before = new int[6]; for (int step = 0; step < 400000 && hands < 2000; step++)
             {
-                var was = T.Phase; g.Tick(.3f); int p = r.Next(6), chips = people[p].Chips; int total = people.Sum(x => x.Worth) + T.Seats.Sum(s => T.Phase == TwentyPhase.Pay ? 0 : s.Staked); Assert.GreaterOrEqual(people.Min(x => x.Chips), 0);
+                var was = T.Phase; g.Tick(.3f); foreach (var x in people) { Assert.LessOrEqual(x.Debt, Chips.Loan, "只借一次"); if (Chips.Broke(x) && T.ChairOf(x.Peer) < 0) x.Chips += 10000; } int p = r.Next(6), chips = people[p].Chips; int total = people.Sum(x => x.Worth) + T.Seats.Sum(s => T.Phase == TwentyPhase.Pay ? 0 : s.Staked); Assert.GreaterOrEqual(people.Min(x => x.Chips), 0);
                 if (was != TwentyPhase.Pay && T.Phase == TwentyPhase.Pay) { hands++; int h = T.HouseTotal; if (T.Seats.Any(s => s.Hands.Any(x => !x.Bust) && !s.Natural)) { Assert.GreaterOrEqual(h, 17); if (T.House.Count > 2) Assert.Less(Poker.Total(T.House.Take(T.House.Count - 1)), 17); } }
                 switch (r.Next(14)) { case 0: g.Do(p, TwentyAct.Sit, r.Next(6)); break; case 1: if (r.Next(12) == 0) g.Do(p, TwentyAct.Rise); break; case 2: g.Do(p, TwentyAct.Bet, r.Next(20) * 100); break; case 3: case 4: case 5: g.Do(p, TwentyAct.Ready); break; case 6: g.Do(p, TwentyAct.Double); break; case 7: g.Do(p, TwentyAct.Split); break; case 8: g.Do(p, r.Next(2) == 0 ? TwentyAct.Insure : TwentyAct.NoInsure); break; case 9: case 10: g.Do(p, TwentyAct.Stand); break; default: if (T.Now != null && T.Now.Total < 16) g.Do(p, TwentyAct.Hit); break; }
                 if (T.Phase != TwentyPhase.Pay && was == T.Phase) Assert.AreEqual(total, people.Sum(x => x.Worth) + T.Seats.Sum(s => s.Staked), "桌上和手边加起来不能变");

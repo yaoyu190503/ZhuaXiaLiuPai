@@ -101,6 +101,12 @@ namespace Paws.Core
             return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { Game.Leave(p.Peer); gone.Add(p.Name); arrivalIn = RefillGap; } return a; }, Lang.F("{0} 被请出去了", name));
         }
 
+        public RoomReply Give(int peer, int n)
+        {
+            var to = Room?.Players.FirstOrDefault(p => p.Peer == peer); if (Room == null) return new RoomReply(RoomError.NotInRoom);
+            var a = Do(r => r.Give(r.Me, peer, n, Game.Table.Held(r.Me.Peer)), Lang.F(/*zh*/"{0} 送给 {1} {2} 筹码", Room.DisplayName(Room.Me), to != null ? Room.DisplayName(to) : "", n)); if (a.Ok) { Game.Trim(Room.Me.Peer); Show(); } return a;
+        }
+
         // ---- 大堂里走动：自己走到哪记到哪；虚拟玩家绕着自己的小圈子慢慢踱步 ----
         public void Walk(WalkSpot me) { mine = me; walking = true; }
         public bool Where(int peer, out WalkSpot at, out double time)
@@ -134,7 +140,7 @@ namespace Paws.Core
             {
                 if ((Room.CountdownLeft -= dt) > 0) return;
                 if (Room.Game == GameCatalog.Blackjack) { Room.StopCountdown(); Game.SeatAll(Room.Players.Select(p => p.Peer)); Show(); Changed?.Invoke(); return; } Game.Close(); Show();
-                Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; Changed?.Invoke(); Started?.Invoke(Room.ToSession(rng.Next(1, int.MaxValue))); return;
+                Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; Changed?.Invoke(); var s = Room.ToSession(rng.Next(1, int.MaxValue)); s.Settle = (winner, left) => { var b = Room?.PayUp(winner, left); Changed?.Invoke(); return b; }; Started?.Invoke(s); return;
             }
             bool dirty = false;
             if (Room.Players.Count < fillTo && (arrivalIn -= dt) <= 0)

@@ -11,7 +11,7 @@ namespace Paws.Core
     {
         None, CodeEmpty, CodeTooShort, CodeTooLong, CodeBadFormat, NotFound, Full, AlreadyStarted, InviteOnly, Cancelled,
         NotInRoom, NotHost, SeatTaken, SeatInvalid, CannotKickSelf, NotEnoughPlayers, TooManyPlayers, GameNotReady, WrongPhase,
-        PortBusy, Unreachable, VersionMismatch, Last = VersionMismatch
+        PortBusy, Unreachable, VersionMismatch, ChipsShort, PlayerGone, Last = PlayerGone
     }
 
     /// <summary>一次请求的结果。失败时说明原因，并告诉玩家下一步能做什么。</summary>
@@ -45,6 +45,7 @@ namespace Paws.Core
                     case RoomError.NotEnoughPlayers: return Lang.T("人还不够，开不了局");
                     case RoomError.TooManyPlayers: return Lang.T("座位不够这么多人坐");
                     case RoomError.GameNotReady: return Lang.T("这个游戏还在筹备");
+                    case RoomError.ChipsShort: return Lang.T("手里没有这么多筹码"); case RoomError.PlayerGone: return Lang.T("对方已经不在房间里了");
                     case RoomError.PortBusy: return Lang.T("开不了桌，网络端口被占了");
                     case RoomError.Unreachable: return Lang.T("连不上房主的电脑");
                     case RoomError.VersionMismatch: return Lang.T("你和房主的游戏版本不一样");
@@ -145,6 +146,25 @@ namespace Paws.Core
             var p = At(seat); if (p == null) return new RoomReply(RoomError.SeatInvalid);
             if (p == by) return new RoomReply(RoomError.CannotKickSelf);
             Remove(p); return RoomReply.Fine;
+        }
+
+        // ---- 筹码：这个房间里，哪张桌上都用同一份 ----
+        /// <summary>送筹码给朋友，送出去就是他的，不用还。held 是正押在二十一点桌上的，不能送。</summary>
+        public RoomReply Give(SeatPlayer from, int to, int n, int held)
+        {
+            if (from == null) return new RoomReply(RoomError.NotInRoom); if (Phase == RoomPhase.InGame) return new RoomReply(RoomError.WrongPhase);
+            var p = Players.FirstOrDefault(x => x.Peer == to); if (p == null || p == from) return new RoomReply(RoomError.PlayerGone); if (n <= 0 || n > from.Chips - held) return new RoomReply(RoomError.ChipsShort);
+            from.Chips -= n; p.Chips += n; return RoomReply.Fine;
+        }
+        /// <summary>一局爪下留牌打完，每个没出完的人按剩几张牌付给赢家。这个座位上找不到真人（电脑，或者中途走了），就由酒店出。</summary>
+        public RoundBill PayUp(int winner, IEnumerable<(int Seat, int Cards)> left)
+        {
+            var to = At(winner); var bill = new RoundBill { ToHotel = to == null };
+            foreach (var (seat, cards) in left)
+            {
+                if (seat == winner) continue; var p = At(seat); var l = new RoundBill.Line { Seat = seat, Cards = cards, Hotel = p == null }; l.Paid = p == null ? l.Due : Math.Min(l.Due, Math.Max(0, p.Chips)); if (p != null) p.Chips -= l.Paid; if (to != null) to.Chips += l.Paid; bill.Lines.Add(l);
+            }
+            return bill;
         }
 
         public void Remove(SeatPlayer p) { Players.Remove(p); StopCountdown(); }

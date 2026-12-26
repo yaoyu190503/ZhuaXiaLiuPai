@@ -90,7 +90,9 @@ namespace Paws.App.Editor
         [PawsShot("round_l_last_two")] static Camera LastTwo() => LastOne(4, 1, 2, 3);
         [PawsShot("round_l_last_me")] static Camera LastMe() => LastOne(4, 0, 0);
         [PawsShot("round_l_last_six")] static Camera LastSix() => LastOne(6, 4, 1, 4, 5);
-        static Camera End(int sheriff, int seats = 4) { var t = Open(seats, sheriff); int s = sheriff; var m = H(t, s).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (s + 1) % seats).Model.Receive(c); } Run(t, .3f); if (G(t).Phase == RoundPhase.Play) m.PlayNow(m.Hand[0], m.Now); Run(t, .8f); return Cam(t); }
+        /// <summary>打完算筹码用的假房间：前 people 位是真人，其余是电脑。chips 是第一位（自己）手里还有多少。</summary>
+        static void Bank(TableScene t, int people, int chips) { var r = new RoomState { Phase = RoomPhase.InGame }; for (int i = 0; i < people; i++) r.Players.Add(new SeatPlayer { Seat = i, Peer = i, Chips = i == 0 ? chips : 10000 }); G(t).Settle = r.PayUp; }
+        static Camera End(int sheriff, int seats = 4, int people = 0, int chips = 10000) { var t = Open(seats, sheriff); if (people > 0) Bank(t, people, chips); int s = sheriff; var m = H(t, s).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (s + 1) % seats).Model.Receive(c); } Run(t, .3f); if (G(t).Phase == RoundPhase.Play) m.PlayNow(m.Hand[0], m.Now); Run(t, .8f); return Cam(t); }
         /// <summary>打完以后的自由活动：谁揍谁。</summary>
         static Camera Party(int seats, int winner, float s, params (int from, int to)[] hits)
         {
@@ -108,5 +110,17 @@ namespace Paws.App.Editor
         [PawsShot("round_n_voice_six")] static Camera VoiceSix() => Voices(6, (4, 1f), (1, .7f), (5, .9f));
         [PawsShot("round_g_won")] static Camera Won() => End(0);
         [PawsShot("round_g_lost")] static Camera Lost() => End(2);
+        [PawsShot("round_h_paid_won")] static Camera PaidWon() => End(0, 4, 4);
+        [PawsShot("round_h_paid_lost")] static Camera PaidLost() => End(2, 4, 4);
+        [PawsShot("round_h_paid_short")] static Camera PaidShort() => End(2, 4, 4, 300);
+        [PawsShot("round_h_paid_hotel")] static Camera PaidHotel() => End(2, 5, 2);
+        /// <summary>牌桌上的左上角：和真的一样从大堂的房间开局，赢了一局，积分板跟着变。</summary>
+        [PawsShot("round_h_board")] static Camera WithBoard()
+        {
+            PawsBootstrap.Register(); string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "paws_shot"); if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true); var canvas = Flow.FlowRunner.MakeCanvas(null); var rooms = new LocalRoomService(7); var app = new Flow.FlowApp(canvas, new Flow.FlowStore(dir) { FirstLanguage = Lang.Now }, rooms) { LoadScene = _ => { } }; app.Me.Name = "狐狸不吃葱"; app.Me.AnimalId = "fox"; app.Me.Done = true;
+            TableSession s = null; rooms.Started += x => s = x; rooms.Create(app.Me.Name, "fox", 6, RoomAccess.Code, null); for (int i = 0; i < 4000 && (rooms.Room == null || rooms.Room.Players.Count < 5); i++) rooms.Tick(.02f); var ps = rooms.Room.Players; ps[1].Chips = 12400; ps[2].Chips = 800; ps[2].Debt = 2000; ps[3].Chips = 7350; rooms.Call(GameCatalog.Paws, "hotel", 6, true); for (int i = 0; i < 400 && s == null; i++) rooms.Tick(.02f);
+            var t = new GameObject("Table").AddComponent<TableScene>(); s.Seed = 20261224; t.Build(s); t.Cam.Camera.aspect = 16f / 9; foreach (HandsController h in t.Hands) h.AutoPerform = false; t.Round.AutoPlay = false; app.AttachTable(null, null); app.Tick(.01f); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = t.Cam.Camera; canvas.planeDistance = .05f; canvas.sortingOrder = 50; canvas.scaleFactor = .8f;
+            Run(t, .9f); int me = s.LocalSeat, slot = Enumerable.Range(0, s.SeatCount).First(G(t).IsSheriffCard); G(t).TakeRole(me, slot); foreach (int k in G(t).Seats) if (k != me) G(t).TakeAnyRole(k); Run(t, RoundTiming.RevealSeconds + RoundTiming.DealSeconds + .3f); var m = H(t, me).Model; while (m.Hand.Count > 1) { var c = m.Hand[0]; m.Give(c); H(t, (me + 1) % s.SeatCount).Model.Receive(c); } Run(t, .3f); m.PlayNow(m.Hand[0], m.Now); app.Tick(.01f); Run(t, .8f); app.Tick(.01f); Canvas.ForceUpdateCanvases(); return Cam(t);
+        }
     }
 }

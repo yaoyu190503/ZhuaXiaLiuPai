@@ -66,7 +66,7 @@ namespace Paws.Flow
             if (Room == null) return; int people = Room.Players.Count; foreach (var s in seats) { s.Value.interactable = s.Key >= people; } foreach (var p in picks) { p.Button.Chosen = p.On(); p.Button.Repaint(); } if (go == null) return; if (game == GameCatalog.Blackjack) { Say21(people); return; }
             bots.Label.text = Last.Bots ? Lang.T("电脑补位：开") : Lang.T("电脑补位：关"); var can = Room.CanCall(game, Seats, Last.Bots); go.interactable = can.Ok; go.Label.text = people > 1 ? Lang.T("叫大家坐下") : Lang.T("坐下开一局"); go.Repaint();
             note.text = Ui.Glue(Room.Phase == RoomPhase.InGame ? Lang.T("上一局还没收，等房主回来") : Room.Phase == RoomPhase.Countdown ? Lang.T("已经有人叫大家坐下了，马上入座。") : can.Error == RoomError.NotEnoughPlayers ? Lang.F("不要电脑补位的话，至少要 {0} 个人，现在有 {1} 个。", GameCatalog.Find(game).Min, people)
-                : people == 1 ? Lang.T("大堂里只有你。现在就能开，别的座位都由电脑坐。") : !Last.Bots ? Lang.F("就你们 {0} 个人打，空椅子撤走。数 5 秒一起入座，没好的人可以喊等一下。", people) : Seats > people ? Lang.F("你们 {0} 个人，再加 {1} 个电脑。数 5 秒一起入座，没好的人可以喊等一下。", people, Seats - people) : Lang.F("你们 {0} 个人正好坐满。数 5 秒一起入座，没好的人可以喊等一下。", people));
+                : people == 1 ? Lang.F("大堂里只有你。现在就能开，别的座位都由电脑坐。最先出完牌的赢，别人每剩一张付 {0} 筹码。", Chips.PerCard) : !Last.Bots ? Lang.F("就你们 {0} 个人打，空椅子撤走。数 5 秒一起入座，没好的人可以喊等一下。", people) : Seats > people ? Lang.F("你们 {0} 个人，再加 {1} 个电脑。数 5 秒一起入座，没好的人可以喊等一下。", people, Seats - people) : Lang.F("你们 {0} 个人正好坐满。数 5 秒一起入座，没好的人可以喊等一下。", people));
         }
         void Say21(int people)
         {
@@ -86,11 +86,11 @@ namespace Paws.Flow
         public override void Build()
         {
             var r = Room; Scene(FlowStyle.Night, 800, 100, -8, 1.0f, 772); Header(Lang.T("前台"), Lang.T("入住"), Lang.T("← 回大堂")); seats.Clear(); shownNotes = -1;
-            int cols = r.SeatCount == 4 ? 2 : 3; float w = 326, h = 282, gap = 20, left = 60 + (3 * w + 2 * gap - cols * w - (cols - 1) * gap) / 2;
+            int cols = r.SeatCount == 4 ? 2 : 3; float w = 326, h = 316, gap = 20, low = 14, left = 60 + (3 * w + 2 * gap - cols * w - (cols - 1) * gap) / 2;
             for (int i = 0; i < r.SeatCount; i++)
             {
                 int row = i / cols, inRow = Mathf.Min(cols, r.SeatCount - row * cols); float pad = (cols - inRow) * (w + gap) / 2;
-                seats.Add(new SeatView { Box = Ui.Box(Root, "Seat" + (i + 1), left + pad + i % cols * (w + gap), 134 + row * (h + gap), w, h) });
+                seats.Add(new SeatView { Box = Ui.Box(Root, "Seat" + (i + 1), left + pad + i % cols * (w + gap), 134 + row * (h + low), w, h) });
             }
             bool mine = App.Rooms.IsOnline && r.IAmHost; float cut = mine ? 74 : 0; doors = null; code = null; if (mine) { doors = Ui.Box(Root, "Doors", 1110, 134, 440, 250); DrawDoors(); } else Entry(r);
             var log = Ui.Card(Root, 1110, 326 + cut, 440, 236 - cut, FlowStyle.NightDeep, "Log"); notes = Ui.Label(log, "", 22, 8, 376, 196 - cut, 20, FlowStyle.Cream, TextAnchor.LowerLeft, false);
@@ -125,17 +125,25 @@ namespace Paws.Flow
 
         void DrawSeat(int i)
         {
-            var r = Room; if (i >= r.SeatCount) return; var v = seats[i]; var p = r.At(i); bool swap = p == null && r.Phase != RoomPhase.InGame, kick = p != null && !p.IsLocal && r.IAmHost && r.Phase != RoomPhase.InGame;
-            string key = p == null ? "-" + swap : r.DisplayName(p) + "|" + p.AnimalId + p.IsHost + p.IsLocal + kick + p.Look.Key + p.Chips + "," + p.Debt; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
+            var r = Room; if (i >= r.SeatCount) return; var v = seats[i]; var p = r.At(i); bool swap = p == null && r.Phase != RoomPhase.InGame, other = p != null && !p.IsLocal, kick = other && r.IAmHost && r.Phase != RoomPhase.InGame, can = other && r.Phase != RoomPhase.InGame && r.Me.Chips - App.Rooms.Twenty.Held(r.Me.Peer) >= Chips.Kinds[0];
+            string key = p == null ? "-" + swap : r.DisplayName(p) + "|" + p.AnimalId + p.IsHost + p.IsLocal + kick + can + p.Look.Key + p.Chips + "," + p.Debt; if (key == v.Key) return; v.Key = key; Ui.Clear(v.Box); float w = v.Box.sizeDelta.x, h = v.Box.sizeDelta.y;
             if (p == null)
             {
-                var e = Ui.Rect(v.Box, 0, 0, w, h, new Color(.09f, .12f, .22f, .92f), 5, 14); e.Line = FlowStyle.BackBlue; Ui.Badge(v.Box, (i + 1).ToString(), 20, 18, 52, i % 2 == 0, 27); Ui.Paw(v.Box, w / 2 - 42, 62, 84, FlowStyle.BackBlue, 0); Ui.Label(v.Box, Lang.T("空着"), 0, 150, w, 40, 25, FlowStyle.SkyBlue, TextAnchor.MiddleCenter);
-                Ui.Button(v.Box, Lang.T("坐这里"), w / 2 - 90, 202, 180, 52, Look.Night, () => Try(App.Rooms.MoveTo(i)), 23, "Sit" + i).interactable = swap; return;
+                var e = Ui.Rect(v.Box, 0, 0, w, h, new Color(.09f, .12f, .22f, .92f), 5, 14); e.Line = FlowStyle.BackBlue; Ui.Badge(v.Box, (i + 1).ToString(), 20, 18, 52, i % 2 == 0, 27); Ui.Paw(v.Box, w / 2 - 42, 72, 84, FlowStyle.BackBlue, 0); Ui.Label(v.Box, Lang.T("空着"), 0, 164, w, 40, 25, FlowStyle.SkyBlue, TextAnchor.MiddleCenter);
+                Ui.Button(v.Box, Lang.T("坐这里"), w / 2 - 90, 222, 180, 52, Look.Night, () => Try(App.Rooms.MoveTo(i)), 23, "Sit" + i).interactable = swap; return;
             }
             var a = AnimalCatalog.Find(p.AnimalId); var c = Ui.Card(v.Box, 0, 0, w, h, p.IsLocal ? FlowStyle.LampDeep : FlowStyle.Green); float iw = w - 24;
             AnimalPortrait.Draw(c, a, iw / 2 - 84, 6, 168, false, p.Look); Ui.Badge(c, (i + 1).ToString(), 10, 10, 52, i % 2 == 0, 27); if (p.IsHost) Ui.Seal(c, Lang.T("房主"), iw - 48, 12, 33, 3);
-            Ui.Rect(c, 0, 176, iw, h - 24 - 176, FlowStyle.Wood, 5, 6); Ui.Label(c, p.IsLocal ? Lang.F("{0}（你）", r.DisplayName(p)) : r.DisplayName(p), 14, 180, iw - 28, 38, 26, FlowStyle.Cream); Ui.Label(c, a.DisplayName + "　" + Lang.F("筹码 {0}", Chips.Say(p.Chips)) + (p.Debt > 0 ? Lang.F("（欠 {0}）", Chips.Say(p.Debt)) : ""), 14, 218, kick ? iw - 120 : iw - 28, 32, 20, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
-            if (kick) Ui.Button(c, Lang.T("请走"), iw - 94, 216, 84, 36, Look.Brick, () => App.Ask(Lang.F("请走{0}？", r.DisplayName(p)), Lang.T("这个座位会空出来，倒计时也会停。"), (Lang.T("请走"), Look.Brick, () => { if (Room != null && Room.At(i) == p) Try(App.Rooms.Kick(i)); }), (Lang.T("算了"), Look.Night, null)), 18, "Kick" + i);
+            Ui.Rect(c, 0, 176, iw, h - 24 - 176, FlowStyle.Wood, 5, 6); Ui.Label(c, p.IsLocal ? Lang.F("{0}（你）", r.DisplayName(p)) : r.DisplayName(p), 14, 179, iw - 28, 38, 26, FlowStyle.Cream);
+            Ui.Label(c, Lang.F("筹码 {0}", Chips.Say(p.Chips)) + (p.Debt > 0 && !p.IsLocal ? Lang.F("（欠 {0}）", Chips.Say(p.Debt)) : ""), 14, 215, iw - 28, 32, 21, FlowStyle.LampLight, TextAnchor.MiddleLeft, false); if (p.IsLocal) Ui.Label(c, p.Debt > 0 ? Lang.F("已经借过了，欠酒店 {0}", Chips.Say(p.Debt)) : Lang.F("输光了还能借一次 {0}", Chips.Say(Chips.Loan)), 14, 248, iw - 28, 32, 19, FlowStyle.CreamDim, TextAnchor.MiddleLeft, false);
+            if (other) Ui.Button(c, Lang.T("送筹码"), 12, 248, kick ? iw - 124 : iw - 24, 38, Look.Lamp, () => AskGive(p.Peer), 20, "Give" + i).interactable = can;
+            if (kick) Ui.Button(c, Lang.T("请走"), iw - 104, 248, 92, 38, Look.Brick, () => App.Ask(Lang.F("请走{0}？", r.DisplayName(p)), Lang.T("这个座位会空出来，倒计时也会停。"), (Lang.T("请走"), Look.Brick, () => { if (Room != null && Room.At(i) == p) Try(App.Rooms.Kick(i)); }), (Lang.T("算了"), Look.Night, null)), 18, "Kick" + i);
+        }
+        /// <summary>送多少。只列送得起的；送出去就是对方的，不用还。</summary>
+        void AskGive(int peer)
+        {
+            var r = Room; var p = r?.Players.FirstOrDefault(x => x.Peer == peer); if (p == null) return; int have = r.Me.Chips - App.Rooms.Twenty.Held(r.Me.Peer); var picks = Chips.Kinds.Where(n => n <= have).Select(n => (Chips.Say(n), Look.Lamp, (System.Action)(() => Try(App.Rooms.Give(peer, n))))).ToList(); picks.Add((Lang.T("算了"), Look.Night, null));
+            App.Ask(Lang.F("送筹码给 {0}", r.DisplayName(p)), Lang.F("你手里有 {0}，对方有 {1}。", Chips.Say(r.Me.Chips), Chips.Say(p.Chips)) + "\n" + Lang.T("送出去就是对方的了，不用还。"), picks.ToArray());
         }
         public override void Tick(float dt) { if (Room != null) Notes(); }
         public override void GoBack() => App.Home();

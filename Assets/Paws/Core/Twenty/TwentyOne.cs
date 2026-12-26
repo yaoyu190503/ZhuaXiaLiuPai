@@ -36,11 +36,11 @@ namespace Paws.Core
         public bool Sit(int peer, int chair)
         {
             if (who(peer) == null || chair < 0 || chair >= TwentyTable.Chairs) return false; var s = Table.Seats[chair]; if (s.Peer == peer) { if (s.Gone) { s.Gone = false; Changed(); } return true; } if (!s.Empty || Table.ChairOf(peer) >= 0) return false;
-            for (int i = 0; i < TwentyTable.Chairs; i++) if (Table.Seats[i].Peer == peer) return false;   // 他刚离开的那手还没打完，先等等
+            if (Chips.Broke(who(peer))) return false; for (int i = 0; i < TwentyTable.Chairs; i++) if (Table.Seats[i].Peer == peer) return false;   // 他刚离开的那手还没打完，先等等
             s.Free(); s.Peer = peer; if (Table.Phase == TwentyPhase.Idle) Open(); else if (Table.Phase == TwentyPhase.Bets) Purse(chair); if (!timed && Seated.Any(i => Table.Seats[i].Ready) && Table.Phase is TwentyPhase.Bets or TwentyPhase.Report) Wait(BetWait); Changed(); return true;
         }
         /// <summary>没坐下的都请到空着的吧凳上。</summary>
-        public void SeatAll(IEnumerable<int> peers) { foreach (int p in peers.ToList()) if (Table.ChairOf(p) < 0) foreach (int c in new[] { 2, 3, 1, 4, 0, 5 }) if (Sit(p, c)) break; }
+        public void SeatAll(IEnumerable<int> peers) { foreach (int p in peers.ToList()) if (Table.ChairOf(p) < 0) { var x = who(p); if (x != null && Chips.Broke(x)) { Said?.Invoke(BrokeNote, x.Name); continue; } foreach (int c in new[] { 2, 3, 1, 4, 0, 5 }) if (Sit(p, c)) break; } }
         /// <summary>起身。手里有没打完的牌就替他停在这里，打完再清。</summary>
         public void Rise(int peer)
         {
@@ -96,14 +96,17 @@ namespace Paws.Core
             }
         }
 
-        /// <summary>开始收注。上一手押多少先替他摆好，要按“好了”才算数；输光了的酒店先借一笔。</summary>
+        /// <summary>开始收注。上一手押多少先替他摆好，要按“好了”才算数；第一次输光，酒店先借一笔；借过了还输光，就先下桌。</summary>
         void Open()
         {
-            var t = Table; t.Phase = TwentyPhase.Bets; t.Turn = -1; t.TurnHand = 0; t.House.Clear(); hole = -1; t.Left = 0; timed = false; foreach (var s in t.Seats) { if (s.Gone) s.Free(); s.Clear(); s.Won = 0; } foreach (int i in Seated.ToList()) Purse(i); Changed();
+            var t = Table; t.Phase = TwentyPhase.Bets; t.Turn = -1; t.TurnHand = 0; t.House.Clear(); hole = -1; t.Left = 0; timed = false; foreach (var s in t.Seats) { if (s.Gone) s.Free(); s.Clear(); s.Won = 0; } foreach (int i in Seated.ToList()) Purse(i); if (!t.Anyone) Shut(); else Changed();
         }
+        const string BrokeNote = /*zh*/"{0} 的筹码用完了，酒店只借一次。等朋友送一点再来";
+        /// <summary>他刚送出去一些筹码：摆着的注别比手里的还多。</summary>
+        public void Trim(int peer) { var s = Table.Phase == TwentyPhase.Bets ? Table.Of(peer) : null; if (s == null || s.Ready) return; int most = who(peer).Chips / Chips.Least * Chips.Least; if (s.Bet > most) { s.Bet = most; Changed(); } }
         void Purse(int chair)
         {
-            var s = Table.Seats[chair]; var p = who(s.Peer); if (p == null) return; if (p.Chips < Chips.Least) { p.Chips += Chips.Loan; p.Debt += Chips.Loan; Said?.Invoke(/*zh*/"{0} 的筹码输光了，酒店先借 2000，记在账上", p.Name); }
+            var s = Table.Seats[chair]; var p = who(s.Peer); if (p == null) return; if (Chips.Broke(p)) { s.Free(); Said?.Invoke(BrokeNote, p.Name); return; } if (p.Chips < Chips.Least) { p.Chips += Chips.Loan; p.Debt += Chips.Loan; Said?.Invoke(/*zh*/"{0} 的筹码输光了，酒店先借 2000，一晚只借这一次", p.Name); }
             s.Bet = Math.Min(s.Bet > 0 ? s.Bet : FirstBet, p.Chips / Chips.Least * Chips.Least);
         }
 

@@ -56,6 +56,10 @@ namespace Paws.Core
         public int Number { get; private set; }
         /// <summary>谁先出完，-1 是还没有。</summary>
         public int Winner { get; private set; } = -1;
+        /// <summary>打完谁付了多少筹码。不算筹码的练习是 null。</summary>
+        public RoundBill Bill { get; private set; }
+        /// <summary>房主那边填：谁赢了、别人各剩几张，算出一张账单。</summary>
+        public Func<int, List<(int Seat, int Cards)>, RoundBill> Settle;
         /// <summary>开打以来轮过多少个回合。</summary>
         public int Turns { get; private set; }
         /// <summary>这一步还剩多少，1 到 0。</summary>
@@ -236,7 +240,7 @@ namespace Paws.Core
         void Still() { foreach (var h in hands.Values) h.Freeze(h.Now); }
         void Win(int seat)
         {
-            Winner = seat; Turn = -1; foreach (var h in hands.Values) { h.Freeze(h.Now); h.Thaw(); } End(); Go(RoundPhase.Over);   // 夹着的、拖着的牌先回手里，然后放开手，让大家闹一会儿
+            Winner = seat; Turn = -1; foreach (var h in hands.Values) { h.Freeze(h.Now); h.Thaw(); } End(); Bill = Settle?.Invoke(seat, order.Where(s => s != seat).Select(s => (s, hands[s].Hand.Count)).ToList()); Go(RoundPhase.Over);   // 夹着的、拖着的牌先回手里，然后放开手，让大家闹一会儿
         }
         void End() { foreach (var h in hands.Values) h.Ended = true; }
 
@@ -275,7 +279,7 @@ namespace Paws.Core
         public void Write(WireWriter w, bool waiting, List<(int Seat, bool Got)> drew, bool shuffled)
         {
             w.Byte((int)Phase).Seat(Sheriff).Seat(Turn).Byte(Number).Seat(Winner).Int(Turns).Float(clock).Bool(waiting).Byte(pile.Count).Byte(takenBy.Length); foreach (int t in takenBy) w.Seat(t);
-            w.Seat(Phase == RoundPhase.Roles ? -1 : sheriffSlot).Seat(Sticker).Ids(table, true).Bool(shuffled).Byte(drew.Count); foreach (var d in drew) w.Seat(d.Seat).Bool(d.Got); Bell.Write(w); Trick.Write(w);   // 没翻开以前不说哪张是警长
+            w.Seat(Phase == RoundPhase.Roles ? -1 : sheriffSlot).Seat(Sticker).Ids(table, true).Bool(shuffled).Byte(drew.Count); foreach (var d in drew) w.Seat(d.Seat).Bool(d.Got); w.Bool(Bill != null); Bill?.Write(w); Bell.Write(w); Trick.Write(w);   // 没翻开以前不说哪张是警长
         }
         public void Read(WireReader r, CardBook book)
         {
@@ -284,6 +288,7 @@ namespace Paws.Core
             for (int i = 0; i < takenBy.Length; i++) if (before[i] < 0 && takenBy[i] >= 0) RoleTaken?.Invoke(takenBy[i], i);
             if (table.Count > had || (shuffled && table.Count > 0 && n == 0)) Played?.Invoke(-1, table[table.Count - 1]); if (shuffled) Reshuffled?.Invoke();
             for (int i = 0; i < n; i++) { int seat = r.Seat(); bool got = r.Bool(); Drew?.Invoke(seat, got ? DrawPile.Blank : null); }   // 先读完再通知：没人听的时候，括号里的也不会读
+            Bill = r.Bool() ? RoundBill.Read(r) : null;
             while (Phase < phase) { Phase++; if (Phase == RoundPhase.Over) End(); Changed?.Invoke(Phase); }   // 来晚了也一步一步过，发牌之类的画面不会漏
             Bell.Read(r); Trick.Read(r); if (Turns != turns && Turn >= 0) TurnBegan?.Invoke(Turn);
         }

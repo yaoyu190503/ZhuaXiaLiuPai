@@ -39,6 +39,9 @@ namespace Paws.Core
         /// </summary>
         public bool FullRound;
 
+        /// <summary>打完算筹码：谁赢了、别人各剩几张。只有房主那边有；客人等着看结果，没开房间的练习不算。</summary>
+        [NonSerialized] public Func<int, List<(int Seat, int Cards)>, RoundBill> Settle;
+
         // ---- 联机时才有，由 NetRoomService 填 ----
         /// <summary>和其他人通消息的路。null 是没联机。</summary>
         [NonSerialized] public ITableWire Wire;
@@ -69,6 +72,8 @@ namespace Paws.Core
         public int Played, Hidden, Remaining, Smokes, EmptyActs, CaughtRight, CaughtWrong; public float Seconds;
         /// <summary>谁先出完。空的是没打完就收了。</summary>
         public string Winner = ""; public bool Won;
+        /// <summary>这一局算不算筹码；算的话，自己多了多少，少了就是负的。</summary>
+        public bool Counted; public int Net;
     }
 
     /// <summary>场景名。</summary>

@@ -67,7 +67,7 @@ namespace Paws.App
             for (int i = d.Count - 1; i > 0; i--) { int j = r.Next(i + 1); (d[i], d[j]) = (d[j], d[i]); }
             return d;
         }
-        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; if (Sheriff != null) { r.CaughtRight = Sheriff.CaughtRight; r.CaughtWrong = Sheriff.CaughtWrong; } if (Round != null && Round.Game.Winner >= 0) { r.Won = Round.Game.Winner == session.LocalSeat; r.Winner = Sheriff.NameOf(Round.Game.Winner); } return r; }
+        TableResult Result() { var h = Hands.FirstOrDefault(x => x.Setup.IsLocal); var r = h != null ? h.Stats() : new TableResult(); r.Seconds = Time.time - began; if (Sheriff != null) { r.CaughtRight = Sheriff.CaughtRight; r.CaughtWrong = Sheriff.CaughtWrong; } if (Round != null && Round.Game.Winner >= 0) { r.Won = Round.Game.Winner == session.LocalSeat; r.Winner = Sheriff.NameOf(Round.Game.Winner); if (Round.Game.Bill != null) { r.Counted = true; r.Net = Round.Game.Bill.NetOf(session.LocalSeat); } } return r; }
         void Block(bool on) { foreach (var h in Hands) if (h.Setup.IsLocal) h.InputBlocked = on; if (Cam != null) Cam.InputBlocked = on; if (Sheriff != null) Sheriff.InputBlocked = on; if (Round != null) Round.InputBlocked = on; if (Punches != null) Punches.InputBlocked = on; }
     }
 

@@ -13,8 +13,10 @@ namespace Paws.Core
     /// <summary>筹码的数目都在这里。最小注 100，黑杰克赔一倍半、保险押一半，除下来都是整的。</summary>
     public static class Chips
     {
-        /// <summary>进大堂每人领多少；最少押多少；输光了酒店借多少。</summary>
-        public const int Start = 10000, Least = 100, Loan = 2000;
+        /// <summary>进大堂每人领多少；最少押多少；输光了酒店借多少，一晚只借一次；爪下留牌打完，每剩一张牌付给赢家多少。</summary>
+        public const int Start = 10000, Least = 100, Loan = 2000, PerCard = 100;
+        /// <summary>押不起最小的注，酒店也借过了（账上欠着就是借过）。只能等朋友送，或者去赢一局爪下留牌。</summary>
+        public static bool Broke(SeatPlayer p) => p.Chips < Least && p.Debt > 0;
         public static readonly int[] Kinds = { 100, 500, 1000, 5000 };
         /// <summary>12,300 这样写。英语、德语也是三位一撇，只是撇的样子不同。</summary>
         public static string Say(int n) => (n < 0 ? "-" : "") + Math.Abs((long)n).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', Lang.Now == Lang.German ? '.' : ',');
@@ -79,6 +81,12 @@ namespace Paws.Core
         /// <summary>庄家摊开的牌几点。</summary>
         public int HouseTotal => Poker.Total(House);
         public bool HouseHides => House.Contains(Poker.Hidden);
+
+        /// <summary>他有多少筹码正押着、不能送人：按了好了就是那一注，还没按也要留够最小的一注。发了牌以后，押的已经不在他手边了。</summary>
+        public int Held(int peer) { var s = Phase == TwentyPhase.Bets ? Of(peer) : null; return s == null ? 0 : s.Ready ? s.Bet : Chips.Least; }
+
+        /// <summary>他有多少筹码已经推上桌、还没分出输赢：不在手边了，可也还没输。结了账、没在打，就是 0。</summary>
+        public int OnTable(int peer) => Phase is TwentyPhase.Deal or TwentyPhase.Insurance or TwentyPhase.Turns or TwentyPhase.House ? Seats.Where(s => s.Peer == peer).Sum(s => s.Staked) : 0;
 
         /// <summary>这个人现在能不能做这件事。chips 是他手边还有多少筹码。</summary>
         public bool Can(int peer, TwentyAct act, int chips)

@@ -6,7 +6,8 @@
 
 - **4 到 6 人一桌**，和朋友联机；人不齐由电脑补位，一个人也能玩
 - **酒店大堂**：大家先进同一个大堂，第一人称走来走去，说说话、照照镜子，坐到沙发上歇会儿，挑张桌子再一起玩（新做的，下一版发布，现在[用 Unity 打开](#用-unity-打开)就能走进去）
-- **二十一点**：大堂里就有一桌，庄家是一头大象。每人进门领 10,000 筹码，只是游戏里的分数，不能换钱（也是下一版发布）
+- **二十一点**：大堂里就有一桌，庄家是一头大象（也是下一版发布）
+- **整晚同一份筹码**：每人进门领 10,000，在二十一点和爪下留牌之间一直带着走，左上角的积分板随时看得到谁还剩多少。只是游戏里的分数，不能换钱（也是下一版发布）
 - **20 只动物**，帽子、衣服、毛色、五官都能改
 - **4 个场景**：雨夜餐馆、夜行列车、海边露台、老酒店大厅
 - **中文、英语、德语**，同桌可以各用各的
@@ -135,6 +136,10 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 走到二十一点桌边，对着吧凳按 `空格` 就能上桌。按钮都在画面底下，每个按钮上写着它的键。规则在主菜单的 **玩法介绍** → **二十一点**。
 
+**筹码**（下一版才有）：每人进门领 10,000，两种牌用同一份。爪下留牌打完，别人手里每剩一张牌，付给赢家 100。二十一点输光了，酒店借 2,000，一晚只借一次，再不够就按 `Tab` 请朋友送。
+
+![打完按剩下的牌付筹码，左上角是积分板](docs/chips.jpg)
+
 《爪下留牌》一共 90 张牌，除了常规牌还有响铃、加单、抽牌、贴牌、私账五种特殊牌。每种有什么用，主菜单的 **玩法介绍** 里有图有字。
 
 ![六件正装，十只动物](docs/clothes.jpg)
@@ -194,7 +199,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 *Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. Windows only.
 
-New in the project, coming in the next release: a hotel lobby you walk around in first person with your friends, with a blackjack table run by an elephant. Chips are just points in the game and are never worth real money.
+New in the project, coming in the next release: a hotel lobby you walk around in first person with your friends, with a blackjack table run by an elephant. Everyone starts the night with 10,000 chips, shared by both games: when a round of Sleight of Paw ends, everyone else pays the winner 100 for each card they still hold. Chips are just points in the game and are never worth real money.
 
 **Just play**
 

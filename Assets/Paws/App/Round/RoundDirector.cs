@@ -58,7 +58,7 @@ namespace Paws.App
         void Init(ITableView t, TableSession s, IEnumerable<HandsController> all, ISeatCamera cam, DrawPile stock, DrawPileView p, SheriffDirector sheriff, Action done)
         {
             table = t; pile = p; Sheriff = sheriff; finish = done; Me = s.LocalSeat; Cam = cam.Camera; foreach (var h in all) { hands[h.Setup.Seat] = h; h.Fan.HoldBack(); }
-            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); Game.SheriffNow = () => sheriff.Game.Sheriff; sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
+            Game = new RoundGame(hands.ToDictionary(h => h.Key, h => h.Value.Model), stock, s.Seed * 17 + 3, s.Follows); Game.SheriffNow = () => sheriff.Game.Sheriff; Game.Settle = s.Settle; sheriff.Close(true); online = s.Online; botSeed = s.Seed * 13;
             foreach (int seat in hands.Keys) AddBot(seat);
             speaker = new GameObject("CardSounds").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.transform.position = t.PlayPile.position; speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; down = Resources.Load<AudioClip>("Paws/CardDown"); slide = Resources.Load<AudioClip>("Paws/CardSlide"); ding = Resources.Load<AudioClip>("Paws/TableBell"); slap = Resources.Load<AudioClip>("Paws/PawSlap");
             Roles = new RoleCards(Game, t, Me, Cam.transform); View = new RoundView(this); sheriff.View.DockTag();

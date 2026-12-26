@@ -41,6 +41,8 @@ namespace Paws.Core
         /// <summary>look 不填就保持现在的打扮。</summary>
         RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null);
         RoomReply Kick(int seat);
+        /// <summary>送筹码给房间里的另一个人。peer 见 SeatPlayer.Peer。</summary>
+        RoomReply Give(int peer, int n);
         /// <summary>一局结束，大家回大堂。</summary>
         RoomReply ReturnToLobby();
 

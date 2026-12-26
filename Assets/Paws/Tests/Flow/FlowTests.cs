@@ -143,6 +143,26 @@ namespace Paws.Tests.Flow
             Hall(); app.Show(new GamePage()); Click("Game_blackjack"); Assert.IsFalse(app.Reachable().Any(b => b.name.StartsWith("Place_") || b.name.StartsWith("Seats") || b.name == "Bots")); int went = scenes.Count; Click("Go"); InHall(); Run(1.5f); Assert.AreEqual(went, scenes.Count); InHall(); var r = app.Rooms; Assert.GreaterOrEqual(r.Twenty.ChairOf(r.Room.Me.Peer), 0); Assert.AreEqual(RoomPhase.Lobby, r.Room.Phase);
             app.Show(new GamePage()); Click("Game_paws"); Assert.IsTrue(app.Reachable().Any(b => b.name == "Place_train"), "换回来还能挑地方"); app.Escape(); app.Show(new DeskPage()); Assert.IsTrue(app.PageLayer.GetComponentsInChildren<Text>().Any(t => t.text.Contains("筹码 10,000"))); app.Escape(); app.Use(HallDo.Chips, ""); Assert.IsTrue(app.DialogLayer.GetComponentsInChildren<Text>().Any(t => t.text.Contains("10,000"))); Click("Btn_知道了");
         }
+        /// <summary>左上角的积分板：大堂和牌桌上都在，多的在上面，数一变马上变，亮一会儿变了多少；开着页面时让开；没进房间时没有。</summary>
+        [Test] public void ScoreBoard_IsLive()
+        {
+            FirstRun("阿珍"); Run(.1f); Assert.IsFalse(app.Board.Showing); Click("Btn_进大堂"); Run(.6f); InHall(); Run(4); var r = app.Rooms.Room; Assert.Greater(r.Players.Count, 1); Assert.IsTrue(app.Board.Showing); Assert.AreEqual(r.Players.Count, app.Board.Rows.Count); Assert.IsTrue(app.Board.Rows.All(x => x.Chips == 10000 && x.Delta == 0));
+            var other = r.Players.First(p => !p.IsLocal); r.Me.Chips -= 700; other.Chips += 700; app.Tick(.01f); Assert.AreEqual((other.Peer, 10700, 700), app.Board.Rows[0]); Assert.AreEqual((r.Me.Peer, 9300, -700), app.Board.Rows.Last()); var says = app.TopLayer.Find("ScoreBoard").GetComponentsInChildren<Text>().Select(t => t.text).ToList(); foreach (string s in new[] { "10,700", "9,300", "+700", "-700", "阿珍" }) CollectionAssert.Contains(says, s); Run(6); Assert.IsTrue(app.Board.Rows.All(x => x.Delta == 0), "过几秒收起来"); Assert.AreEqual(10700, app.Board.Rows[0].Chips);
+            r.Me.Debt = 2000; Run(.1f); Assert.IsTrue(app.TopLayer.Find("ScoreBoard").GetComponentsInChildren<Text>().Any(t => t.text == "欠 2,000")); app.Show(new DeskPage()); Run(.1f); Assert.IsFalse(app.Board.Showing); app.Escape(); Run(.1f); Assert.IsTrue(app.Board.Showing); app.AttachTable(null, null); Run(.1f); Assert.IsTrue(app.Board.Showing, "牌桌上也有"); app.OpenTableMenu(); Run(.1f); Assert.IsFalse(app.Board.Showing);
+        }
+        /// <summary>二十一点推上桌的注还没输：积分板不动也不亮，结了账才写这一手的输赢；平手就什么都不写。</summary>
+        [Test] public void ScoreBoard_BetsAreNotLosses()
+        {
+            Hall(); app.Show(new GamePage()); Click("Game_blackjack"); Click("Go"); Run(1.5f); var r = app.Rooms; int me = r.Room.Me.Peer; (int Peer, int Chips, int Delta) Row() => app.Board.Rows.First(x => x.Peer == me); Assert.IsTrue(app.Board.Showing); bool dealt = false; r.Play(TwentyAct.Ready);
+            for (int i = 0; i < 1200 && r.Twenty.Phase != TwentyPhase.Pay; i++) { Assert.AreEqual((me, 10000, 0), Row(), "还在 " + r.Twenty.Phase); dealt |= r.Room.Me.Chips < 10000; r.Play(r.Twenty.Phase == TwentyPhase.Insurance ? TwentyAct.NoInsure : TwentyAct.Stand); Run(.05f); }
+            Assert.IsTrue(dealt); Assert.AreEqual(TwentyPhase.Pay, r.Twenty.Phase); int won = r.Twenty.Of(me).Won; Assert.AreEqual((me, 10000 + won, won), Row()); Assert.AreEqual(r.Room.Me.Chips, Row().Chips);
+        }
+        /// <summary>按 Tab，点“送筹码”：只列送得起的，送完两边的数都变。</summary>
+        [Test] public void Desk_GiveChips()
+        {
+            Hall(); Run(4); var r = app.Rooms.Room; var to = r.Players.First(p => !p.IsLocal); r.Me.Chips = 1200; app.Show(new DeskPage()); Assert.IsFalse(app.PageLayer.GetComponentsInChildren<PawsButton>().Any(b => b.name == "Give" + r.Me.Seat), "不能送给自己"); Click("Give" + to.Seat); Assert.IsTrue(app.DialogOpen); var picks = app.Reachable().Select(b => b.name).ToList(); CollectionAssert.Contains(picks, "Btn_1,000"); CollectionAssert.DoesNotContain(picks, "Btn_5,000"); Click("Btn_1,000"); Assert.IsFalse(app.DialogOpen); Assert.AreEqual((200, 11000), (r.Me.Chips, to.Chips)); Assert.IsTrue(app.Notes.Any(n => n.Contains("送给")));
+            Click("Give" + to.Seat); Click("Btn_算了"); Assert.AreEqual(200, r.Me.Chips); r.Me.Chips = 50; app.Show(new DeskPage()); Assert.IsFalse(B("Give" + to.Seat).interactable, "不到一百就没法送");
+        }
         /// <summary>大堂里走到每一处按 E：打开的是对的那一页，关掉都回到大堂。</summary>
         [Test] public void Hall_EverySpotOpens_AndComesBack()
         {

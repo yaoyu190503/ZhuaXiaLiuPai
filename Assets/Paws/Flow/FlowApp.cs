@@ -48,6 +48,8 @@ namespace Paws.Flow
         public Action<string> LoadScene = _ => { }; public Action Quit = () => { }; public Action<GameSettings> ApplyScreen = _ => { };
 
         Func<Page> afterBoot; Func<TableResult> tableResult; Action<bool> tableBlock; GameObject hint; bool started; int practiceSeats; string going; CallBanner banner;
+        /// <summary>左上角的积分板。</summary>
+        public ScoreBoard Board { get; private set; }
         CanvasGroup pageGroup; Text toast; RectTransform toastBox; float toastLeft; GameObject lastFocus;
 
         public PlayerProfile Me => Store.Profile;
@@ -92,7 +94,7 @@ namespace Paws.Flow
             var tag = Ui.Rect(TopLayer, 0, 0, 250, 34, new Color(.08f, .07f, .11f, .86f), 0, 6, "DemoTag"); demoTag = tag.rectTransform;
             Ui.Oval(tag.transform, 12, 11, 12, 12, FlowStyle.Lamp, 0); demoText = Ui.Label(tag.transform, DemoText, 34, 1, 210, 32, 19, FlowStyle.Cream); PlaceDemoTag(false);
             var t = Ui.Rect(TopLayer, 0, 0, 760, 58, FlowStyle.Ink, 4, 9, "Toast"); t.Line = FlowStyle.Lamp; toastBox = t.rectTransform; toastBox.anchorMin = toastBox.anchorMax = new Vector2(.5f, 0); toastBox.anchoredPosition = new Vector2(0, 42);
-            toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false); banner = new CallBanner(this);
+            toast = Ui.Label(toastBox, "", 20, 3, 720, 52, 23, FlowStyle.Cream, TextAnchor.MiddleCenter); toastBox.gameObject.SetActive(false); banner = new CallBanner(this); Board = new ScoreBoard(this);
         }
 
         // ---- 切页 ----
@@ -150,7 +152,7 @@ namespace Paws.Flow
         {
             Rooms.Tick(dt); if (Page != null) { Page.Back?.Tick(dt); Page.Preview?.Tick(dt); Page.Tick(dt); }
             if (AtTable || AtHall) { bool clear = Page == null; if (demoTag.gameObject.activeSelf != clear) demoTag.gameObject.SetActive(clear); if (hint != null && hint.activeSelf != clear) hint.SetActive(clear); }   // 有页面打开时，角上这两块会压住页面的按钮
-            banner.Tick(dt); if ((AtTable || AtHall) && Rooms.IsOnline && (tagIn -= dt) <= 0) { tagIn = 1; demoText.text = TagText; }
+            banner.Tick(dt); Board.Tick(dt); if ((AtTable || AtHall) && Rooms.IsOnline && (tagIn -= dt) <= 0) { tagIn = 1; demoText.text = TagText; }
             if (toastLeft > 0 && (toastLeft -= dt) <= 0) toastBox.gameObject.SetActive(false);
         }
 
@@ -201,7 +203,7 @@ namespace Paws.Flow
                 case HallDo.Mirror: Show(new ProfilePage(true)); break;
                 case HallDo.Leave: AskLeaveHall(); break;
                 case HallDo.Shop: Ask(Lang.T("道具商店还在筹备"), Lang.T("以后在这里用筹码换小道具，带到牌桌上用。规则定下来就开门。"), (Lang.T("知道了"), Look.Lamp, null)); break;
-                case HallDo.Chips: { var me = Rooms.Room?.Me; if (me == null) break; Ask(Lang.F("你手里有 {0} 筹码", Chips.Say(me.Chips)), Lang.F("进大堂每人领 {0}，这一晚哪张桌上都能用，房间关了才清零。", Chips.Say(Chips.Start)) + "\n" + (me.Debt > 0 ? Lang.F("输光过，欠着酒店 {0}，算输赢的时候扣掉。", Chips.Say(me.Debt)) : Lang.F("输光了酒店先借 {0}，记在账上。", Chips.Say(Chips.Loan))), (Lang.T("知道了"), Look.Lamp, null)); break; }
+                case HallDo.Chips: { var me = Rooms.Room?.Me; if (me == null) break; Ask(Lang.F("你手里有 {0} 筹码", Chips.Say(me.Chips)), Lang.F("进大堂每人领 {0}，这一晚哪张桌上都能用，房间关了才清零。", Chips.Say(Chips.Start)) + "\n" + (me.Debt > 0 ? Lang.F("已经借过了，欠着酒店 {0}。再不够就按 Tab 请朋友送。", Chips.Say(me.Debt)) : Lang.F("输光了酒店先借 {0}，一晚只借一次。", Chips.Say(Chips.Loan))), (Lang.T("知道了"), Look.Lamp, null)); break; }
             }
         }
         public void AskLeaveHall() => Ask(Lang.T("离开大酒店？"), Rooms.Room != null && Rooms.Room.IAmHost && Rooms.Room.Players.Count > 1 ? Lang.T("你是房主，你走了，大家都会回到主菜单。") : Lang.T("想回来的话，再开一次，或者再输入一次房间码。"), (Lang.T("离开"), Look.Brick, BackToMenu), (Lang.T("留下"), Look.Night, null));

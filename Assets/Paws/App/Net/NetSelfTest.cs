@@ -173,10 +173,17 @@ namespace Paws.App
             Say("延迟 " + app.Rooms.GetType().Name + " " + ((NetRoomService)app.Rooms).Ping + " 毫秒");
 
             // 两边都加快打完
+            int purse = app.Rooms.Room.Me.Chips; string chips = ""; string Purses() => string.Join(",", app.Rooms.Room.Players.OrderBy(p => p.Peer).Select(p => p.Peer + ":" + p.Chips + ":" + p.Debt));
             Time.timeScale = 4; for (float t = 0; t < 130 && G.Phase != RoundPhase.Over; t += Time.unscaledDeltaTime) { PlayQuick(); yield return null; } Time.timeScale = 1; Expect("打完了，赢家 " + G.Winner, G.Phase == RoundPhase.Over); yield return Wait(1); string sum = Sum(); Tell("sum_" + host, sum); yield return Shot("有人赢了"); yield return Until("两边的牌一张不差", () => Told("sum_" + !host) == sum, 6); if (errors > 0) Say("自己 " + sum + "\n对方 " + Told("sum_" + !host));
             if (!host) { var leaked = T.Hands.Where(h => h.Setup.Seat != Me).SelectMany(h => M(h.Setup.Seat).Hand).Where(c => c.Known && !fair.Contains(c.Id)).Select(c => c.Id + ":" + c.Face.ArtName).ToArray(); Expect("除了亮出来过的 " + fair.Count + " 张，认不出别人手里的牌 " + string.Join(",", leaked), leaked.Length == 0); }
+            {   // 筹码：账单和各人剩的牌对得上，两台电脑上每个人的数一样
+                var bill = G.Bill; Expect("算出了账单，一共 " + (bill != null ? bill.Total : 0), bill != null && bill.Lines.Count == G.Seats.Count() - 1 && bill.Lines.All(l => l.Cards == M(l.Seat).Hand.Count && l.Paid == l.Due)); yield return Until("我的筹码按账单变了", () => app.Rooms.Room.Me.Chips == purse + bill.NetOf(Me), 4); chips = Purses(); Tell("purse_" + host, chips); yield return Until("两边的筹码一样 " + chips, () => Told("purse_" + !host) == chips, 6); Expect("左上角的积分板跟着变了", app.Page != null || app.Board.Showing && app.Board.Rows.Any(r => r.Peer == app.Rooms.Room.Me.Peer && r.Chips == app.Rooms.Room.Me.Chips));
+            }
             { int hits = T.Punches.Hits, foe = host ? 1 : 0; bool swung = false; for (float t = 0; !swung && t < 2.5f && app.Page == null; t += Time.unscaledDeltaTime) { swung = M(Me).Punch(foe, M(Me).Now); yield return null; } Expect("打完了还能揍对方", swung); yield return Until("两边的拳头都看得到", () => T == null || T.Punches.Hits >= hits + 2, 3); yield return Shot("打完互揍"); }
             yield return Until("去结算", () => app.Page is ResultPage, 20); yield return Shot("结算"); yield return Click("Again"); yield return Until("回到大堂", () => app.AtHall && app.Page == null && app.Rooms.Room.Phase == RoomPhase.Lobby, 25); H = FindFirstObjectByType<HallScene>(); yield return Until("又看到对方了", () => H.Folk.Count() == 1, 25); yield return Wait(.5f); yield return Shot("又在大堂");
+            {   // 筹码带回大堂，送朋友 500
+                Expect("回来以后筹码还是那些 " + Purses(), Purses() == chips); int had = app.Rooms.Room.Me.Chips; Tell("back_" + host, ""); yield return Until("对方也回来了", () => Told("back_" + !host) != null, 25); if (host) Expect("送给朋友 500", app.Rooms.Give(Pal.Peer, 500).Ok); yield return Until("两边都看到送了 500", () => app.Rooms.Room.Me.Chips == had + (host ? -500 : 500), 6); yield return Wait(.6f); yield return Shot("送了筹码"); string after = Purses(); Tell("gave_" + host, after); yield return Until("两边的筹码还是一样 " + after, () => Told("gave_" + !host) == after, 6);
+            }
 
             // 第二局：房主中途走掉
             yield return EnterTable("（第二局）"); yield return Wait(1.5f);
