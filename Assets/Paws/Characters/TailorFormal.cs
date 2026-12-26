@@ -8,9 +8,9 @@ namespace Paws.Characters
     /// <summary>正装的裁剪图：西服、礼服、风衣的前襟和翻领，唐装的团花，晚礼裙的领口。单位米，座位坐标。</summary>
     public static partial class Tailor
     {
-        public static Neckline LineOf(string outfit) => outfit switch { "apron" => Neckline.Shirt, "suit" or "tux" => Neckline.Linen, "trench" => Neckline.Tucked, "tang" => Neckline.Stand, "pilot" => Neckline.Wool, _ => Neckline.None };
+        public static Neckline LineOf(string outfit) => outfit switch { "apron" or "dealer" => Neckline.Shirt, "suit" or "tux" => Neckline.Linen, "trench" => Neckline.Tucked, "tang" => Neckline.Stand, "pilot" => Neckline.Wool, _ => Neckline.None };
         /// <summary>胸前那只大口袋。正装没有。</summary>
-        public static bool HasPouch(string outfit) => !(outfit is "suit" or "tux" or "gown" or "tang" or "trench" or "pilot");
+        public static bool HasPouch(string outfit) => !(outfit is "suit" or "tux" or "gown" or "tang" or "trench" or "pilot" or "dealer");
 
         /// <summary>扣到脖子根的衬衫。</summary>
         static float Buttoned(Vector3 p) => -Collar(p + Vector3.down * .034f);

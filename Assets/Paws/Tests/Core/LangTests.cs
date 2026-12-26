@@ -50,7 +50,7 @@ namespace Paws.Tests.Core
             string Holes(string s) => string.Join(",", Regex.Matches(s, @"\{\d+\}").Cast<Match>().Select(m => m.Value).OrderBy(x => x)); var fonts = new[] { PawsFont.Regular, PawsFont.Bold };
             foreach (string id in new[] { Lang.English, Lang.German }) foreach (string zh in Lang.Known)
             {
-                Speak(id); string s = Lang.T(zh); Assert.IsNotEmpty(s, zh); Assert.AreEqual(Holes(zh), Holes(s), zh); Assert.IsFalse(Han(s), s); Assert.IsFalse(Regex.IsMatch(s, "[„“”‘’…–—]"), "这个字体里弯引号和省略号太宽：" + s); Assert.IsFalse(s != s.Trim() && zh == zh.Trim() && !zh.StartsWith("，"), "多了空格：" + s);
+                Speak(id); string s = Lang.T(zh); Assert.IsNotEmpty(s, zh); Assert.AreEqual(Holes(zh), Holes(s), zh); Assert.IsFalse(Han(s), s); Assert.IsFalse(Regex.IsMatch(s, "[„“”‘’…–—]"), "这个字体里弯引号和省略号太宽：" + s); Assert.IsFalse(s != s.Trim() && zh == zh.Trim() && !zh.StartsWith("，") && !zh.StartsWith("（"), "多了空格：" + s);
                 foreach (char c in s) if (c > ' ') foreach (var f in fonts) Assert.IsTrue(f.HasCharacter(c), f.name + " 里没有 " + c);
             }
         }

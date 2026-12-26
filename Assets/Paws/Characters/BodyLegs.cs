@@ -83,6 +83,18 @@ namespace Paws.Characters
         /// <summary>腰以下另外挂着的布，跟着走路轻轻晃。原点在腰上（身体坐标 y = SkirtTop）。没有就返回 null。</summary>
         public const float SkirtTop = .600f;
         public static bool HasSkirt(string outfit) => outfit is "gown" or "trench" or "apron";
+        /// <summary>坐下来以后的晚礼裙：搭过大腿，从膝盖垂到小腿，两边搭着坐面。原点在身体坐标。</summary>
+        public static Shape BuildLap()
+        {
+            Vector3[] path = { new Vector3(0, .585f, -.030f), new Vector3(0, .560f, .060f), new Vector3(0, .548f, .180f), new Vector3(0, .530f, .290f), new Vector3(0, .455f, .365f), new Vector3(0, .330f, .385f), new Vector3(0, .205f, .375f) }; var line = new TailPlan { Path = path };
+            var s = Shape.Sheet(Ink.Apron, 54, 26, true, (u, v) =>
+            {
+                float a = u * Mathf.PI * 2, wide = Mathf.Lerp(.178f, .226f, Mathf.SmoothStep(0, 1, v * 1.3f)) + .030f * Mathf.InverseLerp(.7f, 1, v), tall = Mathf.Lerp(.140f, .104f, Mathf.InverseLerp(0, .35f, v)) + .012f * Mathf.InverseLerp(.7f, 1, v), fold = 1 + (.015f + .055f * Mathf.InverseLerp(.35f, 1, v)) * Mathf.Cos(a * 11 + 1.2f * Mathf.Sin(a * 3));
+                var up = Vector3.Cross(line.Way(v), Vector3.right); float dip = Mathf.Sin(a) > 0 ? .016f * (.5f + .5f * Mathf.Cos(a * 2 + Mathf.PI)) * -Mathf.Sin(Mathf.Clamp01(v * 1.5f) * Mathf.PI) * (1 - Mathf.Abs(Mathf.Cos(a))) : 0; return line.At(v) + Vector3.right * (Mathf.Cos(a) * wide * fold) + up * (Mathf.Sin(a) * tall * fold + dip);
+            }).Paint(Ink.Trim, p => .222f - p.y, Ink.Apron);
+            for (int i = 0; i < 46; i++) { float v = (i + .5f) / 46 * .94f, a = Mathf.Lerp(.25f, Mathf.PI - .25f, (i * .618034f) % 1); var up = Vector3.Cross(line.Way(v), Vector3.right); s.Add(Shape.Ball(i % 3 == 0 ? Ink.Gold : Ink.Pearl, line.At(v) + Vector3.right * (Mathf.Cos(a) * (Mathf.Lerp(.178f, .226f, Mathf.SmoothStep(0, 1, v * 1.3f)) + .008f)) + up * (Mathf.Sin(a) * Mathf.Lerp(.150f, .112f, Mathf.InverseLerp(0, .35f, v))), Vector3.one * .0032f, 5, 3)); }
+            return s;
+        }
         public static Shape BuildSkirt(string outfit)
         {
             float floor = -SkirtTop - Shared.WalkMetrics.Rise; float E(float x) => Mathf.Sign(x) * Mathf.Pow(Mathf.Abs(x), .92f);

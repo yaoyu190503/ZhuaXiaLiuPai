@@ -19,6 +19,8 @@ namespace Paws.App
         /// <summary>现在站在哪里。</summary>
         public Vector3 At { get; private set; }
         public bool Here => Walker != null;
+        /// <summary>坐在哪里，null 是站着。</summary>
+        public HallSeat Seat { get; private set; }
         readonly List<(float T, WalkSpot S)> past = new List<(float, WalkSpot)>(); readonly Task warm; double heard = -1; float yaw, pitch; Vector3 vel; StepSounds steps;
 
         public static string KeyOf(SeatPlayer p) => p.AnimalId + "|" + p.Look.Key;
@@ -32,16 +34,16 @@ namespace Paws.App
         WalkSpot When(float t)
         {
             int i = past.Count - 1; while (i > 0 && past[i].T > t) i--; if (i == past.Count - 1 || past[i].T > t) return past[i].S; var a = past[i]; var b = past[i + 1]; float k = Mathf.InverseLerp(a.T, b.T, t);
-            return new WalkSpot(Mathf.Lerp(a.S.X, b.S.X, k), Mathf.Lerp(a.S.Z, b.S.Z, k), Mathf.LerpAngle(a.S.Yaw, b.S.Yaw, k), Mathf.Lerp(a.S.Pitch, b.S.Pitch, k));
+            return new WalkSpot(Mathf.Lerp(a.S.X, b.S.X, k), Mathf.Lerp(a.S.Z, b.S.Z, k), Mathf.LerpAngle(a.S.Yaw, b.S.Yaw, k), Mathf.Lerp(a.S.Pitch, b.S.Pitch, k), a.S.Seat);
         }
-        public void Step(Transform parent, float now, float dt)
+        public void Step(Transform parent, float now, float dt, IReadOnlyList<HallSeat> seats = null)
         {
-            if (past.Count == 0) return; var s = When(now - Behind); var to = new Vector3(s.X, 0, s.Z);
+            if (past.Count == 0) return; var s = When(now - Behind); Seat = seats != null && s.Seat > 0 && s.Seat <= seats.Count ? seats[s.Seat - 1] : null; var to = Seat != null ? Seat.At : new Vector3(s.X, 0, s.Z);
             if (Walker == null)
             {
-                if (Application.isPlaying && !warm.IsCompleted) return; Walker = PawsFactories.Walkers.Create(Player.AnimalId, parent, Player.Look); Walker.Put(At = to, yaw = s.Yaw); pitch = s.Pitch; steps = StepSounds.Create(Walker, 1);   // 毛先在后台算好，走进来的时候别人不会卡一下
+                if (Application.isPlaying && !warm.IsCompleted) return; Walker = PawsFactories.Walkers.Create(Player.AnimalId, parent, Player.Look); Walker.Seat = Seat; Walker.Put(At = to, yaw = s.Yaw); pitch = s.Pitch; steps = StepSounds.Create(Walker, 1);   // 毛先在后台算好，走进来的时候别人不会卡一下
             }
-            if ((to - At).sqrMagnitude > 4) { At = to; vel = Vector3.zero; } else At = Vector3.SmoothDamp(At, to, ref vel, Smooth, Mathf.Infinity, dt); float k = 1 - Mathf.Exp(-dt * 18); yaw = Mathf.LerpAngle(yaw, s.Yaw, k); pitch = Mathf.Lerp(pitch, s.Pitch, k); Walker.Step(At, WalkSpot.Turn(yaw), pitch, dt); steps.Step();
+            if ((to - At).sqrMagnitude > 4) { At = to; vel = Vector3.zero; } else At = Vector3.SmoothDamp(At, to, ref vel, Smooth, Mathf.Infinity, dt); float k = 1 - Mathf.Exp(-dt * 18); yaw = Mathf.LerpAngle(yaw, s.Yaw, k); pitch = Mathf.Lerp(pitch, s.Pitch, k); Walker.Seat = Seat; Walker.Step(At, WalkSpot.Turn(yaw), pitch, dt); steps.Step();
         }
         public void Remove() { if (Walker == null) return; if (Application.isPlaying) Object.Destroy(Walker.Root.gameObject); else Object.DestroyImmediate(Walker.Root.gameObject); Walker = null; }
     }

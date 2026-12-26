@@ -106,6 +106,8 @@ namespace Paws.Flow
         public void Redraw() { var p = Page; if (p == null) return; string focus = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null ? EventSystem.current.currentSelectedGameObject.name : null; Show(p); if (focus != null) foreach (var s in Reachable()) if (s.name == focus) { s.Select(); break; } }
         static RectTransform Center(Transform parent, string name) { var r = Ui.Box(parent, name, 0, 0, FlowStyle.W, FlowStyle.H); r.anchorMin = r.anchorMax = new Vector2(.5f, .5f); r.anchoredPosition = Vector2.zero; return r; }
 
+        /// <summary>底下有一排按钮时，提示条挪到画面最上面，别盖住它们。</summary>
+        public bool ToastUp { set { float side = value ? 1 : 0; if (toastBox.anchorMin.y != side) { toastBox.anchorMin = toastBox.anchorMax = new Vector2(.5f, side); toastBox.anchoredPosition = new Vector2(0, value ? -46 : 42); } } }
         public void Toast(string text, float seconds = 3.2f) { toast.text = text; toastLeft = seconds; toastBox.gameObject.SetActive(true); }
 
         // ---- 弹窗 ----
@@ -124,6 +126,12 @@ namespace Paws.Flow
 
         // ---- 键盘 ----
         public List<Selectable> Reachable() => (DialogOpen ? DialogLayer : PageLayer).GetComponentsInChildren<Selectable>(false).Where(s => s.IsInteractable()).ToList();
+        /// <summary>大堂里的 Tab（前台：房间码和客人）和 G（挑游戏）：按一下打开，再按一下收起来回大堂。typing 是正在打字。归它管就返回 true。</summary>
+        public bool HallKey(char key, bool typing)
+        {
+            if (!AtHall || DialogOpen || typing) return false; if (Page == null) { if (key == 'T') Show(new DeskPage()); else Show(new GamePage()); return true; }
+            if (key == 'T' ? Page is DeskPage : Page is GamePage) { Page.GoBack(); return true; } return false;
+        }
         public void MoveFocus(int step)
         {
             var list = Reachable(); if (list.Count == 0 || EventSystem.current == null) return; PawsButton.SetKeyboardMode(true);
@@ -178,7 +186,7 @@ namespace Paws.Flow
         {
             if (!started) { started = true; Store.Load(); } DetachTable(); AtHall = true; Show(null); PlaceDemoTag(true); MakeHint(); ApplyScreen(GameSettings.Current); if (lost != null) LeaveHall();   // 大堂还没搭好，房主就走了
         }
-        void DetachHall() { if (!AtHall) return; AtHall = false; DropHint(); PlaceDemoTag(false); ApplyScreen(GameSettings.Current); }
+        void DetachHall() { if (!AtHall) return; AtHall = false; ToastUp = false; DropHint(); PlaceDemoTag(false); ApplyScreen(GameSettings.Current); }
         void LeaveHall() { DetachHall(); Rooms.Leave(); afterBoot = () => new MenuPage(); Go(PawsScenes.Boot); }
         /// <summary>关掉页面：在大堂里就接着走，不在就回主菜单。</summary>
         public void Home() => Show(AtHall ? null : new MenuPage());
@@ -193,7 +201,7 @@ namespace Paws.Flow
                 case HallDo.Mirror: Show(new ProfilePage(true)); break;
                 case HallDo.Leave: AskLeaveHall(); break;
                 case HallDo.Shop: Ask(Lang.T("道具商店还在筹备"), Lang.T("以后在这里用筹码换小道具，带到牌桌上用。规则定下来就开门。"), (Lang.T("知道了"), Look.Lamp, null)); break;
-                case HallDo.Chips: Ask(Lang.T("筹码柜台还在筹备"), Lang.T("以后在这里领筹码，只在这栋楼里用。规则定下来就开门。"), (Lang.T("知道了"), Look.Lamp, null)); break;
+                case HallDo.Chips: { var me = Rooms.Room?.Me; if (me == null) break; Ask(Lang.F("你手里有 {0} 筹码", Chips.Say(me.Chips)), Lang.F("进大堂每人领 {0}，这一晚哪张桌上都能用，房间关了才清零。", Chips.Say(Chips.Start)) + "\n" + (me.Debt > 0 ? Lang.F("输光过，欠着酒店 {0}，算输赢的时候扣掉。", Chips.Say(me.Debt)) : Lang.F("输光了酒店先借 {0}，记在账上。", Chips.Say(Chips.Loan))), (Lang.T("知道了"), Look.Lamp, null)); break; }
             }
         }
         public void AskLeaveHall() => Ask(Lang.T("离开大酒店？"), Rooms.Room != null && Rooms.Room.IAmHost && Rooms.Room.Players.Count > 1 ? Lang.T("你是房主，你走了，大家都会回到主菜单。") : Lang.T("想回来的话，再开一次，或者再输入一次房间码。"), (Lang.T("离开"), Look.Brick, BackToMenu), (Lang.T("留下"), Look.Night, null));

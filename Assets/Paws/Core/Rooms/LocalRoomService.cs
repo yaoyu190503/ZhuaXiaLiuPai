@@ -77,7 +77,7 @@ namespace Paws.Core
 
         public void Leave()
         {
-            CancelPending(); gone.Clear(); walking = false; peers = 0; hostCallsIn = HostCallsAfter; if (Room == null) return; Room = null; Changed?.Invoke();
+            CancelPending(); gone.Clear(); walking = false; peers = 0; hostCallsIn = HostCallsAfter; if (game != null) { game.Close(); Show(); } if (Room == null) return; Room = null; Changed?.Invoke();
         }
 
         // ---- 房间里的操作 ----
@@ -98,26 +98,42 @@ namespace Paws.Core
         public RoomReply Kick(int seat)
         {
             var p = Room?.At(seat); string name = p != null ? Room.DisplayName(p) : "";
-            return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { gone.Add(p.Name); arrivalIn = RefillGap; } return a; }, Lang.F("{0} 被请出去了", name));
+            return Do(r => { var a = r.Kick(r.Me, seat); if (a.Ok) { Game.Leave(p.Peer); gone.Add(p.Name); arrivalIn = RefillGap; } return a; }, Lang.F("{0} 被请出去了", name));
         }
 
         // ---- 大堂里走动：自己走到哪记到哪；虚拟玩家绕着自己的小圈子慢慢踱步 ----
         public void Walk(WalkSpot me) { mine = me; walking = true; }
         public bool Where(int peer, out WalkSpot at, out double time)
         {
-            time = clock; at = mine; var p = Room?.Players.FirstOrDefault(x => x.Peer == peer); if (p == null) return false; if (p.IsLocal) return walking; double a = clock * .9 + peer * 2; var c = Stroll[peer % Stroll.Length];
+            time = clock; at = mine; var p = Room?.Players.FirstOrDefault(x => x.Peer == peer); if (p == null) return false; if (p.IsLocal) return walking; int stool = Game.Table.ChairOf(peer); if (stool >= 0) { double g = (166 - 152 * stool / 5.0) * Math.PI / 180; at = new WalkSpot(0, 0, WalkSpot.Turn((float)(90 + Math.Atan2(-1.42 * Math.Cos(g), .14 - 1.2 * Math.Sin(g)) * 180 / Math.PI + 16 * Math.Sin(clock * .7 + peer))), 12, stool + 1); return true; } double a = clock * .9 + peer * 2; var c = Stroll[peer % Stroll.Length];
             at = new WalkSpot(c.X + (float)Math.Cos(a) * .55f, c.Z + (float)Math.Sin(a) * .55f, WalkSpot.Turn((float)(-a * 180 / Math.PI)), 0); return true;
         }
         static readonly WalkSpot[] Stroll = { new WalkSpot(4.6f, -2.8f, 0), new WalkSpot(-.6f, -1.9f, 0), new WalkSpot(3.6f, -.6f, 0), new WalkSpot(-2.2f, 2.3f, 0), new WalkSpot(2.6f, 2.0f, 0), new WalkSpot(.2f, 3.8f, 0) };
+
+        // ---- 二十一点。虚拟玩家坐下以后自己会打：不到 15 点就要牌 ----
+        TwentyOne game; int seen; float thinks; TwentyOne Game { get { if (game != null) return game; game = new TwentyOne(id => Room?.Players.FirstOrDefault(p => p.Peer == id), n => rng.Next(n)); game.Said += (zh, name) => Notice?.Invoke(Lang.F(zh, name)); return game; } }
+        public TwentyTable Twenty => Game.Table; public event Action Dealt;
+        public void Play(TwentyAct act, int n = 0) { if (Room?.Me != null) { Game.Do(Room.Me.Peer, act, n); Show(); } }
+        /// <summary>截图和测试用：让某个虚拟玩家坐下。</summary>
+        public void SeatFriend(int peer, int chair) { Game.Sit(peer, chair); Show(); }
+        void Show() { if (seen == Game.Changes) return; seen = Game.Changes; Dealt?.Invoke(); }
+        void Friends21(float dt)
+        {
+            if ((thinks -= dt) > 0) return; thinks = .7f; var t = Game.Table; foreach (var s in t.Seats)
+            {
+                if (s.Empty || s.Gone || s.Peer == Room.Me?.Peer) continue; if (t.Phase == TwentyPhase.Insurance && !s.Asked) Game.Do(s.Peer, TwentyAct.NoInsure); else if (t.Phase != TwentyPhase.Turns && !s.Ready) Game.Do(s.Peer, TwentyAct.Ready); else if (t.Phase == TwentyPhase.Turns && t.Now != null && t.Seats[t.Turn] == s && !t.Busy) Game.Do(s.Peer, t.Now.Total < 15 ? TwentyAct.Hit : TwentyAct.Stand);
+            }
+        }
 
         // ---- 时间推进 ----
         public void Tick(float dt)
         {
             clock += dt; if (pending != null && (pendingIn -= dt) <= 0) { pending(); return; }
-            if (Room == null || Room.Phase == RoomPhase.InGame) return;
+            if (Room == null || Room.Phase == RoomPhase.InGame) return; Friends21(dt); Game.Tick(dt); Show();
             if (Room.Phase == RoomPhase.Countdown)
             {
                 if ((Room.CountdownLeft -= dt) > 0) return;
+                if (Room.Game == GameCatalog.Blackjack) { Room.StopCountdown(); Game.SeatAll(Room.Players.Select(p => p.Peer)); Show(); Changed?.Invoke(); return; } Game.Close(); Show();
                 Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; Changed?.Invoke(); Started?.Invoke(Room.ToSession(rng.Next(1, int.MaxValue))); return;
             }
             bool dirty = false;

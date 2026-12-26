@@ -20,7 +20,7 @@ namespace Paws.Core
         {
             new GameItem(Paws, /*zh*/"爪下留牌", /*zh*/"偷偷丢牌，小心警长", 4, 6, true),
             new GameItem(Holdem, /*zh*/"德州扑克", /*zh*/"看牌、下注、比大小", 2, 6, false),
-            new GameItem(Blackjack, /*zh*/"二十一点", /*zh*/"大家一起对庄家", 1, 6, false),
+            new GameItem(Blackjack, /*zh*/"二十一点", /*zh*/"大家一起对庄家", 1, 6, true),
         };
         public static GameItem Find(string id) => All.FirstOrDefault(g => g.Id == id) ?? All[0];
     }

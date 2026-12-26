@@ -51,19 +51,34 @@ namespace Paws.Tests.Core
             Assert.IsTrue(g[1].Hold().Ok); Assert.IsTrue(Until(() => g.Append(h).All(s => s.Room.Phase == RoomPhase.Lobby))); CollectionAssert.Contains(notes, "二二 请大家等一下");
             var got = new Dictionary<NetRoomService, TableSession>(); foreach (var s in g.Append(h)) s.Started += t => got[s] = t; Call(g[2], 6, false, "hotel"); Assert.IsTrue(Until(() => got.Count == 4, 8)); Assert.IsTrue(got.Values.All(t => t.SeatCount == 4 && t.Place == "hotel" && !t.Players.Any(p => p.Bot))); Assert.AreEqual(3, got[g[2]].LocalSeat); Assert.IsTrue(Until(() => g[2].Room.Me.Seat == 3 && g[2].Room.SeatCount == 4)); h.ReturnToLobby(); Assert.IsTrue(Until(() => g.All(x => x.Room.SeatCount == 6 && x.Room.Phase == RoomPhase.Lobby)));
         }
+        /// <summary>二十一点：客人坐下、下注、要牌都由房主算，三台电脑看到的桌面和筹码一样；扣着的牌谁也不知道。中途进来的看得到，断线再回来筹码还在。</summary>
+        [Test] public void Twenty_SameTableEverywhere()
+        {
+            var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer; Assert.IsTrue(h.Room.Players.All(p => p.Chips == Chips.Start)); bool All(Func<NetRoomService, bool> f, double s = 3) => Until(() => open.Where(x => x.Room != null).All(f), s); string Look(NetRoomService s) => s.Twenty.Phase + "|" + string.Join(",", s.Twenty.House) + "|" + string.Join(";", s.Twenty.Seats.Select(x => x.Peer + ":" + x.Bet + ":" + string.Join("/", x.Hands.Select(y => string.Join(",", y.Cards) + "=" + y.Bet)))) + "|" + string.Join(",", s.Room.Players.OrderBy(p => p.Peer).Select(p => p.Chips));
+            int news = 0; b.Dealt += () => news++; a.Play(TwentyAct.Sit, 4); Assert.IsTrue(All(s => s.Twenty.ChairOf(A) == 4 && s.Twenty.Phase == TwentyPhase.Bets)); h.Play(TwentyAct.Sit, 4); Assert.AreEqual(-1, h.Twenty.ChairOf(0), "有人的位子坐不了"); h.Play(TwentyAct.Sit, 1); a.Play(TwentyAct.Bet, 1200); a.Play(TwentyAct.Ready); h.Play(TwentyAct.Ready); Assert.Greater(news, 0);
+            Assert.IsTrue(All(s => s.Twenty.House.Count == 2, 6)); Assert.IsTrue(All(s => s.Twenty.HouseHides || s.Twenty.Phase >= TwentyPhase.House)); Assert.IsTrue(Until(() => Look(a) == Look(h) && Look(b) == Look(h))); Assert.AreEqual(8800, b.Room.Players.First(p => p.Peer == A).Chips);
+            Assert.IsTrue(Until(() => { foreach (var s in new[] { a, h }) { int me = s.Room.Me.Peer; var t = s.Twenty; if (t.Can(me, TwentyAct.NoInsure, 0)) s.Play(TwentyAct.NoInsure); else if (t.Can(me, TwentyAct.Stand, 0)) s.Play(TwentyAct.Stand); } return open.All(s => s.Twenty.Phase == TwentyPhase.Pay); }, 25)); Assert.IsTrue(Until(() => Look(a) == Look(h) && Look(b) == Look(h))); Assert.IsFalse(b.Twenty.HouseHides); Assert.AreEqual(Chips.Start + b.Twenty.Seats[4].Won, b.Room.Players.First(p => p.Peer == A).Chips);
+            int kept = h.Room.Players.First(p => p.Peer == A).Chips; a.Leave(); Assert.IsTrue(Until(() => h.Room.Players.Count == 2 && b.Room.Players.Count == 2)); Assert.IsTrue(Until(() => b.Twenty.Seats[4].Empty)); var again = Friend(h, "一一"); Assert.IsTrue(Until(() => again.Room.Me.Chips == kept && again.Twenty.Seats[1].Peer == 0), "回来接着用原来的筹码，也看得到正在打的桌子");
+        }
+        /// <summary>叫大家玩二十一点：数完都坐上吧凳，房间还开着，别人还能进来。叫去打爪下留牌时，桌上没打完的注都退回来。</summary>
+        [Test] public void Twenty_CalledTogether_ThenCardsElsewhere()
+        {
+            var h = Host(6); var a = Friend(h, "一一"); TableSession got = null; h.Started += s => got = s; Assert.IsTrue(a.Call(GameCatalog.Blackjack, "hotel", 6, true).Ok); Assert.IsTrue(Until(() => a.Twenty.ChairOf(a.Room.Me.Peer) >= 0 && a.Twenty.ChairOf(0) >= 0 && a.Room.Phase == RoomPhase.Lobby, 8)); Assert.IsNull(got); Assert.AreEqual(3, Friend(h, "二二").Room.Players.Count);
+            h.Play(TwentyAct.Ready); a.Play(TwentyAct.Ready); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Deal, 6)); Assert.IsTrue(h.Room.Players.Count(p => p.Chips < Chips.Start) == 2); Call(h, 4); Assert.IsTrue(Until(() => got != null, 8)); Assert.IsTrue(h.Room.Players.All(p => p.Worth == Chips.Start || h.Twenty.Played > 0)); Assert.AreEqual(TwentyPhase.Idle, h.Twenty.Phase); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Idle));
+        }
         /// <summary>大堂里走动：各人说自己在哪，其他人都看得到；不说了就过几秒消失；走了马上消失。</summary>
         [Test] public void Walking_EveryoneSeesEveryone()
         {
             var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer, B = b.Room.Me.Peer; Assert.AreNotEqual(A, B); Assert.AreNotEqual(0, A); Assert.IsFalse(h.Where(A, out _, out _), "还没走进大堂");
-            var at = new Dictionary<NetRoomService, WalkSpot> { [h] = new WalkSpot(1.25f, -2.5f, 170, 12), [a] = new WalkSpot(-3.75f, 4, -170, -30), [b] = new WalkSpot(0, 0, 0) }; bool See(NetRoomService who, NetRoomService whom, int peer) => who.Where(peer, out var s, out _) && s.Same(at[whom]);
+            var at = new Dictionary<NetRoomService, WalkSpot> { [h] = new WalkSpot(1.25f, -2.5f, 170, 12), [a] = new WalkSpot(-3.75f, 4, -170, -30, 9), [b] = new WalkSpot(0, 0, 0) }; bool See(NetRoomService who, NetRoomService whom, int peer) => who.Where(peer, out var s, out _) && s.Same(at[whom]);
             bool Walk(Func<bool> done, double sec = 3) => Until(() => { foreach (var k in at) k.Key.Walk(k.Value); return done(); }, sec);
             Assert.IsTrue(Walk(() => See(h, a, A) && See(h, b, B) && See(a, h, 0) && See(a, b, B) && See(b, h, 0) && See(b, a, A))); at[a] = new WalkSpot(-3, 3.5f, 90, 5); Assert.IsTrue(Walk(() => See(h, a, A) && See(b, a, A), .6), "一挪动，不到半秒大家就看到");
             double t0 = 0, t1 = 0; int news = 0; double end = NetPipe.Clock + 1; Walk(() => { at[a] = new WalkSpot(at[a].X + .002f, at[a].Z, at[a].Yaw + 1); if (b.Where(A, out _, out t1) && t1 != t0) { news++; t0 = t1; } return NetPipe.Clock > end; }, 2); Assert.That(news, Is.InRange(9, 17), "一秒十来次就够，不多发");
             at.Remove(b); Assert.IsTrue(Walk(() => !h.Where(B, out _, out _) && !a.Where(B, out _, out _), NetRoomService.WalkGone * 2 + 1.5), "不再说自己在哪，过几秒就看不到了"); a.Leave(); at.Remove(a); Assert.IsTrue(Walk(() => !h.Where(A, out _, out _) && h.Room.Players.Count == 2));
         }
-        [Test] public void WalkSpot_FitsInSevenBytes()
+        [Test] public void WalkSpot_FitsInEightBytes()
         {
-            foreach (var s in new[] { new WalkSpot(7.99f, -5.99f, 179.9f, 70), new WalkSpot(-.01f, .01f, -540, -72), new WalkSpot(1e9f, -1e9f, 1e6f, 1e9f) }) { var w = new WireWriter().Spot(s); Assert.AreEqual(7, w.Count); var r = new WireReader(w.ToArray()).Spot(); if (Math.Abs(s.X) < 100) Assert.IsTrue(r.Same(s), $"{r.X} {r.Z} {r.Yaw} {r.Pitch}"); Assert.That(Math.Abs(r.X), Is.LessThan(301)); }
+            foreach (var s in new[] { new WalkSpot(7.99f, -5.99f, 179.9f, 70, 25), new WalkSpot(-.01f, .01f, -540, -72), new WalkSpot(1e9f, -1e9f, 1e6f, 1e9f) }) { var w = new WireWriter().Spot(s); Assert.AreEqual(8, w.Count); var r = new WireReader(w.ToArray()).Spot(); if (Math.Abs(s.X) < 100) Assert.IsTrue(r.Same(s), $"{r.X} {r.Z} {r.Yaw} {r.Pitch}"); Assert.That(Math.Abs(r.X), Is.LessThan(301)); }
         }
         [Test] public void Full_Started_AndWrongCodes()
         {

@@ -12,6 +12,10 @@ namespace Paws.Core
         public AnimalLook Look = new AnimalLook();
         /// <summary>开局时补空位的电脑；联机时是哪一条连接进来的，房主自己是 0。</summary>
         public bool Bot; public int Peer;
+        /// <summary>手边有多少筹码，欠酒店多少。进大堂时每人一样多，在这个房间里一整晚都算数。</summary>
+        public int Chips = Core.Chips.Start, Debt;
+        /// <summary>真正值多少：筹码减去欠账。比输赢看它。</summary>
+        public int Worth => Chips - Debt;
         public SeatPlayer Clone() { var p = (SeatPlayer)MemberwiseClone(); p.Look = AnimalLook.Clean(Look); return p; }
     }
 

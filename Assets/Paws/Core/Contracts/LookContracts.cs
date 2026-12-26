@@ -77,7 +77,7 @@ namespace Paws.Core
         /// <summary>正装自己的讲究：脖子配什么、本来是什么颜色（空的就跟着动物）。没写在这里的配围巾。</summary>
         static readonly Dictionary<string, (string Neck, string Tone)> manners = new Dictionary<string, (string, string)>
         {
-            ["suit"] = ("tie", ""), ["tux"] = ("bowtie", "#2B2430"), ["gown"] = ("pearls", ""), ["tang"] = ("bare", ""), ["trench"] = ("tie", "#A98755"), ["pilot"] = ("bare", "#6B4229"),
+            ["suit"] = ("tie", ""), ["tux"] = ("bowtie", "#2B2430"), ["gown"] = ("pearls", ""), ["tang"] = ("bare", ""), ["trench"] = ("tie", "#A98755"), ["pilot"] = ("bare", "#6B4229"), ["dealer"] = ("bowtie", ""),
         };
         public static string NeckWith(string outfit) => manners.TryGetValue(outfit, out var m) ? m.Neck : "scarf";
         public static string ToneOf(string outfit) => manners.TryGetValue(outfit, out var m) ? m.Tone : "";

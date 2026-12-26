@@ -82,10 +82,20 @@ namespace Paws.App
             FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20);
         }
 
+        /// <summary>二十一点：两个人各挑一张吧凳按空格坐下，用按键打一手。两边看到的牌、注和筹码要一模一样。</summary>
+        IEnumerator Twenty()
+        {
+            var r = app.Rooms; int me = r.Room.Me.Peer, chair = host ? 1 : 4, other = host ? 4 : 1; TwentyTable W() => r.Twenty; var s = H.View.Seats.First(x => x.Game == GameCatalog.Blackjack && x.Chair == chair); H.Me.Put(new Pose(s.Out, Quaternion.LookRotation(s.At - s.Out))); yield return Wait(.5f); yield return Tap(Key.Space);
+            yield return Until("两个人都坐上了吧凳", () => W().ChairOf(me) == chair && !W().Seats[other].Empty && H.Me.Seat == s && Pal.Seat != null && Pal.Seat.Chair == other, 12); yield return Wait(1); yield return Shot("二十一点_下注"); yield return Tap(host ? Key.Digit1 : Key.Digit3); yield return Wait(.5f); int bet = W().Of(me).Bet; Expect("加了筹码，押 " + bet, bet == (host ? 600 : 1500)); yield return Tap(Key.E); bool shot = false;
+            for (float t = 0; t < 70 && W().Phase != TwentyPhase.Pay; t += Time.unscaledDeltaTime) { if (W().Can(me, TwentyAct.NoInsure, 0)) { yield return Tap(Key.Digit2); yield return Wait(.3f); } else if (W().Can(me, TwentyAct.Stand, 0)) { if (!shot) yield return Shot("二十一点_轮到我"); shot = true; yield return Tap(Key.Digit2); yield return Wait(.3f); } yield return null; }
+            Expect("打完一手", W().Phase == TwentyPhase.Pay); yield return Wait(.4f); string sum = string.Join(",", W().House) + "|" + string.Join(";", W().Seats.Select(x => x.Peer + ":" + x.Won + ":" + string.Join("/", x.Hands.Select(h => string.Join(",", h.Cards) + "=" + h.Bet)))) + "|" + string.Join(",", r.Room.Players.OrderBy(p => p.Peer).Select(p => p.Chips)); Expect("自己的筹码对得上 " + r.Room.Me.Chips, r.Room.Me.Worth == Chips.Start + W().Of(me).Won); yield return Shot("二十一点_结账"); Tell("t21_" + host, sum); yield return Until("两边的牌、注、筹码一样 " + sum, () => Told("t21_" + !host) == sum, 10);
+            yield return Tap(Key.Space); yield return Until("都站起来了", () => W().ChairOf(me) < 0 && H.Me.Seat == null && Pal.Seat == null, 12); yield return Wait(1);
+        }
+
         IEnumerator EnterTable(string mark)
         {
             // 第一局客人叫，第二局房主叫
-            bool call = host == (mark != ""); if (call) { yield return Tap(Key.G); yield return Click("Seats4"); yield return Click("Place_terrace"); if (mark == "") yield return Shot("选游戏"); yield return Click("Go"); } yield return Until("在数了" + mark, () => app.Counting, 40); yield return Wait(.5f); if (mark == "") yield return Shot("倒计时");
+            bool call = host == (mark != ""); if (call) { yield return Tap(Key.G); yield return Click("Game_" + GameCatalog.Paws); yield return Click("Seats4"); yield return Click("Place_terrace"); if (mark == "") yield return Shot("选游戏"); yield return Click("Go"); } yield return Until("在数了" + mark, () => app.Counting, 40); yield return Wait(.5f); if (mark == "") yield return Shot("倒计时");
             if (mark == "") { if (host) yield return Tap(Key.X); yield return Until("房主喊等一下，两边都停", () => !app.Counting && app.AtHall, 6); yield return Wait(1); if (call) { yield return Tap(Key.G); yield return Click("Go"); } yield return Until("又在数了", () => app.Counting, 20); }
             yield return Until("牌桌摆好了" + mark, () => (T = FindFirstObjectByType<TableScene>()) != null && T.Net != null && app.AtTable, 45); yield return Until("等到对方坐好才开始" + mark, () => !T.Round.Waiting && (host || T.Net.Guest.Synced), 30);
         }
@@ -101,7 +111,7 @@ namespace Paws.App
             {
                 yield return Click("Btn_" + Lang.T("输入房间码")); yield return Shot("加入"); yield return Until("拿到房间码", () => Told("code") != null, 60); app.PageLayer.GetComponentInChildren<UnityEngine.UI.InputField>().text = Told("code"); yield return Click("Join"); yield return Until("填码就进来了", () => app.AtHall && app.Page == null, 25);
             }
-            yield return Stroll(); yield return EnterTable(""); voices = 0; ((ITableWire)app.Rooms).Voice -= Heard; T.Net.Wire.Voice += Heard; if (host) Tell("star", Enumerable.Range(0, 4).First(G.IsSheriffCard).ToString());
+            yield return Stroll(); yield return Twenty(); yield return EnterTable(""); voices = 0; ((ITableWire)app.Rooms).Voice -= Heard; T.Net.Wire.Voice += Heard; if (host) Tell("star", Enumerable.Range(0, 4).First(G.IsSheriffCard).ToString());
 
             // 抽身份：警长那张留给客人，这样后面藏牌、抓人每次都一样。真打的时候谁也不知道是哪张
             yield return Until("知道哪张是警长", () => Told("star") != null, 5); int.TryParse(Told("star"), out int star); int want = host ? (star + 1) % 4 : star; yield return Tap(Key.Digit1 + want); yield return Until("抽到了第 " + (want + 1) + " 张", () => G.SlotOf(Me) == want, 3); yield return Shot("抽身份");

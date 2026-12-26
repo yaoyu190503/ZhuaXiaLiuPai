@@ -209,6 +209,15 @@ namespace Paws.Characters
                         s.Add(Shape.Blob(Ink.Light, WoolLumps(), .0165f));
                     }); break;
 
+                case "elephant": // 老派庄家：大脑门分两瓣，蒲扇一样的耳朵，细长的眼睛，一对小象牙。长鼻子另外做，见 Trunks
+                    k.Size = V(.140f, .136f, .134f); k.At = V(0, .030f, -.016f); k.Cheek = V(.082f, .072f, .082f); k.CheekAt = V(.066f, -.046f, .016f); k.Jaw = V(.074f, .044f, .076f); k.JawAt = V(0, -.092f, .030f); p.Lumps = f => { f.Ball(V(.050f, .110f, .010f), V(.066f, .062f, .076f), .030f, true); f.Cone(V(0, .030f, .086f), Trunks.Root + V(0, -.012f, -.004f), .050f, .056f, .040f); };
+                    ear.At = V(.112f, .060f, -.046f); ear.Euler = V(-6, 38, -98); ear.Height = .205f; ear.Width = .118f; ear.Depth = .011f; ear.Cup = .16f; ear.Point = .22f; ear.Rows = 14; ear.Spring = 2.3f; ear.Damp = .15f; ear.Most = 24;
+                    m.Root = V(0, -.050f, .060f); m.Tip = V(0, -.066f, .092f); m.RootR = .058f; m.TipR = .044f; m.Puff = V(.034f, .030f, .034f); m.PuffAt = V(.046f, -.058f, .098f); m.Chin = V(.040f, .026f, .034f); m.ChinAt = V(0, -.112f, .092f); m.Nose = V(.003f, .003f, .003f); m.NoseY = -.030f; m.NoseSink = 2; m.Whiskers = 0; m.Philtrum = false; m.MouthY = -.094f; m.ChinZ = .105f; m.Smile = .012f;
+                    m.Mouth = new[] { V(0, -.094f, .140f), V(.022f, -.096f, .136f), V(.044f, -.092f, .122f), V(.062f, -.080f, .108f), V(.076f, -.064f, .096f) };
+                    p.Eye = new EyePart { At = V(.078f, .034f), R = .0225f, Wide = 1.18f, Open = 34, Low = 46, Slant = -9, Iris = 58, Pupil = 34, IrisHex = "#6A4524", Yaw = 20, Look = V(0, 2), Slow = 1.25f }; p.BrowHex = "#D9D8DC"; p.Brow = new BrowPart { In = V(.046f, .078f), Out = V(.106f, .072f), Arch = .013f, Thick = .0090f };
+                    p.Mark(Ink.Light, q => Egg(q, V(0, -.120f, .060f), V(.074f, .040f, .100f))); p.Mark(Ink.Accent, q => q.z < .04f ? -.05f : Any(.0018f - Mathf.Abs(q.y - .092f - .010f * Mathf.Cos(q.x * 40)), .0018f - Mathf.Abs(q.y - .108f - .010f * Mathf.Cos(q.x * 40))) - Mathf.Max(0, Mathf.Abs(q.x) - .040f));
+                    p.Extra((s, f) => Both(s, Shape.Tube(Ink.Tooth, new[] { V(.050f, -.058f, .105f), V(.060f, -.082f, .150f), V(.066f, -.094f, .186f), V(.066f, -.086f, .222f), V(.063f, -.066f, .246f) }, t => Mathf.Lerp(.0135f, .0030f, Mathf.Pow(t, 1.4f)), 10, 14, 1, Vector3.right))); break;
+
                 case "frog": // 乐天派：凸眼长在头顶，嘴一直咧到耳根的位置
                     p.Lumps = f => f.Ball(V(.082f, .058f, .036f), V(.046f, .044f, .046f), .022f, true); m.Smile = .010f; p.Brow = null;
                     p.Eye = new EyePart { At = V(.084f, .064f), R = .037f, Sink = .55f, Open = 38, Low = 56, Slant = -4, DropLeft = -8, Iris = 58, Pupil = 17, PupilWide = 2.7f, IrisHex = "#F0C23A", Yaw = 12, Look = V(3, 0) };

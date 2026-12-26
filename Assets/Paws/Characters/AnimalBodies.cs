@@ -100,6 +100,8 @@ namespace Paws.Characters
                     b.Glove = .045f; b.ClawHex = "#D8C9A4"; return b.Mark(Ink.Light, p => Egg(p, V(0, .92f, .12f), V(.095f, .14f, .12f))).Mark(Ink.Accent, p => p.z > 0 ? -.05f : .030f - Mathf.Abs(p.x) + .012f * Mathf.Sin(p.y * 60));
                 case "sheep": // 一身羊毛卷，前臂和手是黑的
                     b.Wool = true; b.Glove = .02f; b.ClawHex = "#2B232B"; return b.Mark(Ink.Light, p => 1).OnArm(Ink.Light, (s, a) => .335f - s);
+                case "elephant": // 一身灰，胳膊上几道浅浅的皱纹，指甲又宽又白
+                    b.Glove = .03f; b.ClawHex = "#EDE6D8"; return b.Mark(Ink.Light, p => Front(p, .10f, .004f)).OnArm(Ink.Accent, (s, a) => Any(Ring(s, a, .300f, .0022f, .2f), Ring(s, a, .322f, .0020f, .2f), Ring(s, a, .470f, .0022f, .2f), Ring(s, a, .490f, .0020f, .2f)));
                 case "frog": // 白肚皮，背上和胳膊上一块块深绿
                     b.Toe = Ink.Light; b.ToeFrom = .022f; b.Glove = .02f; return b.Mark(Ink.Light, p => Front(p, .125f, .003f)).Mark(Ink.Accent, p => p.z > .05f ? -.05f : Spots(Around(p), p.y, .075f, .021f, .8f)).OnArm(Ink.Light, (s, a) => Inner(a, .45f)).OnArm(Ink.Accent, (s, a) => Any(Ring(s, a, .10f, .012f), Ring(s, a, .20f, .013f), Ring(s, a, .36f, .012f), Ring(s, a, .44f, .010f)));
             }

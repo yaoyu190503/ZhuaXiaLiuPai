@@ -42,3 +42,15 @@ for k in range(4):
     n = int(.17 * SR); t = np.arange(n) / SR; nz = rng.standard_normal(n); f = 96 + 9 * k; late = .012 + .003 * k; s = np.clip(t - late, 0, None); on = t >= late
     pad = np.sin(2 * np.pi * (f * t - 70 * t * t)) * np.exp(-t / .034); skin = band(nz, 220, 1100) * np.exp(-t / .017); claw = band(rng.standard_normal(n), 2600, 6200) * np.exp(-s / .0035) * on
     save(f'Step{k + 1}', (.80 * norm(pad) + .50 * norm(skin) + (.10 + .02 * k) * norm(claw)) * np.clip(t / .0015, 0, 1), .55)
+# 筹码：两片陶土筹码“嗒、嗒”碰一下；一摞推过桌面“哗啦啦”；赢了钱往上走的三个小音；轮到你了轻轻一声“叮”
+def clay(n, at, f, d=.011): t = np.arange(n) / SR; s = np.clip(t - at, 0, None); on = t >= at; return on * (np.sin(2 * np.pi * f * s) * np.exp(-s / d) + .55 * np.sin(2 * np.pi * f * 1.71 * s + 1) * np.exp(-s / (d * .6)) + .30 * np.sin(2 * np.pi * f * .43 * s) * np.exp(-s / (d * 1.6)))
+n = int(.16 * SR); t = np.arange(n) / SR; tick = band(rng.standard_normal(n), 3000, 9000) * np.exp(-t / .002)
+save('ChipDown', (clay(n, 0, 2650) + .62 * clay(n, .034, 3020) + .22 * norm(tick)) * np.clip(t / .0004, 0, 1), .50)
+n = int(.48 * SR); t = np.arange(n) / SR; run = np.zeros(n); at = .004
+for k in range(13): run += (.35 + .65 * rng.random()) * np.sin(np.pi * (k + 1) / 15) * clay(n, at, 2300 + 1100 * rng.random(), .009); at += .018 + .016 * rng.random()
+save('ChipSlide', norm(run) + .10 * norm(band(rng.standard_normal(n), 900, 3000) * np.sin(np.pi * t / t[-1]) ** 2), .45)
+n = int(1.0 * SR); t = np.arange(n) / SR; tune = np.zeros(n)
+for i, f in enumerate([1046.5, 1318.5, 1568.0]): s = np.clip(t - .085 * i, 0, None); tune += (t >= .085 * i) * sum(a * np.sin(2 * np.pi * f * k * s) * np.exp(-s / d) for k, a, d in [(1, 1, .22), (2, .30, .13), (3.01, .12, .07)]) * np.clip(s / .002, 0, 1)
+save('ChipWin', tune * np.clip((1.0 - t) / .2, 0, 1), .42)
+n = int(.6 * SR); t = np.arange(n) / SR
+save('TurnDing', sum(a * np.sin(2 * np.pi * 1760 * k * t) * np.exp(-t / d) for k, a, d in [(1, 1, .16), (2.01, .28, .08), (2.9, .10, .04)]) * np.clip(t / .0015, 0, 1) * np.clip((.6 - t) / .1, 0, 1), .38)

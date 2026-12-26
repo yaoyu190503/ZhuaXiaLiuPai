@@ -131,6 +131,18 @@ namespace Paws.Tests.Flow
 
         void Hall() { FirstRun("阿珍"); Click("Btn_进大堂"); Run(.6f); InHall(); }
         [Test] public void Mirror_ChangesProfile_AppliesToRoom() { Hall(); app.Use(HallDo.Mirror, ""); At<ProfilePage>(); Assert.IsFalse(app.Walking); Type("老周头"); Click("Save"); InHall(); Assert.AreEqual("老周头", app.Rooms.Room.Me.Name); }
+        /// <summary>Tab 打开房间码，再按一次收起来；G 也一样。正在打字、开着别的页时不抢。</summary>
+        [Test] public void Hall_TabAndG_CloseWhatTheyOpen()
+        {
+            Assert.IsFalse(app.HallKey('T', false), "不在大堂里不归它管"); Hall(); Assert.IsTrue(app.HallKey('T', false)); At<DeskPage>(); Assert.IsFalse(app.HallKey('T', true), "正在打字"); Assert.IsFalse(app.HallKey('G', false)); At<DeskPage>(); Assert.IsTrue(app.HallKey('T', false)); InHall(); Assert.IsTrue(app.HallKey('G', false)); At<GamePage>(); Assert.IsFalse(app.HallKey('T', false)); At<GamePage>(); Assert.IsTrue(app.HallKey('G', false)); InHall();
+            app.Escape(); At<HallMenuPage>(); Assert.IsFalse(app.HallKey('T', false)); At<HallMenuPage>(); app.Home(); app.Use(HallDo.Leave, ""); Assert.IsFalse(app.HallKey('T', false)); Assert.IsTrue(app.DialogOpen);
+        }
+        /// <summary>挑二十一点：不用选地方和椅子，一点就坐到大堂那张桌上，不换场景。</summary>
+        [Test] public void Hall_Twenty_StaysInTheHall()
+        {
+            Hall(); app.Show(new GamePage()); Click("Game_blackjack"); Assert.IsFalse(app.Reachable().Any(b => b.name.StartsWith("Place_") || b.name.StartsWith("Seats") || b.name == "Bots")); int went = scenes.Count; Click("Go"); InHall(); Run(1.5f); Assert.AreEqual(went, scenes.Count); InHall(); var r = app.Rooms; Assert.GreaterOrEqual(r.Twenty.ChairOf(r.Room.Me.Peer), 0); Assert.AreEqual(RoomPhase.Lobby, r.Room.Phase);
+            app.Show(new GamePage()); Click("Game_paws"); Assert.IsTrue(app.Reachable().Any(b => b.name == "Place_train"), "换回来还能挑地方"); app.Escape(); app.Show(new DeskPage()); Assert.IsTrue(app.PageLayer.GetComponentsInChildren<Text>().Any(t => t.text.Contains("筹码 10,000"))); app.Escape(); app.Use(HallDo.Chips, ""); Assert.IsTrue(app.DialogLayer.GetComponentsInChildren<Text>().Any(t => t.text.Contains("10,000"))); Click("Btn_知道了");
+        }
         /// <summary>大堂里走到每一处按 E：打开的是对的那一页，关掉都回到大堂。</summary>
         [Test] public void Hall_EverySpotOpens_AndComesBack()
         {
@@ -219,7 +231,7 @@ namespace Paws.Tests.Flow
                 int n = deck.Count(c => c.Face.Kind == k); var box = app.PageLayer.GetComponentsInChildren<RectTransform>().FirstOrDefault(x => x.name == "Kind_" + k); Assert.IsNotNull(box, "少了 " + k); var says = box.GetComponentsInChildren<Text>().Select(x => x.text).ToList(); CollectionAssert.Contains(says, n + " 张"); CollectionAssert.Contains(says, CardCatalog.KindName(k)); Assert.AreEqual(3, box.GetComponentsInChildren<RectTransform>().Count(x => x.name == "Dot"), "三条说明"); Assert.IsNotNull(box.GetComponentInChildren<RawImage>()?.texture, "有牌面图");
                 var edge = new Vector3[4]; box.GetWorldCorners(edge); foreach (var x in box.GetComponentsInChildren<Text>()) { var at = x.transform.TransformPoint(new Vector3(0, x.rectTransform.rect.yMax - x.preferredHeight, 0)); Assert.Greater(at.y, edge[0].y, "写出格子了：" + x.text); }
             }
-            Click("GuideKeys"); At<HelpPage>(); Click("GuideRules"); At<RulesPage>(); Click("GuideCards"); At<CardsPage>(); app.Escape(); At<MenuPage>(); Assert.IsFalse(app.DialogOpen);
+            Click("GuideKeys"); At<HelpPage>(); Click("GuideRules"); At<RulesPage>(); Click("GuideTwenty"); At<TwentyPage>(); Click("GuideCards"); At<CardsPage>(); app.Escape(); At<MenuPage>(); Assert.IsFalse(app.DialogOpen);
             Click("Btn_开一局"); Click("Btn_怎么操作"); At<HelpPage>(); Click("GuideCards"); At<CardsPage>(); Click("GuideRules"); app.Escape(); At<CreatePage>();
         }
         /// <summary>输入框的竖条会排到文字那一层的最底下，所以那一层不能有别的底板挡着。</summary>

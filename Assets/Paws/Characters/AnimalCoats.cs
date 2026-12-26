@@ -46,7 +46,7 @@ namespace Paws.Characters
             ["sloth"] = () => { var c = Long(.040f, .044f); c.Droop = .9f; c.Extra = Mop; return c; },
             ["otter"] = () => Short(.0060f, 1.0f), ["cat"] = () => Short(.0075f), ["shiba"] = () => Short(.0095f, .55f), ["beaver"] = () => Short(.0085f, .9f), ["rabbit"] = () => Short(.0105f, .50f),
             ["capybara"] = () => Short(.0080f, 1.2f), ["bear"] = () => Short(.0110f, .55f), ["ferret"] = () => Short(.0070f, .9f), ["panda"] = () => Short(.0105f, .45f), ["hedgehog"] = () => Short(.0060f), ["pig"] = () => Short(.0026f, .5f),
-            ["sheep"] = () => new CoatPlan { Kind = CoatKind.Curly, Under = .0042f, Extra = Wool }, ["frog"] = () => new CoatPlan(),
+            ["sheep"] = () => new CoatPlan { Kind = CoatKind.Curly, Under = .0042f, Extra = Wool }, ["frog"] = () => new CoatPlan(), ["elephant"] = () => new CoatPlan(),
         };
         public static CoatPlan For(string id) => all.TryGetValue(id, out var f) ? f() : Short(.007f);
 

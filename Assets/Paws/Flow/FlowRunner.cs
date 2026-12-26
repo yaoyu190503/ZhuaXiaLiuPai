@@ -86,7 +86,7 @@ namespace Paws.Flow
             if (ev != null && ev.currentSelectedGameObject != null) { var f = ev.currentSelectedGameObject.GetComponent<InputField>(); now = f != null && f.isFocused; }
             if (k != null)
             {
-                if (app.Walking && k.tabKey.wasPressedThisFrame) app.Show(new DeskPage()); else if (app.Walking && k.gKey.wasPressedThisFrame) app.Show(new GamePage());   // 大堂里随时能按的两个键
+                if (k.tabKey.wasPressedThisFrame && app.HallKey('T', now)) { } else if (k.gKey.wasPressedThisFrame && app.HallKey('G', now)) { }   // 大堂里随时能按的两个键
                 else if (k.tabKey.wasPressedThisFrame) app.MoveFocus(k.shiftKey.isPressed ? -1 : 1);
                 else if (!now && (k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) && (app.Page != null || app.DialogOpen))
                 { PawsButton.SetKeyboardMode(true); if (ev != null && ev.currentSelectedGameObject == null) app.MoveFocus(1); }

@@ -15,7 +15,7 @@ namespace Paws.Characters
         /// <summary>胸前口袋占的地方：半宽、下边、上边。</summary>
         public const float PocketHalf = .108f, PocketTop = .802f, PocketBottom = .668f;
 
-        public static Sleeve SleeveOf(string outfit) => outfit is "suit" or "tux" or "tang" or "trench" or "pilot" ? Sleeve.Full : outfit == "apron" || outfit == "sweater" ? Sleeve.Long : outfit == "tee" || outfit == "stripe" || outfit == "aloha" || outfit == "overtee" ? Sleeve.Short : Sleeve.None;
+        public static Sleeve SleeveOf(string outfit) => outfit is "suit" or "tux" or "tang" or "trench" or "pilot" ? Sleeve.Full : outfit is "apron" or "sweater" or "dealer" ? Sleeve.Long : outfit == "tee" || outfit == "stripe" || outfit == "aloha" || outfit == "overtee" ? Sleeve.Short : Sleeve.None;
         public static bool HasShirt(string outfit) => SleeveOf(outfit) != Sleeve.None;
 
         static float Flat(Vector3 p) => new Vector2(p.x, p.z).magnitude;
@@ -23,7 +23,7 @@ namespace Paws.Characters
         public static float Collar(Vector3 p) { float a = p.y - .984f + .030f * Mathf.InverseLerp(0, .10f, p.z), b = .116f - Flat(p), h = Mathf.Max(.045f - Mathf.Abs(a - b), 0) / .045f; return Mathf.Min(a, b) - h * h * .045f * .25f; } // 两边的交角抹圆
         /// <summary>花衬衫敞开的领口，V 字形。</summary>
         public static float OpenCollar(Vector3 p) => Mathf.Max(Collar(p), p.z < .02f ? -.05f : Mathf.Min(p.y - .885f, Mathf.Lerp(.002f, .078f, Mathf.InverseLerp(.885f, 1.0f, p.y)) - Mathf.Abs(p.x)));
-        public static float Shirt(string outfit, Vector3 p) => -(outfit == "aloha" ? OpenCollar(p) : Collar(outfit == "apron" ? p + Vector3.down * .034f : p)); // 围裙里面是带领子的衬衫，扣到脖子根
+        public static float Shirt(string outfit, Vector3 p) => -(outfit == "aloha" ? OpenCollar(p) : Collar(outfit is "apron" or "dealer" ? p + Vector3.down * .034f : p)); // 围裙里面是带领子的衬衫，扣到脖子根
 
         const float StrapX = .080f, StrapHalf = .0145f, BibTop = .905f, Waist = .728f;
         /// <summary>背带裤：高腰、前面一块兜、背后一块小三角，两根背带在背后交叉。</summary>

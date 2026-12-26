@@ -70,6 +70,7 @@ namespace Paws.Characters
                 case "ferret": return new TailPlan { Path = new[] { V(0, 0, 0), V(0, -.02f, -.09f), V(0, -.09f, -.18f), V(0, -.18f, -.24f), V(0, -.24f, -.31f) }, Thick = t => Taper(t, .024f, .028f, .008f), Fluff = .020f }.Mark(Ink.Accent, t => t - .55f);
                 case "lynx": return new TailPlan { Path = new[] { V(0, 0, 0), V(0, .02f, -.05f), V(0, .03f, -.10f), V(0, .02f, -.14f) }, Thick = t => Mathf.Lerp(.026f, .022f, t), Fluff = .018f, Along = 9 }.Mark(Ink.Accent, t => t - .62f);
                 case "sheep": return new TailPlan { Path = new[] { V(0, 0, 0), V(0, -.03f, -.05f), V(0, -.09f, -.08f), V(0, -.15f, -.09f) }, Thick = t => Taper(t, .024f, .032f, .012f), Ink = Ink.Light, Along = 9 };
+                case "elephant": return new TailPlan { Path = new[] { V(0, 0, 0), V(0, -.06f, -.055f), V(0, -.17f, -.085f), V(0, -.29f, -.085f), V(0, -.36f, -.095f) }, Thick = t => t < .80f ? Mathf.Lerp(.019f, .0085f, t / .80f) : Mathf.Lerp(.0085f, .021f, Mathf.Sin(Mathf.InverseLerp(.80f, 1.04f, t) * Mathf.PI)), Sway = 1.2f }.Mark(Ink.Accent, t => t - .82f);
                 default: return null;
             }
         }
@@ -88,6 +89,23 @@ namespace Paws.Characters
             if (wool) for (int ring = 0; ring < 6; ring++) { float t = .12f + ring * .165f; var at = plan.At(t); var way = plan.Way(t); var side = Vector3.Cross(way, Vector3.right).normalized; float r = plan.Thick(t); for (int i = 0; i < 7; i++) { float a = (i + ring * .5f) / 7 * Mathf.PI * 2; var up = Vector3.right * Mathf.Cos(a) + side * Mathf.Sin(a); c.Curl(Ink.Light, at + up * r, up, .0185f, true); } }
             return c.Tie(s.Bones);
         }
+    }
+
+    /// <summary>大象的长鼻子。其实就是长在脸上的一条尾巴：同样的骨头、同样的甩法，头一转它就跟着荡。坐标从鼻子根量起。</summary>
+    public static class Trunks
+    {
+        /// <summary>鼻子根在头上的哪里（头部坐标）。</summary>
+        public static readonly Vector3 Root = new Vector3(0, -.012f, .112f);
+        static TailPlan one;
+        public static TailPlan For(string id)
+        {
+            if (id != "elephant") return null; return one ??= new TailPlan
+            {
+                Path = new[] { new Vector3(0, 0, 0), new Vector3(0, -.050f, .046f), new Vector3(0, -.120f, .062f), new Vector3(0, -.195f, .058f), new Vector3(0, -.262f, .068f), new Vector3(0, -.300f, .104f), new Vector3(0, -.292f, .146f), new Vector3(0, -.262f, .160f) },
+                Thick = t => Mathf.Lerp(.054f, .0225f, Mathf.Pow(t, .72f)) * (1 + .026f * Mathf.Sin(t * 94.25f + 1.57f)) + .004f * Mathf.InverseLerp(.93f, 1, t), Around = 16, Along = 90, Down = 0, Sway = .85f
+            }.Mark(Ink.Accent, t => t < .10f || t > .92f ? -.05f : Ring(t)).Mark(Ink.EarInner, t => t - .985f);
+        }
+        static float Ring(float t) { float x = t * 15; x -= Mathf.Floor(x); return (.075f - Mathf.Abs(x - .5f)) / 15; }
     }
 
     /// <summary>让尾巴甩起来：转身时落在后面，走路时跟着步子左右摆，站着时偶尔晃两下。一节跟着前一节，越往尖上越慢。</summary>

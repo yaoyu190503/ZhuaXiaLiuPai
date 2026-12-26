@@ -50,6 +50,14 @@ namespace Paws.Core
         /// <summary>这个人现在在大堂的哪里，这个消息是什么时候到的（秒）。不在大堂里就是 false。</summary>
         bool Where(int peer, out WalkSpot at, out double time);
 
+        // ---- 二十一点：就在大堂里打 ----
+        /// <summary>桌面现在的样子，房主算好发来的。永远有，没人玩时是空桌子。</summary>
+        TwentyTable Twenty { get; }
+        /// <summary>桌面变了。</summary>
+        event Action Dealt;
+        /// <summary>坐下、下注、要牌……n 是坐几号位或者押多少。能不能做由房主说了算。</summary>
+        void Play(TwentyAct act, int n = 0);
+
         void Tick(float deltaTime);
     }
 }

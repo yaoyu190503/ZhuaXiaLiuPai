@@ -12,7 +12,7 @@ namespace Paws.Shared
         public const float Rise = .16f, Radius = .27f;
         public static float EyeHeight => SeatMetrics.Eye.y + Rise;
         /// <summary>平常走多快，按住 Shift 跑多快，从站着到走起来要多久。</summary>
-        public const float Walk = 2.3f, Run = 4.0f, Ease = .11f;
+        public const float Walk = 1.85f, Run = 3.7f, Ease = .11f;
     }
 
     /// <summary>
@@ -30,6 +30,12 @@ namespace Paws.Shared
         void Put(Vector3 ground, float yaw);
         /// <summary>正走多快；走了几个来回，每半个来回有一只脚落地。</summary>
         float Speed { get; } float Steps { get; }
+        /// <summary>坐在哪里，null 是站着。填上就坐下去；这时 Step 给的位置应该是座位那里。</summary>
+        HallSeat Seat { get; set; }
+        /// <summary>坐稳了几成；眼睛比站着时低多少。</summary>
+        float Sat { get; } float Lower { get; }
+        /// <summary>伸手去够世界里的一点，过 seconds 秒收回来。</summary>
+        void Reach(HandSide side, Vector3 to, float seconds);
         /// <summary>把会挡住自己视线的头、帽子、领子放到这一层，自己的镜头不拍这一层，镜子还拍得到。</summary>
         void HeadLayer(int layer);
     }

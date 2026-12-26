@@ -33,12 +33,29 @@ namespace Paws.Characters.Editor
         [PawsShot("walk_back_2")] static Camera B2() => Row(5, 28, true);
         [PawsShot("walk_back_3")] static Camera B3() => Row(10, 28, true);
         [PawsShot("walk_back_4")] static Camera B4() => Row(15, 28, true);
-        static Camera Gait(string id, float speed, string outfit = "")
+        /// <summary>一个来回分六格。front：从正前面看。</summary>
+        static Camera Gait(string id, float speed, string outfit = "", bool front = false)
         {
-            for (int i = 0; i < 6; i++) { var look = new AnimalLook { Outfit = outfit }; float stride = .30f + .27f * speed, full = stride / speed; Go(id, new Vector3((i - 2.5f) * 1.02f, 0, 0), 90, speed, 1.2f + full * i / 6f, look); } return Cam(new Vector3(0, 1.0f, 7.4f), new Vector3(0, .72f, 0), 25);
+            for (int i = 0; i < 6; i++) { var look = new AnimalLook { Outfit = outfit }; float full = Walker.StrideOf(speed) / speed; Go(id, new Vector3((i - 2.5f) * (front ? .86f : 1.12f), 0, 0), front ? 0 : 90, speed, 1.2f + full * i / 6f, look); } return Cam(new Vector3(0, 1.0f, 7.4f), new Vector3(0, .72f, 0), front ? 21 : 27);
         }
         [PawsShot("walk_gait_walk")] static Camera G1() => Gait("fox", WalkMetrics.Walk);
         [PawsShot("walk_gait_run")] static Camera G2() => Gait("cat", WalkMetrics.Run);
+        [PawsShot("walk_gait_walk_front")] static Camera G5() => Gait("fox", WalkMetrics.Walk, "", true);
+        [PawsShot("walk_gait_run_front")] static Camera G6() => Gait("cat", WalkMetrics.Run, "", true);
+        static readonly HallSeat Sofa = new HallSeat { High = .45f, Knee = .33f }, Stool = new HallSeat { High = .56f, Lean = 3, Knee = .20f, Foot = .16f, RestZ = .34f, RestY = .815f };
+        [PawsShot("walk_sit")] static Camera Sit()
+        {
+            string[] who = { "wolf", "rabbit", "shiba", "badger", "cat", "panda" }, wear = { "suit", "gown", "tang", "trench", "", "apron" };
+            for (int i = 0; i < 6; i++) { var seat = i < 3 ? Sofa : Stool; var at = new Vector3((i - 2.5f) * .95f, 0, 0); Prim.Make(PrimitiveType.Cube, "Seat", null, at + Vector3.up * seat.High / 2, new Vector3(.34f, seat.High, .34f), PawsMat.Lit("#7A2F3B", .1f)); var w = new Walker(AnimalCatalog.Find(who[i]), new AnimalLook { Outfit = wear[i] }, null) { Seat = new HallSeat { High = seat.High, Lean = seat.Lean, Knee = seat.Knee, Foot = seat.Foot, RestZ = seat.RestZ, RestY = seat.RestY, Yaw = i % 3 == 1 ? 20 : i % 3 == 0 ? 60 : -50 } }; w.Put(at, w.Seat.Yaw); for (int n = 0; n < 30; n++) w.Step(at, w.Seat.Yaw, 4, 1 / 60f); }
+            return Cam(new Vector3(0, 1.25f, 6.4f), new Vector3(0, .72f, 0), 25);
+        }
+        /// <summary>二十一点的庄家：正面、侧面、伸手发牌、背面。</summary>
+        [PawsShot("walk_dealer")] static Camera Dealer()
+        {
+            for (int i = 0; i < 4; i++) { var w = Go(AnimalCatalog.Dealer, new Vector3((i - 1.5f) * 1.02f, 0, 0), i == 1 ? 62 : i == 3 ? 205 : 0, 0, .5f); if (i != 2) continue; for (int k = 0; k < 40; k++) { if (k == 2) w.Reach(HandSide.Left, new Vector3(.86f, .84f, .42f), 2); w.Step(w.Root.position, 20, 14, 1 / 60f); } }
+            return Cam(new Vector3(0, 1.25f, 5.0f), new Vector3(0, .78f, 0), 24);
+        }
+        [PawsShot("walk_dealer_face")] static Camera DealerFace() { Go(AnimalCatalog.Dealer, new Vector3(-.30f, 0, 0), 0, 0, .5f); Go(AnimalCatalog.Dealer, new Vector3(.36f, 0, 0), -52, 0, .5f); return Cam(new Vector3(0, 1.30f, 2.6f), new Vector3(0, 1.10f, 0), 24); }
         [PawsShot("walk_gait_gown")] static Camera G3() => Gait("rabbit", WalkMetrics.Walk, "gown");
         [PawsShot("walk_gait_bare")] static Camera G4() => Gait("raccoon", WalkMetrics.Walk, "bare");
         [PawsShot("walk_wear")] static Camera Wear()

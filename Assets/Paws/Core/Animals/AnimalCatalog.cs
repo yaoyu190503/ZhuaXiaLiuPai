@@ -36,7 +36,17 @@ namespace Paws.Core
         static AnimalRecord Make(int n, string id, string name, string trait, string head, string ears, string muzzle, string fur, string light, string accent, string paw, string cloth, string scarf, string outfit, bool ready = false) =>
             new AnimalRecord { Number = n, Id = id, ZhName = name, Marks = trait, Head = head, Ears = ears, Muzzle = muzzle, Fur = fur, FurLight = light, Accent = accent, Paw = paw, Cloth = cloth, Scarf = scarf, Outfit = outfit, ModelReady = ready };
 
+        /// <summary>酒店的员工：不在选动物的名单里，玩家当不了。21 号是二十一点的庄家。</summary>
+        static readonly List<AnimalRecord> staff = new List<AnimalRecord>
+        {
+            Make(21, Dealer, "大象", "长鼻子、大耳朵", "broad", "side", "short", "#8D93A3", "#B4B6C2", "#5F6474", "#838A9B", "#6E2433", "#C9A045", "dealer", true),
+        };
+        public const string Dealer = "elephant";
+        public static IReadOnlyList<AnimalRecord> Staff => staff;
+
         public static IReadOnlyList<AnimalRecord> All => all;
-        public static AnimalRecord Find(string id) { foreach (var a in all) if (a.Id == id) return a; return all[0]; }
+        public static AnimalRecord Find(string id) { foreach (var a in all) if (a.Id == id) return a; foreach (var a in staff) if (a.Id == id) return a; return all[0]; }
+        /// <summary>玩家能选的。别人发来不认识的、或者员工的编号，都当成第一只。</summary>
+        public static string Playable(string id) { foreach (var a in all) if (a.Id == id) return id; return all[0].Id; }
     }
 }

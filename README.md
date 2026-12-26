@@ -5,7 +5,8 @@
 ![海边露台上的一桌牌](docs/cover.jpg)
 
 - **4 到 6 人一桌**，和朋友联机；人不齐由电脑补位，一个人也能玩
-- **酒店大堂**：大家先进同一个大堂，第一人称走来走去，说说话、照照镜子，挑张桌子再一起坐下（新做的，下一版发布，现在[用 Unity 打开](#用-unity-打开)就能走进去）
+- **酒店大堂**：大家先进同一个大堂，第一人称走来走去，说说话、照照镜子，坐到沙发上歇会儿，挑张桌子再一起玩（新做的，下一版发布，现在[用 Unity 打开](#用-unity-打开)就能走进去）
+- **二十一点**：大堂里就有一桌，庄家是一头大象。每人进门领 10,000 筹码，只是游戏里的分数，不能换钱（也是下一版发布）
 - **20 只动物**，帽子、衣服、毛色、五官都能改
 - **4 个场景**：雨夜餐馆、夜行列车、海边露台、老酒店大厅
 - **中文、英语、德语**，同桌可以各用各的
@@ -15,7 +16,7 @@
 |---|---|
 | ![抓住了](docs/caught.jpg) | ![老酒店大厅](docs/hotel.jpg) |
 | ![酒店大堂](docs/hall.jpg) | ![今晚玩什么](docs/start.jpg) |
-| ![更衣镜](docs/mirror.jpg) | ![主菜单](docs/menu.jpg) |
+| ![大象庄家](docs/twenty.jpg) | ![更衣镜](docs/mirror.jpg) |
 
 **只想玩** → [直接玩](#直接玩)　|　**想看工程** → [用 Unity 打开](#用-unity-打开)　|　**想拿它做自己的游戏** → [共创说明](共创说明.md)　|　[English quick start](#english-quick-start)
 
@@ -126,12 +127,15 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 |---|---|
 | `W` `A` `S` `D` | 走路，按住 `Shift` 跑 |
 | 移动鼠标 | 看四周 |
-| `E` | 用面前的东西：坐下、照镜子、问前台、出门 |
+| `空格` | 在沙发、椅子上坐下，再按一次站起来 |
+| `E` | 用面前的东西：叫局、照镜子、问前台、出门 |
 | `G` | 随时挑个游戏，叫大家坐下 |
-| `Tab` | 看房间码和客人 |
+| `Tab` | 看房间码和客人，再按一次收起来 |
 | `X` | 有人叫坐下时，喊“等一下” |
 
-一共 90 张牌，除了常规牌还有响铃、加单、抽牌、贴牌、私账五种特殊牌。每种有什么用，主菜单的 **玩法介绍** 里有图有字。
+走到二十一点桌边，对着吧凳按 `空格` 就能上桌。按钮都在画面底下，每个按钮上写着它的键。规则在主菜单的 **玩法介绍** → **二十一点**。
+
+《爪下留牌》一共 90 张牌，除了常规牌还有响铃、加单、抽牌、贴牌、私账五种特殊牌。每种有什么用，主菜单的 **玩法介绍** 里有图有字。
 
 ![六件正装，十只动物](docs/clothes.jpg)
 
@@ -166,7 +170,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 | 位置 | 内容 |
 |---|---|
 | `Assets/Scenes` | 场景，从 `Boot` 开始 |
-| `Assets/Paws/Core` | 规则：出牌、抓人、联机消息、三种语言 |
+| `Assets/Paws/Core` | 规则：出牌、抓人、二十一点、联机消息、三种语言 |
 | `Assets/Paws/World` | 酒店大堂、四个场景、桌子、灯光 |
 | `Assets/Paws/Characters` | 动物、毛发、衣服 |
 | `Assets/Paws/Hands` | 双手动作和牌 |
@@ -190,7 +194,7 @@ git clone https://github.com/yaoyu190503/ZhuaXiaLiuPai.git
 
 *Sleight of Paw* is an animal card game for 4 to 6 players. Play your cards, or hide them under the table while the sheriff isn't looking. The game is in Chinese, English and German. Windows only.
 
-New in the project, coming in the next release: a hotel lobby you walk around in first person with your friends, before you all sit down at a table together.
+New in the project, coming in the next release: a hotel lobby you walk around in first person with your friends, with a blackjack table run by an elephant. Chips are just points in the game and are never worth real money.
 
 **Just play**
 

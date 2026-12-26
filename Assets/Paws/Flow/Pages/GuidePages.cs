@@ -8,18 +8,18 @@ using Paws.Shared;
 namespace Paws.Flow
 {
     /// <summary>
-    /// 玩法介绍，三页：每种牌有什么用、怎么操作、出牌规则。顶上的页签随时切换。
+    /// 玩法介绍，四页：每种牌有什么用、怎么操作、出牌规则，还有二十一点。顶上的页签随时切换。
     /// 初始界面、“开一局”和牌桌菜单都能打开，返回时回到来的地方。
     /// </summary>
     public abstract class GuidePage : Page
     {
         protected readonly Action back; protected GuidePage(Action onBack) { back = onBack; }
-        const float TabW = 196, TabGap = 10, TabRight = 1478;
+        const float TabW = 186, TabGap = 10, TabRight = 1478;
         /// <summary>标题和页签。which：现在是第几页。</summary>
         protected void Tabs(int which, string seal)
         {
-            Header(Lang.T("玩法介绍"), seal); float x = TabRight - TabW * 3 - TabGap * 2; void Tab(int i, string name, string text, Func<Page> to) { var b = Ui.Button(Root, text, x + i * (TabW + TabGap), 40, TabW, 60, i == which ? Look.Lamp : Look.Night, () => { if (i != which) App.Show(to()); }, 26, name); if (i == which) First = b; }
-            Tab(0, "GuideCards", Lang.T("每种牌"), () => new CardsPage(back)); Tab(1, "GuideKeys", Lang.T("怎么操作"), () => new HelpPage(back)); Tab(2, "GuideRules", Lang.T("出牌规则"), () => new RulesPage(back));
+            Header(Lang.T("玩法介绍"), seal); float x = TabRight - TabW * 4 - TabGap * 3; void Tab(int i, string name, string text, Func<Page> to) { var b = Ui.Button(Root, text, x + i * (TabW + TabGap), 40, TabW, 60, i == which ? Look.Lamp : Look.Night, () => { if (i != which) App.Show(to()); }, 26, name); if (i == which) First = b; }
+            Tab(0, "GuideCards", Lang.T("每种牌"), () => new CardsPage(back)); Tab(1, "GuideKeys", Lang.T("怎么操作"), () => new HelpPage(back)); Tab(2, "GuideRules", Lang.T("出牌规则"), () => new RulesPage(back)); Tab(3, "GuideTwenty", Lang.T("二十一点"), () => new TwentyPage(back));
         }
         public override void GoBack() => back();
     }
@@ -45,6 +45,38 @@ namespace Paws.Flow
             var o = Ui.Rect(c, 22, 72, ArtW, ArtH, FlowStyle.Cream, 4, 10, "Art"); o.Shadow = new Color(.04f, .03f, .06f, .7f); var art = CardArt.Front(new CardFace(k, CardCatalog.Numbers(k).First())); if (art != null) { var img = Ui.Box(o.transform, "Face", 0, 0, ArtW, ArtH).gameObject.AddComponent<UnityEngine.UI.RawImage>(); img.texture = art; img.raycastTarget = false; }
             const float top = 68, low = H - 24 - 16; float x = 22 + ArtW + 20, w = W - 24 - x - 34, all = 0; var says = points.Select(p => Ui.Para(c, p, x + 22, top, w, 64, 23, FlowStyle.Cream)).ToList(); var tall = says.Select(t => Lang.Latin ? 56 : t.preferredHeight).ToList(); foreach (float t in tall) all += t;
             float gap = Mathf.Clamp((low - top - all) / points.Length, 2, 15), y = top + gap / 2; for (int n = 0; n < says.Count; n++) { var r = says[n].rectTransform; r.sizeDelta = new Vector2(w, tall[n] + 4); r.anchoredPosition = new Vector2(r.anchoredPosition.x, -y - (tall[n] + 4) / 2); Ui.Oval(c, x, y + 9, 11, 11, FlowStyle.Lamp, 0, "Dot"); y += tall[n] + gap; }   // 行数不一样，按实际高度往下排
+        }
+    }
+
+    /// <summary>二十一点怎么打。左边两张牌做样子，右边分点说。</summary>
+    public sealed class TwentyPage : GuidePage
+    {
+        const float W = 484, H = 312, Gap = 14; public TwentyPage(Action onBack) : base(onBack) { }
+        public override void Build()
+        {
+            Scene(FlowStyle.Plum, 800, 104, 8, .95f, 806); Tabs(3, Lang.T("庄家")); const int fish = 13, bone = 26, bell = 39;
+            Kind(0, Lang.T("怎么算赢"), FlowStyle.NightDeep, 9 + fish, 8, Lang.T("和庄家比，谁离\n21 点近谁赢"), Lang.T("超过 21 点就爆了，\n马上输"), Lang.T("一样大是平手，\n注码退给你"));
+            Kind(1, Lang.T("牌怎么算"), FlowStyle.Wood, 11 + bone, 0 + bell, Lang.T("2 到 10 照数字算"), Lang.T("J、Q、K 都算 10 点"), Lang.T("A 算 1 点或 11 点，\n哪个好就算哪个"));
+            Kind(2, Lang.T("黑杰克"), FlowStyle.BrickDeep, 12, 0 + fish, Lang.T("头两张就是 21 点"), Lang.T("赔一倍半：\n押 1000 赢 1500"), Lang.T("庄家也是黑杰克，\n就算平手"));
+            Kind(3, Lang.T("庄家"), FlowStyle.Green, 6 + bell, 9, Lang.T("不到 17 点必须要牌"), Lang.T("到了 17 点必须停"), Lang.T("庄家爆了，\n没爆的人都赢"));
+            Kind(4, Lang.T("加倍、分牌、保险"), FlowStyle.Green, 7 + fish, 7 + bone, Lang.T("加倍：再押一份，\n只拿一张"), Lang.T("分牌：两张同点，\n拆成两手打"), Lang.T("保险：庄家亮 A 时买，\n他真是黑杰克就赔两倍"));
+            Kind(5, Lang.T("筹码"), FlowStyle.Dusk, 10 + bell, 12 + fish, Lang.F("每人先领 {0}，\n一整晚都算数", Chips.Say(Chips.Start)), Lang.F("输光了酒店借 {0}，\n记在账上", Chips.Say(Chips.Loan)), Lang.T("打五手看一次名次，\n随时能坐，随时能走"));
+        }
+        void Kind(int i, string name, Color color, int one, int two, params string[] points)
+        {
+            var c = Ui.Card(Root, 60 + i % 3 * (W + Gap), 142 + i / 3 * (H + Gap), W, H, color, "Twenty_" + i); Ui.Label(c, name, 24, 10, 430, 50, 32, FlowStyle.LampLight); PokerArt.Draw(c, one, 24, 84, 102, 7); PokerArt.Draw(c, two, 64, 108, 102, -7);
+            const float top = 68, low = H - 24 - 16; float x = 196, w = W - 24 - x - 30, all = 0; var says = points.Select(p => Ui.Para(c, p, x + 22, top, w, 64, 23, FlowStyle.Cream)).ToList(); var tall = says.Select(t => Lang.Latin ? 60 : t.preferredHeight).ToList(); foreach (float t in tall) all += t;
+            float gap = Mathf.Clamp((low - top - all) / points.Length, 2, 15), y = top + gap / 2; for (int n = 0; n < says.Count; n++) { var r = says[n].rectTransform; r.sizeDelta = new Vector2(w, tall[n] + 4); r.anchoredPosition = new Vector2(r.anchoredPosition.x, -y - (tall[n] + 4) / 2); Ui.Oval(c, x, y + 9, 11, 11, FlowStyle.Lamp, 0, "Dot"); y += tall[n] + gap; }
+        }
+    }
+
+    /// <summary>页面上画一张扑克牌。图和大堂桌上用的是同一张。</summary>
+    public static class PokerArt
+    {
+        public static RectTransform Draw(Transform on, int card, float x, float y, float w, float tilt)
+        {
+            float h = w * 740 / 510; var o = Ui.Rect(on, x, y, w, h, FlowStyle.Cream, 3, 8, "Poker"); o.Shadow = new Color(.04f, .03f, .06f, .6f); var i = Ui.Box(o.transform, "Face", 3, 3, w - 6, h - 6).gameObject.AddComponent<UnityEngine.UI.RawImage>(); i.texture = Resources.Load<Texture2D>("Paws/Cards/Poker"); i.raycastTarget = false;
+            i.uvRect = new Rect((Poker.Rank(card) + .012f) / 13f, (3 - Poker.Suit(card) + .012f) / 4f, .976f / 13f, .976f / 4f); o.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt); return o.rectTransform;
         }
     }
 }

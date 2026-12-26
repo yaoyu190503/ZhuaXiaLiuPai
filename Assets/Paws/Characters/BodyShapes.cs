@@ -49,6 +49,9 @@ namespace Paws.Characters
                 case "overtee": s.Paint(Ink.Shirt, p => Tailor.Shirt(outfit, p), Skin).Paint(Ink.Trim, p => Tailor.Collar(p) + .011f, Ink.Shirt).Paint(Ink.Apron, Tailor.Overalls, All(Ink.Shirt, Ink.Trim)); Stitch(); s.Raise(Ink.Shirt, Tailor.ShirtLift).Raise(Ink.Trim, Tailor.ShirtLift).Raise(Ink.Apron, ApronLift).Raise(Ink.Pocket, ApronLift); Studs(); legs = Ink.Apron; break;
                 case "vest": s.Paint(Ink.Apron, Tailor.Vest, Skin); s.Paint(Ink.Trousers, p => .60f - p.y).Raise(Ink.Apron, ApronLift); Buttons(.840f, .816f); break;
                 case "apron": s.Paint(Ink.Shirt, p => Tailor.Shirt(outfit, p), Skin).Paint(Ink.Trousers, p => .60f - p.y); Apron(); s.Raise(Ink.Shirt, Tailor.ShirtLift); break;
+                case "dealer": // 庄家：白衬衫外面一件缎面马甲，滚金边，前面一排金扣，左边一只表袋挂着表链
+                    s.Paint(Ink.Shirt, p => Tailor.Shirt(outfit, p), Skin).Paint(Ink.Apron, Tailor.Vest, Ink.Shirt).Paint(Ink.Trim, p => .0052f - Mathf.Abs(Tailor.Vest(p) - .0075f), Ink.Apron).Paint(Ink.Trousers, p => .60f - p.y, Ink.Shirt, Ink.Apron, Ink.Trim); s.Raise(Ink.Shirt, Tailor.ShirtLift).Raise(Ink.Apron, ApronLift).Raise(Ink.Trim, ApronLift);
+                    foreach (float y in new[] { .838f, .790f, .742f, .694f }) Knob(s, Ink.Gold, 0, y, .0074f, ApronLift + .002f); Flap(s, Ink.Lapel, .084f, .748f, .026f, .0052f, .10f, ApronLift + .0015f); Line(s, Ink.Gold, .0022f, ApronLift + .004f, .004f, .742f, .026f, .722f, .056f, .726f, .080f, .748f); break;
                 case "bare": s.Paint(Ink.Apron, Tailor.Sling, Skin).Raise(Ink.Apron, ApronLift); legs = Ink.Fur; lift = .003f; break;
                 case "suit": case "tux": case "gown": case "tang": case "trench": case "pilot": Formal(s, outfit, standing); if (outfit == "gown") legs = Ink.Apron; break;
                 default: // 套头的上衣

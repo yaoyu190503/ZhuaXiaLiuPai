@@ -6,7 +6,14 @@ using Paws.Shared;
 namespace Paws.App
 {
     /// <summary>这一帧按了什么。Move：左右、前后，-1 到 1；Look：鼠标挪了多少像素。</summary>
-    public struct HallInput { public Vector2 Move, Look; public bool Run; }
+    public struct HallInput
+    {
+        public Vector2 Move, Look; public bool Run;
+        /// <summary>按了空格：坐下，或者站起来。</summary>
+        public bool Sit;
+        /// <summary>坐在牌桌边时鼠标放出来了，它在画面的哪里：左右、上下，-1 到 1，中间是 0。</summary>
+        public Vector2 Aim;
+    }
 
     /// <summary>本人在大堂里怎么走、往哪看。和键盘鼠标分开，测试可以直接喂。</summary>
     public sealed class HallWalk
@@ -14,15 +21,29 @@ namespace Paws.App
         // ---- 可调 ----
         /// <summary>鼠标挪一个像素转多少度；抬头、低头最多多少度；倒着走是往前走的几成。</summary>
         const float PerPixel = .085f, LookUp = 72, LookDown = 70, Backwards = .78f;
+        /// <summary>坐着时头最多往两边转多少度；站起来要多久；坐下后用多久把脸转到朝外。坐在二十一点桌边时：平时低头多少度，鼠标移到边上时多转多少。按钮在画面底下，鼠标常在那里，所以往下只多低一点，庄家的脸才一直看得到。</summary>
+        const float SeatTurn = 112, Rising = .34f, Settling = .9f, TableDown = 28, AimTurn = 26, AimNod = 14, AimDip = 6;
 
-        public Vector3 At; public float Yaw, Pitch; Vector3 speed, ease;
+        public Vector3 At; public float Yaw, Pitch; Vector3 speed, ease, from; float rising, settle, turnV, nodV;
+        /// <summary>坐在哪里，null 是站着。</summary>
+        public HallSeat Seat { get; private set; }
+        /// <summary>在二十一点桌边坐着：鼠标归桌上的按钮用，视线跟着它走一点。</summary>
+        public bool AtTable => Seat != null && Seat.Game != "";
+        public void Sit(HallSeat s) { Seat = s; speed = ease = Vector3.zero; turnV = nodV = rising = 0; settle = Settling; }
+        public void Stand() { if (Seat == null) return; from = At; Out = Seat.Out; Seat = null; rising = Rising; speed = ease = Vector3.zero; if (Pitch > 12) Pitch = 12; } Vector3 Out;
         public Vector3 Forward => Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
-        public WalkSpot Spot => new WalkSpot(At.x, At.z, Yaw, Pitch);
-        public void Put(Pose p) { At = p.position; Yaw = p.rotation.eulerAngles.y; Pitch = 0; speed = ease = Vector3.zero; }
+        public WalkSpot Spot => new WalkSpot(At.x, At.z, Yaw, Pitch, Seat != null ? Seat.No : 0);
+        public void Put(Pose p) { At = p.position; Yaw = p.rotation.eulerAngles.y; Pitch = 0; speed = ease = Vector3.zero; Seat = null; rising = 0; }
 
         public void Step(HallInput i, WalkMap map, IReadOnlyList<Vector3> others, float dt)
         {
+            if (AtTable)
+            {
+                At = Vector3.SmoothDamp(At, Seat.At, ref ease, .10f, Mathf.Infinity, Mathf.Max(dt, 1e-5f)); Yaw = Mathf.SmoothDampAngle(Yaw, Seat.Yaw + Mathf.Clamp(i.Aim.x, -1, 1) * AimTurn, ref turnV, .16f, Mathf.Infinity, Mathf.Max(dt, 1e-5f)); float aim = Mathf.Clamp(i.Aim.y, -1, 1); Pitch = Mathf.SmoothDamp(Pitch, TableDown - aim * (aim < 0 ? AimDip : AimNod), ref nodV, .16f, Mathf.Infinity, Mathf.Max(dt, 1e-5f)); return;
+            }
             float k = PerPixel * GameSettings.Current.LookSpeed; Yaw = WalkSpot.Turn(Yaw + i.Look.x * k); Pitch = Mathf.Clamp(Pitch - i.Look.y * k, -LookUp, LookDown); if (dt <= 0) return;
+            if (Seat != null) { At = Vector3.SmoothDamp(At, Seat.At, ref ease, .10f, Mathf.Infinity, dt); if (settle > 0) { settle -= dt; Yaw = Mathf.SmoothDampAngle(Yaw, Seat.Yaw, ref turnV, .17f, Mathf.Infinity, dt); Pitch = Mathf.SmoothDamp(Pitch, 0, ref nodV, .17f, Mathf.Infinity, dt); return; } float off = Mathf.DeltaAngle(Seat.Yaw, Yaw); if (Mathf.Abs(off) > SeatTurn) Yaw = WalkSpot.Turn(Mathf.MoveTowardsAngle(Yaw, Seat.Yaw + Mathf.Sign(off) * SeatTurn, dt * 420)); return; }
+            if (rising > 0) { rising -= dt; At = Vector3.Lerp(Out, from, Mathf.SmoothStep(0, 1, rising / Rising)); return; }   // 从位子上起来，直接挪到旁边的空地，不管挡不挡路
             var go = Vector2.ClampMagnitude(i.Move, 1); if (go.y < 0) go *= Backwards; var want = Quaternion.Euler(0, Yaw, 0) * new Vector3(go.x, 0, go.y) * (i.Run && go.y > .1f ? WalkMetrics.Run : WalkMetrics.Walk);
             speed = Vector3.SmoothDamp(speed, want, ref ease, WalkMetrics.Ease, Mathf.Infinity, dt); var to = map.Move(At, speed * dt, WalkMetrics.Radius, others);
             var real = (to - At) / dt; if (real.sqrMagnitude < speed.sqrMagnitude) speed = Vector3.Lerp(speed, real, .5f); At = to;   // 顶着墙时速度别一直攒着，一离开墙就窜出去

@@ -20,12 +20,12 @@ namespace Paws.Core
         /// <summary>这么久没有某人的消息，就当他不在大堂里。</summary>
         public const double WalkGone = 4;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 10;
+        public const int Version = 11;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;
 
-        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks }
+        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Act, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks, Twenty }
 
         sealed class Guest { public NetPipe Pipe; public int Id; public bool In, Seated; public double Since, NextPing; public long Token; public EndPoint Udp; }
 
@@ -53,7 +53,7 @@ namespace Paws.Core
         {
             Leave(); if (!Open()) { done?.Invoke(new RoomReply(RoomError.PortBusy)); return; }
             Room = new RoomState { Access = RoomAccess.Code, SeatCount = Math.Max(RoomState.MinPlayers, Math.Min(RoomState.MaxPlayers, seatCount)) }; FindDoors();
-            Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true }); Changed?.Invoke(); done?.Invoke(RoomReply.Fine);
+            NewGame(); Room.Players.Add(new SeatPlayer { Seat = 0, Name = name, AnimalId = animalId, Look = AnimalLook.Clean(look), IsLocal = true, IsHost = true }); Changed?.Invoke(); done?.Invoke(RoomReply.Fine);
         }
         bool Open()
         {
@@ -109,11 +109,11 @@ namespace Paws.Core
             CancelPending(); bool had = Room != null;
             if (host != null) { host.Send((int)M.Bye); host.Flush(); CloseHost(); }
             foreach (var g in guests) { g.Pipe.Send((int)M.Bye); g.Pipe.Flush(); g.Pipe.Close(); } guests.Clear(); here.Clear(); walks.Clear(); if (door != null) { door.Close(); door = null; } if (fast != null) { fast.Close(); fast = null; }
-            Room = null; Ended = false; later = null; if (had) Changed?.Invoke();
+            Room = null; Ended = false; later = null; Fold(); if (had) Changed?.Invoke();
         }
         void CloseHost() { host?.Close(); host = null; if (door == null && fast != null) { fast.Close(); fast = null; } fastOk = false; greeted = false; walks.Clear(); }
         /// <summary>客人：和房主断开了。</summary>
-        void Gone(string why) { if (joinDone != null) { GiveUp(RoomError.Unreachable); return; } CloseHost(); if (Room == null) return; Room = null; Changed?.Invoke(); Lost?.Invoke(why); }
+        void Gone(string why) { if (joinDone != null) { GiveUp(RoomError.Unreachable); return; } CloseHost(); Fold(); if (Room == null) return; Room = null; Changed?.Invoke(); Lost?.Invoke(why); }
 
         // ================= 房间里的操作 =================
         /// <summary>房主直接改；客人先按自己看到的检查一遍，再请房主改。</summary>
@@ -151,7 +151,7 @@ namespace Paws.Core
         public RoomReply ChangeProfile(string name, string animalId, AnimalLook look = null) => Do((r, me) => r.ChangeProfile(me, name, animalId, look), null, null, M.Profile, b => b.Text(name).Text(animalId).Look(look ?? Room.Me.Look));
         public RoomReply Kick(int seat)
         {
-            if (Room == null) return new RoomReply(RoomError.NotInRoom); var p = Room.At(seat); string name = p != null ? Room.DisplayName(p) : ""; bool counting = Room.Phase == RoomPhase.Countdown; var r = Room.Kick(Room.Me, seat); if (!r.Ok) return r;
+            if (Room == null) return new RoomReply(RoomError.NotInRoom); var p = Room.At(seat); string name = p != null ? Room.DisplayName(p) : ""; bool counting = Room.Phase == RoomPhase.Countdown; if (p != null && !p.IsLocal) game?.Leave(p.Peer); var r = Room.Kick(Room.Me, seat); if (!r.Ok) return r; Pocket(p);
             var g = guests.FirstOrDefault(x => x.Id == p.Peer); if (g != null) { g.In = false; walks.Remove(g.Id); g.Pipe.Send((int)M.Kicked); g.Pipe.Flush(); g.Pipe.Close(); guests.Remove(g); } Tell(/*zh*/"{0} 被请出去了", null, null, name); Stopped(counting); Share(); return r;
         }
         /// <summary>房主收了这一局，大家回大堂。客人自己先回来也行，等房主。</summary>
@@ -164,6 +164,7 @@ namespace Paws.Core
         // ================= 开局 =================
         void Begin()
         {
+            if (Room.Game == GameCatalog.Blackjack) { Room.StopCountdown(); game.SeatAll(Room.Players.Select(p => p.Peer)); Share(); return; } game.Close(); Deal21();   // 二十一点就在大堂里打：把大家请到吧凳上就行
             Room.CountdownLeft = 0; Room.Phase = RoomPhase.InGame; here.Clear(); foreach (var g in guests) g.Seated = false; var s = Room.ToSession(TableDeal.Below(int.MaxValue - 1) + 1, rng); Share();
             if (Room.Players.Count == 1) { Started?.Invoke(s); return; }   // 只有房主自己：和电脑玩，走不联机的那条路，不用等谁
             s.Deal = TableDeal.Shuffle(s.SeatCount); s.Wire = this; int looks = rng.Next(1, int.MaxValue);
@@ -201,6 +202,18 @@ namespace Paws.Core
             if (!IsHost) { if (walks.TryGetValue(myId, out var mine) && now - mine.Time < WalkStill) host?.Send((int)M.Walk, w.Clear().Spot(mine.At)); return; }
             var all = walks.Where(k => now - k.Value.Time < WalkGone).ToList(); foreach (var g in guests) if (g.In && all.Any(k => k.Key != g.Id)) { w.Clear().Byte(all.Count(k => k.Key != g.Id)); foreach (var k in all) if (k.Key != g.Id) w.Short(k.Key).Spot(k.Value.At); g.Pipe.Send((int)M.Walks, w); }
         }
+
+        // ================= 二十一点 =================
+        // 规则只在房主这里算。桌面一有变化就整份发给每位客人；扣着的牌只说有一张，不说是几
+        TwentyOne game; TwentyTable shown = new TwentyTable(); int sent; readonly Dictionary<string, (int Chips, int Debt)> pockets = new Dictionary<string, (int, int)>();
+        public TwentyTable Twenty => game != null ? game.Table : shown; public event Action Dealt;
+        void NewGame() { game = new TwentyOne(id => Room?.Players.FirstOrDefault(p => p.Peer == id)); game.Said += (zh, name) => Tell(zh, null, null, name); sent = 0; pockets.Clear(); }
+        void Fold() { bool had = Twenty.Phase != TwentyPhase.Idle; game = null; shown = new TwentyTable(); if (had) Dealt?.Invoke(); }
+        /// <summary>记住这个人还剩多少筹码，今晚再回来接着用。</summary>
+        void Pocket(SeatPlayer p) => pockets[p.Name] = (p.Chips, p.Debt);
+        public void Play(TwentyAct act, int n = 0) { if (Room?.Me == null) return; if (IsHost) { game.Do(Room.Me.Peer, act, n); Deal21(); } else host?.Send((int)M.Act, w.Clear().Byte((int)act).Int(n)); }
+        void Deal21() { if (game == null || sent == game.Changes) return; sent = game.Changes; foreach (var g in guests) if (g.In) Deal21(g); Dealt?.Invoke(); }
+        void Deal21(Guest g) { w.Clear(); game.Table.Write(w, Room.Players); g.Pipe.Send((int)M.Twenty, w); }
 
         // ================= 语音 =================
         public void SendVoice(byte[] packet, int length) { if (IsHost) Spread(packet, length, null); else if (host != null) { if (!(fastOk && Shoot(packet, length, null, myToken))) host.Send((int)M.Voice, w.Clear().Bytes(packet, 0, length)); } }
@@ -241,6 +254,7 @@ namespace Paws.Core
             if (host != null) { var h = host; h.Poll(FromHost); if (host == h) { if (h.Dead) Gone(Lang.T("和房主断开了")); else { if (NetPipe.Clock - h.Heard > SilentSeconds) Gone(Lang.T("房主那边很久没有回音")); else Beat(h, ref nextPing); } } }
             PollFast(); Poke();
             if (Room != null && Room.Phase == RoomPhase.Countdown && (Room.CountdownLeft -= dt) <= 0) { if (IsHost) Begin(); else Room.CountdownLeft = 0; }
+            if (Room != null && Room.Phase != RoomPhase.InGame) { if (IsHost) { game.Tick(dt); Deal21(); } else if (shown.Left > 0) shown.Left = Math.Max(0, shown.Left - dt); }
             SendWalks(); Flush();
         }
         void Beat(NetPipe p, ref double next) { if (NetPipe.Clock < next) return; next = NetPipe.Clock + PingEvery; p.Send((int)M.Ping, w.Clear().Int((int)(NetPipe.Clock * 1000))); }
@@ -258,7 +272,7 @@ namespace Paws.Core
         void Drop(Guest g, bool silent)
         {
             guests.Remove(g); g.Pipe.Close(); var p = PlayerOf(g); if (!g.In || p == null || Room == null) return; string name = Room.DisplayName(p); int seat = p.Seat; bool playing = Room.Phase == RoomPhase.InGame, counting = Room.Phase == RoomPhase.Countdown;
-            Room.Remove(p); here.Remove(seat); walks.Remove(g.Id); Tell(silent ? playing ? /*zh*/"{0} 很久没有回音，先离开了，电脑接着打" : /*zh*/"{0} 很久没有回音，先离开了" : playing ? /*zh*/"{0} 离开了，电脑接着打" : /*zh*/"{0} 离开了", null, null, name); if (playing) Left?.Invoke(seat); Stopped(counting); Share();
+            game.Leave(p.Peer); Pocket(p); Room.Remove(p); here.Remove(seat); walks.Remove(g.Id); Tell(silent ? playing ? /*zh*/"{0} 很久没有回音，先离开了，电脑接着打" : /*zh*/"{0} 很久没有回音，先离开了" : playing ? /*zh*/"{0} 离开了，电脑接着打" : /*zh*/"{0} 离开了", null, null, name); if (playing) Left?.Invoke(seat); Stopped(counting); Share();
         }
 
         /// <summary>有人进来或走了，正在数的就得重新叫。</summary>
@@ -271,7 +285,7 @@ namespace Paws.Core
             {
                 if (kind != (int)M.Hello || r.Int() != Magic) throw new WireException("不是我们的游戏"); if (r.Short() != Version) { Refuse(g, RoomError.VersionMismatch); return; } string name = r.Name(), animal = r.Animal(); var look = r.Look();
                 if (Room == null || Room.Phase == RoomPhase.InGame) { Refuse(g, RoomError.AlreadyStarted); return; } int seat = Room.FirstEmptySeat(); if (seat < 0) { Refuse(g, RoomError.Full); return; }
-                g.In = true; g.Token = (long)TableDeal.Below(int.MaxValue) << 32 | (uint)TableDeal.Below(int.MaxValue); g.Pipe.Send((int)M.Welcome, w.Clear().Short(g.Id).Long(g.Token)); var p = new SeatPlayer { Seat = seat, Name = name, AnimalId = animal, Look = look, Peer = g.Id }; bool counting = Room.Phase == RoomPhase.Countdown; Room.Players.Add(p); Room.StopCountdown(); Tell(/*zh*/"{0} 进来了", p, null, Room.DisplayName(p)); Stopped(counting); Share(); return;
+                g.In = true; g.Token = (long)TableDeal.Below(int.MaxValue) << 32 | (uint)TableDeal.Below(int.MaxValue); g.Pipe.Send((int)M.Welcome, w.Clear().Short(g.Id).Long(g.Token)); var p = new SeatPlayer { Seat = seat, Name = name, AnimalId = animal, Look = look, Peer = g.Id }; if (pockets.TryGetValue(name, out var left) && Room.Players.All(x => x.Name != name)) { pockets.Remove(name); p.Chips = left.Chips; p.Debt = left.Debt; } bool counting = Room.Phase == RoomPhase.Countdown; Room.Players.Add(p); Room.StopCountdown(); Tell(/*zh*/"{0} 进来了", p, null, Room.DisplayName(p)); Stopped(counting); Share(); Deal21(g); return;
             }
             var who = PlayerOf(g); if (who == null) return;
             if (kind >= (int)TableMsg.Hands) { if (g.Seated && kind <= (int)TableMsg.Pose) Got?.Invoke(who.Seat, (TableMsg)kind, r); return; }
@@ -280,6 +294,7 @@ namespace Paws.Core
                 case M.Call: string game = r.Text(), place = r.Text(); int chairs = r.Byte(); bool bots = r.Bool(); Apply(who, (x, p) => x.Call(p, game, place, chairs, bots), null, CallNote); break;
                 case M.Hold: Apply(who, (x, p) => x.Hold(p), null, HoldNote); break;
                 case M.Walk: Put(g.Id, r.Spot()); break;
+                case M.Act: var act = (TwentyAct)r.Pick((int)TwentyAct.NoInsure); int much = r.Int(); if (Room.Phase != RoomPhase.InGame) { this.game.Do(who.Peer, act, much); Deal21(); } break;
                 case M.Move: int seat = r.Byte(); Apply(who, (x, p) => x.Move(p, seat), null, MovedNote, (seat + 1).ToString()); break;
                 case M.Profile: string name = r.Name(), animal = r.Animal(); var look = r.Look(); Apply(who, (x, p) => x.ChangeProfile(p, name, animal, look), null, null); break;
                 case M.AtTable: if (Room.Phase == RoomPhase.InGame && !g.Seated) { g.Seated = true; here.Add(who.Seat); Arrived?.Invoke(who.Seat); } break;
@@ -305,11 +320,12 @@ namespace Paws.Core
                 case M.Note: string zh = r.Text(); var with = new string[r.Pick(4)]; for (int i = 0; i < with.Length; i++) with[i] = r.Text(); Hear(zh, with); break;
                 case M.Start: Begin(r); break;
                 case M.Closed: Ended = true; Got?.Invoke(-1, 0, null); break;
-                case M.Kicked: CloseHost(); Room = null; Changed?.Invoke(); Lost?.Invoke(Lang.T("房主把你请出去了")); break;
+                case M.Kicked: CloseHost(); Fold(); Room = null; Changed?.Invoke(); Lost?.Invoke(Lang.T("房主把你请出去了")); break;
                 case M.Bye: Gone(Lang.T("房主走了，这桌散了")); break;
                 case M.Ping: host.Send((int)M.Pong, w.Clear().Int(r.Int())); break;
                 case M.Pong: host.Measured(r.Int() / 1000.0); break;
                 case M.Voice: var b = r.Bytes(r.Left); Heard(null, b, b.Length); break;
+                case M.Twenty: shown = TwentyTable.Read(r, (id, chips, debt) => { var p = Room?.Players.FirstOrDefault(x => x.Peer == id); if (p != null) { p.Chips = chips; p.Debt = debt; } }); Dealt?.Invoke(); break;
                 case M.Walks: for (int i = r.Byte(); i > 0; i--) { int peer = r.Short(); var at = r.Spot(); if (peer != myId) Put(peer, at); } break;
             }
         }

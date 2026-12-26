@@ -19,6 +19,8 @@ namespace Paws.App
         const int HeadLayer = 8;
         /// <summary>眼睛在身子中线前面多少；走路时镜头上下晃多少（米），“减少晃动”时不晃。</summary>
         const float EyeOut = .07f, Bob = .011f;
+        /// <summary>坐在牌桌边时往前凑多少、抬高多少（米），视野放宽多少度：牌看得清，也看得到庄家的脸。</summary>
+        const float LeanIn = .02f, LeanUp = .09f, Wider = 8;
 
         public IHallView View { get; private set; }
         public FlowApp App { get; private set; }
@@ -26,9 +28,13 @@ namespace Paws.App
         public IWalker Body { get; private set; }
         public Camera Camera { get; private set; }
         public HallHud Hud { get; private set; }
+        /// <summary>二十一点：桌上演的，和屏幕上写的。</summary>
+        public TwentyDesk Desk { get; private set; } public TwentyHud Table { get; private set; }
         public VoiceTable Voice { get; private set; }
         /// <summary>面前能用的那一处。</summary>
         public HallSpot Spot { get; private set; }
+        /// <summary>按空格会坐到哪里。</summary>
+        public HallSeat Near { get; private set; }
         public IEnumerable<HallFolk> Folk => folk.Values.Where(f => f.Here);
         readonly Dictionary<int, HallFolk> folk = new Dictionary<int, HallFolk>(); readonly List<Vector3> others = new List<Vector3>(); string bodyKey = "", roll = "", lang; float clock; int skip; StepSounds steps; bool testing;
         RoomState Room => App.Rooms.Room;
@@ -47,19 +53,20 @@ namespace Paws.App
         {
             App = a; lang = Lang.Now; View = PawsFactories.Hall(transform); RenderSettings.ambientSkyColor = Paws.World.HallTone.Sky; RenderSettings.ambientEquatorColor = Paws.World.HallTone.Middle; RenderSettings.ambientGroundColor = Paws.World.HallTone.Ground;
             var g = new GameObject("Hall Camera") { tag = "MainCamera" }; g.transform.SetParent(transform, false); Camera = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Camera.nearClipPlane = .03f; Camera.farClipPlane = 40; Camera.clearFlags = CameraClearFlags.SolidColor; Camera.backgroundColor = Paws.World.WorldTuning.Ink; Camera.cullingMask &= ~(1 << HeadLayer);
-            Hud = new HallHud(Camera, transform); Me.Put(View.Spawn(Room?.Me != null ? Room.Me.Seat : 0)); GameSettings.Changed += Settings; Settings(); Sync(); Look();
+            Hud = new HallHud(Camera, transform); Desk = new TwentyDesk(View.Table21, id => Room?.Players.FirstOrDefault(p => p.Peer == id), BodyOf); Table = new TwentyHud(Hud, Camera, App.Rooms) { Leave = Rise }; Table.Clicked += Desk.Click; App.Rooms.Dealt += Redeal; dealt = true; Me.Put(View.Spawn(Room?.Me != null ? Room.Me.Seat : 0)); GameSettings.Changed += Settings; Settings(); Sync(); Look();
         }
-        void OnDestroy() { GameSettings.Changed -= Settings; if (App != null && !testing) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
-        void Settings() { if (Camera == null) { GameSettings.Changed -= Settings; return; } Camera.fieldOfView = GameSettings.Current.FieldOfView; if (lang == Lang.Now) return; lang = Lang.Now; View.Rewrite(); Hud.Write(); roll = ""; }
+        void OnDestroy() { GameSettings.Changed -= Settings; if (App != null) App.Rooms.Dealt -= Redeal; if (App != null && !testing) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
+        void Settings() { if (Camera == null) { GameSettings.Changed -= Settings; return; } Camera.fieldOfView = GameSettings.Current.FieldOfView; if (lang == Lang.Now) return; lang = Lang.Now; View.Rewrite(); Hud.Write(); roll = ""; dealt = true; }
 
         void Update()
         {
             if (App == null) return; var k = Keyboard.current; var m = Mouse.current; var i = new HallInput(); bool use = false, mine = App.Walking && App.AtHall;
-            if (mine && Application.isFocused && !testing && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; skip = 2; }   // 刚锁上那两帧，鼠标会报一大步，不算
+            if (mine && Me.AtTable) { if (Cursor.lockState != CursorLockMode.None && !testing) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }   // 坐在牌桌边要用鼠标点按钮
+            else if (mine && Application.isFocused && !testing && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; skip = 2; }   // 刚锁上那两帧，鼠标会报一大步，不算
             if (!mine) skip = 1; else if (skip > 0) skip--;
             else
             {
-                if (m != null) i.Look = m.delta.ReadValue(); if (k != null) { i.Move = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0)); i.Run = k.shiftKey.isPressed; use = k.eKey.wasPressedThisFrame; }
+                if (m != null && Me.AtTable) { var p = m.position.ReadValue(); i.Aim = new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1); } else if (m != null) i.Look = m.delta.ReadValue(); if (k != null) { i.Move = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0)); i.Run = k.shiftKey.isPressed; use = k.eKey.wasPressedThisFrame; i.Sit = k.spaceKey.wasPressedThisFrame; if (Me.AtTable) Typed(k); }
             }
             Step(i, use, Mathf.Min(Time.unscaledDeltaTime, .1f)); if (Voice != null) Voice.InputBlocked = !App.Walking;
         }
@@ -68,16 +75,42 @@ namespace Paws.App
         /// <summary>推进一帧。截图和测试直接调用。</summary>
         public void Step(HallInput i, bool use, float dt)
         {
-            clock += dt; if (Room?.Me == null) return; Sync(); others.Clear(); foreach (var f in folk.Values) if (f.Here) others.Add(f.At); Me.Step(i, View.Map, others, dt); App.Rooms.Walk(Me.Spot); Body.Step(Me.At, Me.Yaw, Me.Pitch, dt); steps.Step();
-            foreach (var f in folk.Values) { if (App.Rooms.Where(f.Peer, out var at, out double time)) f.Hear(at, time, clock); f.Step(transform, clock, dt); }
-            Spot = App.Walking || !App.AtHall ? HallReach.Pick(View.Spots, Me.At, Me.Forward) : null; Hud.Prompt(Spot, dt); if (use && Spot != null) App.Use(Spot.Do, Spot.Id);
+            clock += dt; if (Room?.Me == null) return; Sync(); others.Clear(); foreach (var f in folk.Values) if (f.Here && f.Seat == null) others.Add(f.At); Chairs(i, dt); Me.Step(i, View.Map, others, dt); App.Rooms.Walk(Me.Spot); Body.Seat = Me.Seat; Body.Step(Me.At, Me.Yaw, Me.Pitch, dt); steps.Step();
+            foreach (var f in folk.Values) { if (App.Rooms.Where(f.Peer, out var at, out double time)) f.Hear(at, time, clock); f.Step(transform, clock, dt, View.Seats); }
+            bool free = App.Walking || !App.AtHall; Spot = free && Me.Seat == null ? HallReach.Pick(View.Spots, Me.At, Me.Forward) : null; Near = free && Me.Seat == null ? HallReach.Sit(View.Seats, Me.At, Me.Forward, Taken) : null; Hud.Prompt(Spot, dt); Hud.Sit(free ? Near : null, free ? Me.Seat : null, dt); if (dealt) { dealt = false; Desk.Show(App.Rooms.Twenty, Room.Me.Peer); } Desk.Step(dt, Me.At); if (use && Spot != null) App.Use(Spot.Do, Spot.Id);
         }
+
+        // ---- 坐下 ----
+        /// <summary>请求坐下以后，房主多久没答应就算没坐成（秒）。</summary>
+        const float Patience = 1.5f;
+        float satFor, asked = -9, rose = -9; bool dealt; TwentyTable Game => App.Rooms.Twenty; void Redeal() => dealt = true;
+        IWalker BodyOf(int peer) => Room?.Me != null && peer == Room.Me.Peer ? Body : folk.TryGetValue(peer, out var f) ? f.Walker : null;
+        static bool At21(HallSeat s) => s != null && s.Game == GameCatalog.Blackjack;
+        /// <summary>这个位子有没有别人。二十一点的吧凳照房主那边的名单算：人走了、那手牌还没打完的也算占着。</summary>
+        public bool Taken(HallSeat s)
+        {
+            if (At21(s)) { int me = Room.Me.Peer; var c = Game.Seats[s.Chair]; if (!c.Empty && c.Peer != me) return true; foreach (var x in Game.Seats) if (x != c && x.Peer == me && x.Gone) return true; }
+            foreach (var f in folk.Values) if (f.Seat == s) return true; return false;
+        }
+        void Chairs(HallInput i, float dt)
+        {
+            int chair = Game.ChairOf(Room.Me.Peer);
+            if (chair >= 0 && clock - rose > Patience && !(At21(Me.Seat) && Me.Seat.Chair == chair)) { var to = View.Seats.First(s => At21(s) && s.Chair == chair); if ((to.At - Me.At).sqrMagnitude > 6) Me.Put(new Pose(to.At, Quaternion.Euler(0, to.Yaw, 0))); Me.Sit(to); satFor = 0; asked = clock; }   // 有人叫大家来玩，房主替我排好了位子
+            if (Me.Seat == null) { satFor = 0; if (i.Sit && Near != null) { Me.Sit(Near); if (At21(Near)) { asked = clock; rose = -9; App.Rooms.Play(TwentyAct.Sit, Near.Chair); } } return; }
+            satFor += dt; if (i.Sit || !Me.AtTable && satFor > .5f && i.Move.sqrMagnitude > .25f) { Rise(); return; }   // 平常的椅子，一走就起来；牌桌边只认空格，免得碰到键就下了桌
+            if (At21(Me.Seat)) { if (chair < 0 && clock - asked > Patience) { bool lost = Taken(Me.Seat); Me.Stand(); if (lost) App.Toast(Lang.T("这个位子有人了")); } return; }
+            foreach (var f in folk.Values) if (f.Seat == Me.Seat && f.Peer < Room.Me.Peer) { Me.Stand(); App.Toast(Lang.T("这个位子有人了")); return; }   // 两个人同时坐一处，后来的让开
+        }
+        /// <summary>站起来。在牌桌边就跟房主说一声，没打完的那手自动停牌。</summary>
+        public void Rise() { if (Me.Seat == null) return; if (At21(Me.Seat)) { rose = clock; App.Rooms.Play(TwentyAct.Rise); } Me.Stand(); }
+        static readonly (Key Key, char Say)[] typed = { (Key.Digit1, '1'), (Key.Digit2, '2'), (Key.Digit3, '3'), (Key.Digit4, '4'), (Key.Numpad1, '1'), (Key.Numpad2, '2'), (Key.Numpad3, '3'), (Key.Numpad4, '4'), (Key.C, 'C'), (Key.V, 'V'), (Key.E, 'E'), (Key.Q, 'Q') };
+        void Typed(Keyboard k) { foreach (var x in typed) if (k[x.Key].wasPressedThisFrame) { Table.Press(x.Say); return; } }
 
         /// <summary>对一遍名单：谁来了、谁走了、谁换了打扮。</summary>
         void Sync()
         {
             var r = Room; if (r?.Me == null) return; string key = HallFolk.KeyOf(r.Me); bool changed = false;
-            if (key != bodyKey) { bodyKey = key; if (Body != null) Kill(Body.Root.gameObject); Body = PawsFactories.Walkers.Create(r.Me.AnimalId, transform, r.Me.Look); Body.Put(Me.At, Me.Yaw); Body.HeadLayer(HeadLayer); steps = StepSounds.Create(Body, 0); changed = true; }
+            if (key != bodyKey) { bodyKey = key; if (Body != null) Kill(Body.Root.gameObject); Body = PawsFactories.Walkers.Create(r.Me.AnimalId, transform, r.Me.Look); Body.Seat = Me.Seat; Body.Put(Me.At, Me.Yaw); Body.HeadLayer(HeadLayer); steps = StepSounds.Create(Body, 0); changed = true; }
             foreach (int id in folk.Keys.ToList()) { var f = folk[id]; var p = r.Players.FirstOrDefault(x => x.Peer == id && !x.IsLocal); if (p != null && HallFolk.KeyOf(p) == f.Key && App.Rooms.Where(id, out _, out _)) { f.Player = p; continue; } f.Remove(); folk.Remove(id); Hud.Forget(id); changed = true; }
             foreach (var p in r.Players) if (!p.IsLocal && !folk.ContainsKey(p.Peer) && App.Rooms.Where(p.Peer, out var at, out double time)) { var f = folk[p.Peer] = new HallFolk(p); f.Hear(at, time, clock); }
             string now = string.Join(",", folk.Values.Where(f => f.Here).Select(f => f.Peer + ":" + f.Player.Seat + r.DisplayName(f.Player) + f.Key)) + "|" + r.Me.Seat + r.Me.Name; if (changed || now != roll) { roll = now; Talk(); }
@@ -96,8 +129,8 @@ namespace Paws.App
         /// <summary>把镜头放到眼睛上，再画镜子和名字。</summary>
         public void Look()
         {
-            if (Body == null) return; float bob = GameSettings.Current.ReduceShake ? 0 : Bob * Mathf.Clamp01(Body.Speed / WalkMetrics.Walk) * Mathf.Cos(Body.Steps * Mathf.PI * 4); Camera.transform.SetPositionAndRotation(Me.At + Vector3.up * (WalkMetrics.EyeHeight - bob) + Me.Forward * EyeOut, Quaternion.Euler(Me.Pitch, Me.Yaw, 0));
-            View.Reflect(Camera); Hud.Show(!App.AtHall || App.Page == null); var r = Room; if (r != null) foreach (var f in Folk) Hud.Name(f.Peer, r.DisplayName(f.Player), f.At + Vector3.up * WalkMetrics.EyeHeight);
+            if (Body == null) return; float lean = Me.AtTable ? Body.Sat : 0; Camera.fieldOfView = GameSettings.Current.FieldOfView + Wider * lean; float bob = GameSettings.Current.ReduceShake ? 0 : Bob * Mathf.Clamp01(Body.Speed / WalkMetrics.Walk) * Mathf.Cos(Body.Steps * Mathf.PI * 4); Camera.transform.SetPositionAndRotation(Me.At + Vector3.up * (WalkMetrics.EyeHeight - bob - Body.Lower + LeanUp * lean) + Me.Forward * EyeOut + (Me.Seat != null ? Me.Seat.Forward : Vector3.zero) * (LeanIn * lean), Quaternion.Euler(Me.Pitch, Me.Yaw, 0));
+            View.Reflect(Camera); Hud.Show(!App.AtHall || App.Page == null); App.ToastUp = Me.AtTable; if (Room?.Me != null) Table.Step(At21(Me.Seat), Desk, Folk.Select(x => x.At), Time.deltaTime); var r = Room; if (r != null) foreach (var f in Folk) Hud.Name(f.Peer, r.DisplayName(f.Player) + (At21(f.Seat) ? "　" + Chips.Say(f.Player.Chips) + (f.Player.Debt > 0 ? Lang.F("（欠 {0}）", Chips.Say(f.Player.Debt)) : "") : ""), f.At + Vector3.up * (WalkMetrics.EyeHeight - f.Walker.Lower));
         }
     }
 }
