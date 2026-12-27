@@ -34,7 +34,7 @@ namespace Paws.Flow
             for (int i = 0; i < PerPage && leaf * PerPage + i < all; i++)
             {
                 var g = GameCatalog.All[leaf * PerPage + i]; var b = Ui.Button(list, null, 0, i * step, 420, h, Look.Card, () => { game = g.Id; Side(); Refresh(); }, 30, "Game_" + g.Id); picks.Add((b, () => game == g.Id)); if (g.Id == game || First == null) First = b; float k = Mathf.Min(1, (h - 20) / 168), mid = h / 2;
-                Ui.Rect(b.Body, 10, 10, 122, h - 20, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 71 - 43 * k, mid - 44 * k, 86 * k, FlowStyle.Cream, 3); else { Ui.CardBack(b.Body, 71 - 41 * k, mid - 48 * k, 62 * k, 12); Ui.CardBack(b.Body, 71 - 17 * k, mid - 44 * k, 62 * k, -10); }
+                Ui.Rect(b.Body, 10, 10, 122, h - 20, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 71 - 43 * k, mid - 44 * k, 86 * k, FlowStyle.Cream, 3); else if (g.Rules?.Cards is CardSheet own && own.Samples.Length > 1) { PokerArt.Draw(b.Body, own.Samples[0], 71 - 46 * k, mid - 48 * k, 60 * k, 10, own); PokerArt.Draw(b.Body, own.Samples[1], 71 - 12 * k, mid - 42 * k, 60 * k, -10, own); } else { Ui.CardBack(b.Body, 71 - 41 * k, mid - 48 * k, 62 * k, 12); Ui.CardBack(b.Body, 71 - 17 * k, mid - 44 * k, 62 * k, -10); }
                 Ui.Label(b.Body, Lang.T(g.Name), 148, big ? 18 : h * .08f, 258, big ? 50 : 40, big ? 33 : 28, FlowStyle.Ink); string many = g.Ready ? Lang.F("{0}–{1} 人", g.Min, g.Max) : Lang.T("还在筹备"); var ink = g.Ready ? FlowStyle.Ink : FlowStyle.Brick; if (big) { Ui.Para(b.Body, Lang.T(g.Hint), 148, 70, 258, 62, 21, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, 136, 258, 36, 21, ink); } else { Ui.Label(b.Body, Lang.T(g.Hint), 148, h * .08f + 40, 262, 30, 19, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, h - 38, 258, 30, 18, ink); }
             }
             if (pages < 2) return; Ui.Button(list, "◀", 0, 578, 120, 50, Look.Night, () => Turn(-1), 24, "PagePrev").interactable = leaf > 0; Ui.Label(list, (leaf + 1) + " / " + pages, 130, 578, 160, 50, 23, FlowStyle.CreamDim, TextAnchor.MiddleCenter); Ui.Button(list, "▶", 300, 578, 120, 50, Look.Night, () => Turn(1), 24, "PageNext").interactable = leaf < pages - 1;
@@ -47,7 +47,7 @@ namespace Paws.Flow
             if (!g.Ready)
             {
                 Ui.Title(side, Lang.T(g.Name), 0, 60, 840, 110, 74, FlowStyle.Cream, TextAnchor.MiddleCenter, 7); Ui.Label(side, Lang.T(g.Hint), 0, 176, 840, 50, 28, FlowStyle.LampLight, TextAnchor.MiddleCenter);
-                Ui.CardBack(side, 290, 270, 116, 16); Ui.CardBack(side, 362, 258, 116, 0); Ui.CardBack(side, 434, 270, 116, -16); Ui.Para(side, Lang.T("桌子已经摆在大堂里了，规则还没做。\n定下来以后，就从这里开。"), 90, 480, 660, 100, 27, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
+                Ui.CardBack(side, 290, 270, 116, 16); Ui.CardBack(side, 362, 258, 116, 0); Ui.CardBack(side, 434, 270, 116, -16); Ui.Para(side, Lang.T("规则还没做好。\n做好以后，就在桌游大桌上开。"), 90, 480, 660, 100, 27, FlowStyle.Cream, TextAnchor.MiddleCenter); return;
             }
             if (g.Id == GameCatalog.Blackjack) { Twenty(); return; } if (g.Rules != null) { Plugged(g.Rules); return; }
             Ui.Title(side, Lang.T("在哪里打"), 0, 0, 500, 48, 31, FlowStyle.Cream, TextAnchor.MiddleLeft, 4); const float w = 160, gap = 11;
@@ -91,7 +91,7 @@ namespace Paws.Flow
         {
             var can = Room.CanCall(game, Seats, true); go.interactable = can.Ok; go.Label.text = people > 1 ? Lang.T("叫大家坐下") : Lang.T("去坐下"); go.Repaint(); note.text = Ui.Glue(Room.Phase == RoomPhase.InGame ? Lang.T("上一局还没收，等房主回来") : Room.Phase == RoomPhase.Countdown ? Lang.T("已经有人叫大家坐下了，马上入座。") : people > 1 ? Lang.T("数 5 秒，大家都坐到桌边。不想玩的人按空格就能起来。") : Lang.T("一个人也能和庄家打。也可以自己走到桌边按空格坐下。"));
         }
-        void Go() { bool cards = game == GameCatalog.Blackjack; if (!cards) Last.Seats = Seats; App.SaveSettings(); var r = App.Rooms.Call(game, Last.Place, Seats, cards || Last.Bots); if (r.Ok) App.Home(); else { App.Toast(r.Reason); Refresh(); } }
+        void Go() { bool cards = game == GameCatalog.Blackjack; int seats = Seats; if (!cards) Last.Seats = seats; App.SaveSettings(); /* 存的时候会改成 4 到 6，两三人桌要用存之前的数 */ var r = App.Rooms.Call(game, Last.Place, seats, cards || Last.Bots); if (r.Ok) App.Home(); else { App.Toast(r.Reason); Refresh(); } }
         public override void GoBack() { App.SaveSettings(); App.Home(); }
     }
 

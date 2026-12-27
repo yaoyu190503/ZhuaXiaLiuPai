@@ -114,7 +114,7 @@ namespace Paws.Core
             time = clock; at = mine; var p = Room?.Players.FirstOrDefault(x => x.Peer == peer); if (p == null) return false; if (p.IsLocal) return walking; int stool = Game.Table.ChairOf(peer); if (stool >= 0) { double g = (166 - 152 * stool / 5.0) * Math.PI / 180; at = new WalkSpot(0, 0, WalkSpot.Turn((float)(90 + Math.Atan2(-1.42 * Math.Cos(g), .14 - 1.2 * Math.Sin(g)) * 180 / Math.PI + 16 * Math.Sin(clock * .7 + peer))), 12, stool + 1); return true; } double a = clock * .9 + peer * 2; var c = Stroll[peer % Stroll.Length];
             at = new WalkSpot(c.X + (float)Math.Cos(a) * .55f, c.Z + (float)Math.Sin(a) * .55f, WalkSpot.Turn((float)(-a * 180 / Math.PI)), 0); return true;
         }
-        static readonly WalkSpot[] Stroll = { new WalkSpot(4.6f, -2.8f, 0), new WalkSpot(-.6f, -1.9f, 0), new WalkSpot(3.6f, -.6f, 0), new WalkSpot(-2.2f, 2.3f, 0), new WalkSpot(2.6f, 2.0f, 0), new WalkSpot(.2f, 3.8f, 0) };
+        static readonly WalkSpot[] Stroll = { new WalkSpot(4.6f, -2.8f, 0), new WalkSpot(-.6f, -1.9f, 0), new WalkSpot(3.6f, -.6f, 0), new WalkSpot(-1.4f, 2.6f, 0), new WalkSpot(2.6f, 2.0f, 0), new WalkSpot(.2f, 3.8f, 0) };
 
         // ---- 二十一点。虚拟玩家坐下以后自己会打：不到 15 点就要牌 ----
         TwentyOne game; int seen; float thinks; TwentyOne Game { get { if (game != null) return game; game = new TwentyOne(id => Room?.Players.FirstOrDefault(p => p.Peer == id), n => rng.Next(n)); game.Said += (zh, name) => Notice?.Invoke(Lang.F(zh, name)); return game; } }

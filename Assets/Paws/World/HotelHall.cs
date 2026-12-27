@@ -32,7 +32,7 @@ namespace Paws.World
         {
             // 地砖分成一块块，每块各自算灯光，灯多了也不会丢
             var floor = Prim.Node("Floor", r); var marble = Paint.Tiles("Hall", "#3A4C4E", "#8C8272", "#9A7A40", .45f, 34); for (int i = 0; i < 4; i++) for (int k = 0; k < 3; k++) Shapes.Put("Tiles", floor, Shapes.Sheet(4, 4, 2f), marble, new Vector3(-6 + i * 4, 0, -4 + k * 4), shadow: false);
-            var rugs = Prim.Node("Rugs", r); Runner(rugs, 0, -3.55f, 1.7f, 2.9f, 0); Runner(rugs, 0, 3.55f, 1.7f, 1.5f, 0); Runner(rugs, 3.75f, .6f, 1.5f, 2.7f, 90); Runner(rugs, -2.75f, .6f, 1.5f, .8f, 90); Runner(rugs, 0, 4.95f, 1.5f, 14.4f, 90, .0015f);
+            var rugs = Prim.Node("Rugs", r); Runner(rugs, 0, -3.55f, 1.7f, 2.9f, 0); Runner(rugs, 0, 3.55f, 1.7f, 1.5f, 0); Runner(rugs, 3.75f, .6f, 1.5f, 2.7f, 90); Runner(rugs, 0, 4.95f, 1.5f, 14.4f, 90, .0015f);
             Shapes.Put("Round", rugs, Shapes.Turned("HallRound", 72, false, true, new Vector3(2.35f, 0), new Vector3(2.35f, .007f)), Lit("#4A1E28", 0), new Vector3(0, .003f, .6f), shadow: false); foreach (float q in new[] { 2.24f, 2.12f }) Shapes.Put("Line", rugs, Shapes.Turned("HallRoundLine" + q, 72, false, false, new Vector3(q, 0), new Vector3(q, .0085f), new Vector3(q - (q > 2.2f ? .05f : .015f), .0085f), new Vector3(q - (q > 2.2f ? .05f : .015f), 0)), Lit("#A07A3A", 0), new Vector3(0, .003f, .6f), shadow: false);
             Shapes.Weld("HallRugs", rugs);
 
@@ -86,7 +86,7 @@ namespace Paws.World
             var face = Prim.Node("Face", b, new Vector3(0, .69f, .035f), Quaternion.Euler(-5.5f, 0, 0)); Box("Frame", face, 0, 0, 0, .96f, 1.06f, .035f, gold, .015f); Box("Slate", face, 0, .035f, .010f, .89f, .99f, .035f, Lit("#1E2A2A", .12f), .008f);
             v.Sign(face, new Vector3(0, .90f, .030f), .78f, .125f, Gilt, () => Lang.T(/*zh*/"今晚玩什么？")); Box("Rule", face, 0, .805f, .029f, .62f, .006f, .003f, gold, .001f); int n = 0;
             float step = Mathf.Min(.195f, .60f / GameCatalog.All.Count), tall = step / .195f; foreach (var g in GameCatalog.All) { float y = .69f - n++ * step; v.Sign(face, new Vector3(0, y, .030f), .80f, .100f * tall, g.Ready ? Pale : PawsMat.Hex("#9FB0A6"), () => Lang.T(g.Name)); v.Sign(face, new Vector3(0, y - .080f * tall, .030f), .80f, .056f * tall, g.Ready ? PawsMat.Hex("#D9A860") : PawsMat.Hex("#7F9088"), () => g.Ready ? Lang.T(g.Hint) : Lang.T(/*zh*/"还在筹备"), false); }
-            v.Solid(b, 0, -.10f, .98f, .62f); v.Spot(HallDo.Game, GameCatalog.Paws, b, new Vector3(-.3f, 0, .2f), new Vector3(.3f, 0, .2f), 1.5f); PendantLamp.Spot("Lamp", t, new Vector3(.75f, 3.7f, -3.5f), new Vector3(.95f, -2.5f, 1.25f), 24, 46, 5.5f, 9f, PawsMat.Hex("#FFE6BE")); Shapes.Weld("HallMiddle", t);
+            v.Solid(b, 0, -.10f, .98f, .62f); v.Spot(HallDo.Game, "", b, new Vector3(-.3f, 0, .2f), new Vector3(.3f, 0, .2f), 1.5f); PendantLamp.Spot("Lamp", t, new Vector3(.75f, 3.7f, -3.5f), new Vector3(.95f, -2.5f, 1.25f), 24, 46, 5.5f, 9f, PawsMat.Hex("#FFE6BE")); Shapes.Weld("HallMiddle", t);
         }
         /// <summary>两层的大吊灯，挂着一串串水晶。</summary>
         static void Grand(Transform p, Vector3 at)

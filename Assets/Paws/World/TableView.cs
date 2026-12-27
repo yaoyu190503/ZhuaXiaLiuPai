@@ -19,19 +19,14 @@ namespace Paws.World
         public void SetNamePlate(int seat, string text) { foreach (var t in plates[seat]) Label.Write(t, text ?? ""); }
 
         PlaceStyle look; bool plain;
-        /// <summary>小游戏用的：没有桌铃、浅缝、掌印和烟灰缸，中间一大块空毡布。</summary>
+        /// <summary>小游戏用的：在哪里打都是同一种桌游桌，没有桌铃、浅缝、掌印和烟灰缸，中间一大块空毡布。</summary>
         public static ITableView CreatePlain(Transform parent, int count, string place = "") => Create(parent, count, place, true);
         public static ITableView Create(Transform parent, int count, string place = "") => Create(parent, count, place, false);
         static ITableView Create(Transform parent, int count, string place, bool plain)
         {
-            var v = new TableView { Root = Prim.Node("Table", parent), look = PlaceStyle.Of(place), plain = plain }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root, v.look.Ceiling); v.look.Shell(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
+            var v = new TableView { Root = Prim.Node("Table", parent), look = plain ? PlaceStyle.Club(place) : PlaceStyle.Of(place), plain = plain }; v.BuildTable(); v.BuildCentre(); PendantLamp.Build(v.Root, v.look.Ceiling); v.look.Shell(v.Root); v.Root.gameObject.AddComponent<PendantLamp.ByQuality>(); v.SetSeatCount(count); return v;
         }
 
-        /// <summary>只有桌椅，没有灯和外面的房间。摆在大堂里当样子用。</summary>
-        internal static Transform Bare(Transform parent, Vector3 at, float yaw, int count, string place)
-        {
-            var v = new TableView { Root = Prim.Node("Table", parent, at, Quaternion.Euler(0, yaw, 0)), look = PlaceStyle.Of(place) }; v.BuildTable(); v.BuildCentre(); v.SetSeatCount(count); foreach (var s in v.seats) { var plate = s.Find("NamePlate"); if (plate != null) Object.DestroyImmediate(plate.gameObject); } return v.Root;
-        }
         /// <summary>单独一把椅子，坐的人朝 +Z。</summary>
         internal static void Chair(Transform seat, string place, Color cushion) => new TableView { look = PlaceStyle.Of(place) }.BuildChair(seat, cushion);
 

@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Lastbell.View", "rootNamespace": "Paws.Games.Lastbell", "references": ["Paws.Games.Lastbell","Paws.Core","Paws.Shared","Paws.World","Paws.Flow","Paws.Party","Paws.Hands","Unity.InputSystem","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

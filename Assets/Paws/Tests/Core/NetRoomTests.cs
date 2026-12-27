@@ -89,7 +89,7 @@ namespace Paws.Tests.Core
         [Test] public void Twenty_CalledTogether_ThenCardsElsewhere()
         {
             var h = Host(6); var a = Friend(h, "一一"); TableSession got = null; h.Started += s => got = s; Assert.IsTrue(a.Call(GameCatalog.Blackjack, "hotel", 6, true).Ok); Assert.IsTrue(Until(() => a.Twenty.ChairOf(a.Room.Me.Peer) >= 0 && a.Twenty.ChairOf(0) >= 0 && a.Room.Phase == RoomPhase.Lobby, 8)); Assert.IsNull(got); Assert.AreEqual(3, Friend(h, "二二").Room.Players.Count);
-            h.Play(TwentyAct.Ready); a.Play(TwentyAct.Ready); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Deal, 6)); Assert.IsTrue(h.Room.Players.Count(p => p.Chips < Chips.Start) == 2); Call(h, 4); Assert.IsTrue(Until(() => got != null, 8)); Assert.IsTrue(h.Room.Players.All(p => p.Worth == Chips.Start || h.Twenty.Played > 0)); Assert.AreEqual(TwentyPhase.Idle, h.Twenty.Phase); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Idle));
+            h.Play(TwentyAct.Ready); a.Play(TwentyAct.Ready); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Deal, 6)); Assert.IsTrue(h.Room.Players.Count(p => p.Chips < Chips.Start) == 2); int paid = 0; Call(h, 4); Assert.IsTrue(Until(() => { paid = Math.Max(paid, h.Twenty.Played); return got != null; }, 8)); if (paid == 0) Assert.IsTrue(h.Room.Players.All(p => p.Worth == Chips.Start), "没打完的注要原样退回"); else TestContext.WriteLine("数秒的时候庄家正好是黑杰克，这手已经付过了"); Assert.AreEqual(TwentyPhase.Idle, h.Twenty.Phase); Assert.IsTrue(Until(() => a.Twenty.Phase == TwentyPhase.Idle));
         }
         /// <summary>接进来的小游戏：三台电脑看到的桌面和筹码一样，别人的牌发过来就是扣着的；客人按的由房主算；走了一位照样打完；收桌一起回大堂，输赢留着。</summary>
         [Test] public void Party_SameTableEverywhere_BackToTheHall()

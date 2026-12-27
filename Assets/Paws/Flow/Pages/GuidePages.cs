@@ -70,13 +70,13 @@ namespace Paws.Flow
         }
     }
 
-    /// <summary>页面上画一张扑克牌。图和大堂桌上用的是同一张。</summary>
+    /// <summary>页面上画一张牌。图和桌上用的是同一张，不说是哪副就是扑克牌。</summary>
     public static class PokerArt
     {
-        public static RectTransform Draw(Transform on, int card, float x, float y, float w, float tilt)
+        public static RectTransform Draw(Transform on, int card, float x, float y, float w, float tilt, CardSheet sheet = null)
         {
-            float h = w * 740 / 510; var o = Ui.Rect(on, x, y, w, h, FlowStyle.Cream, 3, 8, "Poker"); o.Shadow = new Color(.04f, .03f, .06f, .6f); var i = Ui.Box(o.transform, "Face", 3, 3, w - 6, h - 6).gameObject.AddComponent<UnityEngine.UI.RawImage>(); i.texture = Resources.Load<Texture2D>("Paws/Cards/Poker"); i.raycastTarget = false;
-            i.uvRect = new Rect((Poker.Rank(card) + .012f) / 13f, (3 - Poker.Suit(card) + .012f) / 4f, .976f / 13f, .976f / 4f); o.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt); return o.rectTransform;
+            float h = w * 740 / 510; var o = Ui.Rect(on, x, y, w, h, FlowStyle.Cream, 3, 8, "Poker"); o.Shadow = new Color(.04f, .03f, .06f, .6f); var i = Ui.Box(o.transform, "Face", 3, 3, w - 6, h - 6).gameObject.AddComponent<UnityEngine.UI.RawImage>(); sheet ??= CardSheet.Standard; i.texture = Resources.Load<Texture2D>(sheet.Picture); i.raycastTarget = false;
+            var c = sheet.Corner(sheet.Cell(card)); i.uvRect = new Rect(c.U + .012f / sheet.Columns, c.V + .012f / sheet.Rows, .976f / sheet.Columns, .976f / sheet.Rows); o.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt); return o.rectTransform;
         }
     }
 }

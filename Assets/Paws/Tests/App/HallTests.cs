@@ -52,17 +52,19 @@ namespace Paws.Tests.App
             {
                 var mid = (s.A + s.B) * .5f; int n = Open().Count(c => { var p = At(c); var d = mid - p; return d.magnitude < 2.5f && HallReach.Pick(v.Spots, p, d) == s; }); Assert.Greater(n, 25, s.Do + " " + s.Id + " 站得到的地方只有 " + n + " 格");
             }
-            foreach (HallDo d in Enum.GetValues(typeof(HallDo))) Assert.IsTrue(v.Spots.Any(s => s.Do == d), d.ToString()); foreach (var g in GameCatalog.All) Assert.IsTrue(v.Spots.Any(s => s.Id == g.Id), g.Id); foreach (var p in PlaceCatalog.All) Assert.IsTrue(v.Spots.Any(s => s.Id == p.Id), p.Id); Assert.IsNull(HallReach.Pick(v.Spots, new Vector3(3.6f, 0, .6f), Vector3.forward));
+            foreach (HallDo d in Enum.GetValues(typeof(HallDo))) Assert.IsTrue(v.Spots.Any(s => s.Do == d), d.ToString()); Assert.AreEqual(2, v.Spots.Where(s => s.Do == HallDo.Game).Select(s => s.Id).Distinct().Count(), "大堂里只有两张桌：二十一点，和别的游戏都在上面开的大桌"); Assert.IsTrue(v.Spots.Any(s => s.Id == GameCatalog.Blackjack)); Assert.GreaterOrEqual(v.Spots.Count(s => s.Do == HallDo.Game && s.Id == ""), 3, "大桌两条、黑板一条"); foreach (var p in PlaceCatalog.All) Assert.IsTrue(v.Spots.Any(s => s.Id == p.Id), p.Id); Assert.IsNull(HallReach.Pick(v.Spots, new Vector3(3.6f, 0, .6f), Vector3.forward));
         }
-        /// <summary>接进来很多小游戏：大堂里最多立四块牌子，每块都走得到、按 E 就是它，也不挡别处的路。</summary>
-        [Test] public void ManyPluggedGames_SignsCanBeReached()
+        /// <summary>接进来再多小游戏，大堂也还是那两张桌：路不会少，大桌上最多摊开八份牌，没有自己的牌的摊扑克牌。</summary>
+        [Test] public void ManyPluggedGames_AllShareTheBigTable()
         {
-            int before = Open().Count; using (new ExtraGames(5))
+            int before = Open().Count, spots = Place().Spots.Count; using (new ExtraGames(9))
             {
                 PawsBootstrap.Register(); var v = PawsFactories.Hall(null); try
                 {
-                    var cells = Flood(v); Assert.Greater(cells.Count, before - 4 * 50, "牌子把路堵了（一块牌子自己占 44 格左右）"); for (int i = 0; i < 6; i++) Assert.Greater(v.Map.Room(v.Spawn(i).position), R + .05f); var signs = v.Spots.Where(s => s.Do == HallDo.Game && PartyGames.Find(s.Id) != null).ToList(); Assert.AreEqual(4, signs.Count); Assert.AreEqual(4, signs.Select(s => s.Id).Distinct().Count());
-                    foreach (var s in v.Spots) { var mid = (s.A + s.B) * .5f; int n = cells.Count(c => { var p = At(c); var d = mid - p; return d.magnitude < 2.5f && HallReach.Pick(v.Spots, p, d) == s; }); Assert.Greater(n, 25, s.Do + " " + s.Id + " 站得到的地方只有 " + n + " 格"); }
+                    Assert.AreEqual(before, Flood(v).Count, "多了游戏，路却变了"); Assert.AreEqual(spots, v.Spots.Count); var spread = v.Root.Find("Spread"); Assert.AreEqual(8, spread.childCount); var on = GameCatalog.All.Where(g => g.Id != GameCatalog.Blackjack).Take(8).ToList(); for (int i = 0; i < 8; i++)
+                    {
+                        Assert.AreEqual("Game_" + on[i].Id, spread.GetChild(i).name); var cards = spread.GetChild(i).GetComponentsInChildren<MeshRenderer>(); Assert.GreaterOrEqual(cards.Length, 3); foreach (var c in cards) { var p = c.transform.position; Assert.That(p.y, Is.InRange(SeatMetrics.TableTop, SeatMetrics.TableTop + .02f), "要平放在桌面上"); Assert.Less(new Vector2(p.x + 4.3f, p.z - 1.2f).magnitude, 1.12f, "不能搭到桌边外面"); }
+                    }
                 }
                 finally { Object.DestroyImmediate(v.Root.gameObject); }
             }
@@ -150,7 +152,7 @@ namespace Paws.Tests.App
         /// <summary>每个位子站起来都有地方站，走得到大门口；编号从 1 接着排，前六个是二十一点的吧凳。</summary>
         [Test] public void EverySeat_HasRoomToGetUp()
         {
-            var v = Place(); Assert.AreEqual(8 + 4 + 7 + Felt21.Chairs, v.Seats.Count); for (int i = 0; i < v.Seats.Count; i++)
+            var v = Place(); Assert.AreEqual(8 + 8 + Felt21.Chairs, v.Seats.Count); for (int i = 0; i < v.Seats.Count; i++)
             {
                 var s = v.Seats[i]; Assert.AreEqual(i + 1, s.No); Assert.AreEqual(i < WalkSpot.Stools, s.Game == GameCatalog.Blackjack); if (s.Game != "") Assert.AreEqual(i, s.Chair); Assert.GreaterOrEqual(v.Map.Room(s.Out), R - .001f, i + " 站起来会陷进家具"); Assert.Less((s.Out - s.At).magnitude, 1.4f, i.ToString());
                 Assert.IsTrue(Open().Any(c => (At(c) - s.Out).magnitude < .16f), $"{i} 站起来走不出去：坐 {s.At}，站 {s.Out}，最近的走道 {Open().Select(At).OrderBy(p => (p - s.Out).sqrMagnitude).First()}"); Assert.AreSame(s, HallReach.Sit(v.Seats, s.Out, s.At - s.Out), i + " 站在旁边看着它，按空格应该坐它");

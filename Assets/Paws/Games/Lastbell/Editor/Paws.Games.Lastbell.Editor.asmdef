@@ -1,0 +1,5 @@
+{
+    "name": "Paws.Games.Lastbell.Editor",
+    "references": ["Paws.Core","Paws.Shared","Paws.App","Paws.App.Shots","Paws.Party","Paws.Games.Lastbell","Paws.Games.Lastbell.View","UnityEngine.UI"],
+    "includePlatforms": ["Editor"]
+}

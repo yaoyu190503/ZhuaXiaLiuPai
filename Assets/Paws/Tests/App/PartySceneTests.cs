@@ -95,6 +95,18 @@ namespace Paws.Tests.App
         {
             Open("sample", 3); app.Rooms.CloseParty(); Until(() => !app.AtParty, 3); app.AttachHall(); app.Use(HallDo.Game, "sample"); Assert.IsTrue(app.Page is GamePage); foreach (string n in new[] { "Game_sample", "Place_train", "Seats2", "Seats6", "Bots", "Go" }) Assert.IsTrue(app.PageLayer.GetComponentsInChildren<PawsButton>().Any(b => b.name == n), n); Click("Place_train"); Click("Seats5"); Click("Go"); Assert.AreEqual("sample", app.Rooms.Room.Game); Assert.AreEqual("train", app.Rooms.Room.Place); Assert.AreEqual(5, app.Rooms.Room.Chairs);
         }
+        /// <summary>两三个人的桌也开得成：存设置时座位最少是 4，开桌要用刚才挑的那个数。</summary>
+        [Test] public void GamePage_SmallTablesStaySmall()
+        {
+            Open("sample", 3, 0); app.Rooms.CloseParty(); Until(() => !app.AtParty, 3); app.AttachHall(); foreach (int n in new[] { 2, 3 }) { app.Use(HallDo.Game, "sample"); if (!app.PageLayer.GetComponentsInChildren<PawsButton>().First(b => b.name == "Seats" + n).interactable) continue; Click("Seats" + n); Click("Go"); Assert.AreEqual(n, app.Rooms.Room.Chairs); app.Rooms.Hold(); Run(.1f); }
+        }
+        /// <summary>每个小游戏的牌：有自己一副的，手里、桌上都用那一副；桌椅在哪里打都一样。</summary>
+        [Test] public void EveryGame_OwnCards_AndTheSameTable([ValueSource(nameof(Ids))] string id)
+        {
+            var sheet = PartyGames.Find(id).Cards ?? CardSheet.Standard; Assert.IsNotNull(Resources.Load<Texture2D>(sheet.Picture), sheet.Picture); foreach (int c in sheet.Samples) Assert.That(sheet.Cell(c), Is.InRange(0, sheet.Columns * sheet.Rows - 1)); Assert.Less(sheet.Back, sheet.Columns * sheet.Rows);
+            var a = PokerLook.Make(sheet.Samples[0], null, sheet); var b = PokerLook.Make(Poker.Hidden, null, sheet); try { Assert.AreEqual(2, a.GetComponent<MeshRenderer>().sharedMaterials.Length); Assert.AreSame(Resources.Load<Texture2D>(sheet.Picture), a.GetComponent<MeshRenderer>().sharedMaterials[0].GetTexture("_BaseMap")); var both = b.GetComponent<MeshRenderer>().sharedMaterials; Assert.AreSame(both[0], both[1], "扣着的牌两面都是牌背"); Assert.AreNotSame(a.GetComponent<MeshFilter>().sharedMesh, b.GetComponent<MeshFilter>().sharedMesh); } finally { UnityEngine.Object.DestroyImmediate(a.gameObject); UnityEngine.Object.DestroyImmediate(b.gameObject); }
+            var tables = new List<string>(); foreach (var p in PlaceCatalog.All) { var root = new GameObject("Place"); try { var t = PawsFactories.PlainTable(root.transform, 4, p.Id); tables.Add(string.Join("|", t.Root.Find("RoundTable").GetComponentsInChildren<MeshFilter>().Select(f => f.sharedMesh.GetInstanceID() + ":" + f.GetComponent<MeshRenderer>().sharedMaterial.GetInstanceID()))); } finally { UnityEngine.Object.DestroyImmediate(root); } } Assert.AreEqual(1, tables.Distinct().Count(), "接进来的小游戏都用同一张桌子"); Assert.IsNotEmpty(tables[0]);
+        }
         /// <summary>游戏多到一页放不下：翻着看，每个都挑得到；从牌子过来的，直接翻到它那一页。</summary>
         [Test] public void GamePage_TurnsPages()
         {
@@ -104,7 +116,7 @@ namespace Paws.Tests.App
                 {
                     Canvas.ForceUpdateCanvases(); var here = app.PageLayer.GetComponentsInChildren<PawsButton>().Where(b => b.name.StartsWith("Game_")).ToList(); Assert.That(here.Count, Is.InRange(1, 5)); foreach (var b in here) { b.onClick.Invoke(); Assert.IsTrue(b.Chosen, b.name); seen.Add(b.name.Substring(5)); } Assert.IsFalse(B("PagePrev").interactable != page > 0); if (!B("PageNext").interactable) break; Click("PageNext");
                 }
-                CollectionAssert.AreEqual(GameCatalog.All.Select(g => g.Id), seen); Assert.AreEqual(9, seen.Count); app.Escape(); app.Use(HallDo.Game, "zz4"); Assert.IsTrue(B("Game_zz4").Chosen, "从牌子过来，翻到它那一页"); app.Escape();
+                CollectionAssert.AreEqual(GameCatalog.All.Select(g => g.Id), seen); Assert.AreEqual(3 + PartyGames.All.Count(g => g.Id != GameCatalog.Holdem), seen.Count); Assert.Greater(seen.Count, 8); app.Escape(); app.Use(HallDo.Game, "zz4"); Assert.IsTrue(B("Game_zz4").Chosen, "从牌子过来，翻到它那一页"); app.Escape();
             }
         }
     }

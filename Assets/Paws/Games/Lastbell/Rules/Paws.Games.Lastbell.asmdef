@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Lastbell", "rootNamespace": "Paws.Games.Lastbell", "references": ["Paws.Core"], "includePlatforms": [], "noEngineReferences": true, "autoReferenced": true }

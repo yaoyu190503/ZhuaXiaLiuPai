@@ -167,6 +167,7 @@ namespace Paws.Tests.Flow
         [Test] public void Hall_EverySpotOpens_AndComesBack()
         {
             Hall(); foreach (var g in GameCatalog.All) { app.Use(HallDo.Game, g.Id); At<GamePage>(); Assert.IsTrue(B("Game_" + g.Id).Chosen, g.Id); Assert.AreEqual(g.Ready, app.Reachable().Any(b => b.name == "Go"), "没做好的不能开"); app.Escape(); InHall(); }
+            app.Use(HallDo.Game, ""); At<GamePage>(); Assert.IsTrue(B("Game_" + GameCatalog.All[0].Id).Chosen, "大桌和黑板：先停在第一个"); app.Escape(); InHall();
             foreach (var p in PlaceCatalog.All) { app.Use(HallDo.Place, p.Id); At<GamePage>(); Assert.IsTrue(B("Place_" + p.Id).Chosen); app.Escape(); InHall(); }
             app.Use(HallDo.Desk, ""); At<DeskPage>(); Click("Games"); At<GamePage>(); app.Escape(); InHall(); foreach (var d in new[] { HallDo.Shop, HallDo.Chips }) { app.Use(d, ""); Assert.IsTrue(app.DialogOpen); Assert.IsFalse(app.Walking); Click("Btn_知道了"); InHall(); }
             app.Escape(); At<HallMenuPage>(); foreach (string b in new[] { "Games", "Desk", "Guide", "Btn_设置" }) { Click(b); Assert.IsNotInstanceOf<HallMenuPage>(app.Page); app.Escape(); if (app.Page == null) app.Escape(); At<HallMenuPage>(); } Click("Stay"); InHall();

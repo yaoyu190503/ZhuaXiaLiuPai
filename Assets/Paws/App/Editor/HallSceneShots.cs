@@ -26,9 +26,9 @@ namespace Paws.App.Editor
 
         [PawsShot("hallui_a_enter")] static Camera A() => Make(3, new Vector3(0, 0, -4.7f), 0);
         [PawsShot("hallui_a_alone")] static Camera A2() => Make(0, new Vector3(-.95f, 0, -4.35f), 8);
-        [PawsShot("hallui_b_table")] static Camera B() => Make(2, new Vector3(-2.75f, 0, -2.5f), -72, 14);
+        [PawsShot("hallui_b_big")] static Camera B() => Make(2, new Vector3(-3.0f, 0, -.75f), -32, 16);
         [PawsShot("hallui_b_gate")] static Camera B2() => Make(0, new Vector3(-1.85f, 0, 4.75f), 0);
-        [PawsShot("hallui_b_holdem")] static Camera B3() => Make(4, new Vector3(-3.9f, 0, .55f), -88, 12);
+        [PawsShot("hallui_b_lounge")] static Camera B3() => Make(4, new Vector3(-2.2f, 0, -3.0f), -48, 6);
         [PawsShot("hallui_b_shop")] static Camera B4() => Make(0, new Vector3(5.2f, 0, 2.75f), 90);
         [PawsShot("hallui_c_mirror")] static Camera C() => Make(0, new Vector3(-3.95f, 0, -4.2f), 180, 3);
         [PawsShot("hallui_c_mirror_panda")] static Camera C2() => Make(1, new Vector3(-3.8f, 0, -4.5f), 184, 8, "panda");

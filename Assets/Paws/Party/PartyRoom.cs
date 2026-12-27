@@ -22,20 +22,22 @@ namespace Paws.Party
         /// <summary>桌上的牌和筹码；字牌；底下的按钮条；一块 1600×900 的画布，想另外画什么可以放在这里。</summary>
         public PartyProps On { get; } public PartyTags Tags { get; } public PartyBar Bar { get; } public RectTransform Screen { get; }
         public ISeatCamera Eyes { get; } public IReadOnlyList<ICharacterRig> Rigs => rigs; public PartyBody Body(int peer) => bodies[peer];
+        /// <summary>这个小游戏自己的那副牌，null 是扑克牌。自己另外摆牌时交给 PokerLook.Make 和 Show。</summary>
+        protected CardSheet Cards { get; }
         /// <summary>现在的局面。</summary>
         protected PartyState Now { get; private set; }
         protected SeatPlayer Me => Setup.Me;
 
         protected PartyRoom(PartySetup s)
         {
-            Setup = s; int seats = s.Session.SeatCount; Table = PawsFactories.PlainTable(s.Parent, seats, s.Session.Place); foreach (var p in s.People)
+            Setup = s; int seats = s.Session.SeatCount; Cards = PartyGames.Find(s.Session.Game)?.Cards; Table = PawsFactories.PlainTable(s.Parent, seats, s.Session.Place); foreach (var p in s.People)
             {
-                var rig = PawsFactories.Characters.Create(p.AnimalId, Table.SeatRoot(p.Seat), p.Seat, p.Look); bool me = p == s.Me; rigs.Add(rig); rig.SetFirstPerson(me); Table.SetNamePlate(p.Seat, p.Name); if (me) Eyes = PawsFactories.SeatCamera(rig); bodies[p.Peer] = new PartyBody(rig, me, p.Seat, seats);
+                var rig = PawsFactories.Characters.Create(p.AnimalId, Table.SeatRoot(p.Seat), p.Seat, p.Look); bool me = p == s.Me; rigs.Add(rig); rig.SetFirstPerson(me); Table.SetNamePlate(p.Seat, p.Name); if (me) Eyes = PawsFactories.SeatCamera(rig); bodies[p.Peer] = new PartyBody(rig, me, p.Seat, seats, Cards);
             }
             var g = new GameObject("PartyScreen", typeof(RectTransform)); g.transform.SetParent(s.Parent, false); var c = g.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = Eyes.Camera; c.planeDistance = Mathf.Max(Eyes.Camera.nearClipPlane * 1.6f, .06f); c.sortingOrder = 10; g.AddComponent<GraphicRaycaster>();
             var k = g.AddComponent<CanvasScaler>(); k.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; k.referenceResolution = new Vector2(FlowStyle.W, FlowStyle.H); k.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; Screen = (RectTransform)g.transform;
             speaker = g.AddComponent<AudioSource>(); speaker.playOnAwake = false; speaker.spatialBlend = 0; foreach (var x in new[] { (PartySound.CardSlide, "CardSlide"), (PartySound.CardDown, "CardDown"), (PartySound.Chip, "ChipDown"), (PartySound.ChipsSlide, "ChipSlide"), (PartySound.Win, "ChipWin"), (PartySound.YourTurn, "TurnDing") }) clips[x.Item1] = Resources.Load<AudioClip>("Paws/" + x.Item2);
-            On = new PartyProps(Table.Root, Play); Tags = new PartyTags(Screen, Eyes.Camera); Bar = new PartyBar(Screen, (act, n) => Setup.Do(act, n));
+            On = new PartyProps(Table.Root, Play, Cards); Tags = new PartyTags(Screen, Eyes.Camera); Bar = new PartyBar(Screen, (act, n) => Setup.Do(act, n));
         }
 
         // ================= 小游戏写这个 =================

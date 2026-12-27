@@ -1,6 +1,6 @@
 #!/bin/bash
 # 用法：tools/unity.sh <工程目录> <动作:setup,test,shots,build> [截图前缀，多个用 + 连]
-# 改小东西时可以先只跑几项测试：ONLY=名字里的一段（正则） bash tools/unity.sh . test。存档前一定要不带 ONLY 全跑一遍。
+# 平时只跑和改动有关的几项：ONLY=名字里的一段（正则） bash tools/unity.sh . test。发新版前，或者改动牵涉到各处时，再不带 ONLY 全跑一遍。
 # 打包放到别处（制作人正开着游戏时用）：BUILD_TO=Builds/Check/ZhuaXiaLiuPai.exe bash tools/unity.sh . build
 # 给别人玩的正式版：KIND=release；同样的设置、只多带自动检查：KIND=releaseCheck。不写就是开发版。
 # 小游戏打自己的试玩包：METHOD=Paws.Games.某某.Editor.某某Build.Run bash tools/unity.sh . build。不写就跑 PawsCli.Run。

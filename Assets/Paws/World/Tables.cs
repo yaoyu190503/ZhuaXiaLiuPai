@@ -120,6 +120,19 @@ namespace Paws.World
             float wave = r + .020f * Mathf.Sin(a * 12); return wave < .545f ? luck < .18f ? 0 : 3 : wave < .605f ? 4 : wave < .672f ? 5 : 6;
         }
 
+        // ── 桌游桌：大堂那张大桌和每个小游戏的桌子都是它，只差大小。夜蓝绒面，胡桃木宽边，两道金线，绕着桌子一圈爪印 ──
+        /// <summary>r 是桌子半径，rim 是木边多宽。</summary>
+        public static void Club(Transform t, float r, float rim)
+        {
+            Material felt = Lit(PlaceStyle.ClubFelt, .03f), wood = Lit(PlaceStyle.ClubWood, .42f), gold = Lit("#C0953F", .58f), print = Lit("#3D5890", .03f); string n = $"Club{r:F2}"; float k = r / R, inner = r - rim;
+            Flat(n + "Felt", t, inner + .002f, felt, 1); Shapes.Put("Edge", t, Shapes.Turned(n + "Edge", 96, false, false, new Vector3(r - .035f, 0), new Vector3(r - .006f, .002f, .008f), new Vector3(r, .018f, .010f), new Vector3(r, H - .010f, .008f), new Vector3(r - .010f, H + .0005f, .006f), new Vector3(inner, H + .0005f), new Vector3(inner, H - .004f)), wood, new Vector3(0, Top - H, 0));
+            Turn(n + "Under", t, 64, wood, Top - H, new Vector3(.05f, 0), new Vector3(r - .02f, 0), new Vector3(r - .02f, .004f)); Line(t, inner - .002f, .0044f, gold); Line(t, inner - .013f, .0020f, gold); Turn(n + "Band", t, 96, gold, Top - H, new Vector3(r - .001f, .021f), new Vector3(r + .0012f, .022f), new Vector3(r + .0012f, .029f), new Vector3(r - .001f, .030f));
+            float walk = r > 1 ? inner - .085f : .428f; int steps = Mathf.RoundToInt(walk * Mathf.PI * 2 / .19f); for (int i = 0; i < steps; i++) { float a = i * Mathf.PI * 2 / steps, w = walk + (i % 2 == 0 ? .020f : -.020f); HallCorners.Paw(t, new Vector3(Mathf.Sin(a) * w, Top + .0002f, Mathf.Cos(a) * w), Quaternion.Euler(0, a * Mathf.Rad2Deg - 90, 0), .024f, print); }   // 两行脚印，顺时针绕着桌子走
+            // 一根车出来的柱子，四只脚
+            Turn(n + "Post", t, 40, wood, 0, new Vector3(.070f * k, .10f), new Vector3(.092f * k, .13f, .02f), new Vector3(.092f * k, .27f, .03f), new Vector3(.055f * k, .36f, .05f), new Vector3(.072f * k, .52f, .05f), new Vector3(.058f * k, .60f, .02f), new Vector3(.20f * k, Top - H)); foreach (var q in new[] { new Vector2(.115f, .092f), new Vector2(.270f, .094f), new Vector2(.590f, .066f) }) Turn(n + "Collar" + q.x, t, 40, gold, q.x, new Vector3(q.y * k - .012f, 0), new Vector3(q.y * k, .003f, .004f), new Vector3(q.y * k, .013f, .004f), new Vector3(q.y * k - .012f, .016f));
+            Around(t, 4, 45, p => { Leg(n + "Foot", p, wood, q => Mathf.Lerp(.040f, .024f, q) * Mathf.Lerp(1, k, .5f), 12, 20, new Vector2(.06f * k, .215f), new Vector2(.17f * k, .225f), new Vector2(.29f * k, .150f), new Vector2(.40f * k, .055f), new Vector2(.47f * k, .040f)); Ball(p, new Vector3(0, .028f, .475f * k), new Vector3(.034f, .028f, .040f), gold); });
+        }
+
         // ── 老酒店：墨绿大理石镶金线，边上一圈金珠子，四条腿踩着狮爪 ──
         public static void Hotel(Transform t)
         {

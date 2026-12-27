@@ -9,7 +9,7 @@ using T = Paws.World.WorldTuning;
 
 namespace Paws.World
 {
-    /// <summary>大堂四边能去的地方：北墙四扇门、西边牌厅的三张桌子、东边的道具商店和筹码柜台。</summary>
+    /// <summary>大堂四边能去的地方：北墙四扇门、西边牌厅的两张桌子（二十一点、桌游大桌）、东边的道具商店和筹码柜台。</summary>
     static class HallCorners
     {
         static Material Gold => HotelHall.Gold; static Material Dark => HotelHall.Dark;
@@ -62,24 +62,39 @@ namespace Paws.World
             Shapes.Put("Crest", t, Shapes.Turned("GateCrest", 40, false, true, new Vector3(.42f, 0), new Vector3(.42f, .05f, .02f), new Vector3(.36f, .07f, .01f), new Vector3(.34f, .06f)), gold, new Vector3(0, 2.92f, .06f), Quaternion.Euler(90, 0, 0), false).localScale = new Vector3(1.5f, 1, 1); HotelHall.SignBoard(v, t, 0, 2.44f, .14f, 1.86f, .36f, name); HotelHall.Glow(t, new Vector3(0, 2.1f, .95f), 3.4f, 1.9f, "#FFC98C");
         }
 
-        // ── 牌厅 ──
+        // ── 牌厅：一张二十一点，一张桌游大桌。别的游戏都从大桌上开 ──
+        static readonly Vector3 Big = new Vector3(-4.3f, 0, 1.2f); const float BigR = 1.25f; const int BigSeats = 8;
         static void Lounge(HallView v, Transform t)
         {
-            var mat = Paint.Carpet("Lounge", "#26463E", "#3D6A58", "#A07A3A"); foreach (var q in new[] { new Vector4(-4.15f, -2.05f, 3.3f, 3.3f), new Vector4(-5.75f, 1.95f, 3.5f, 2.9f) }) { Shapes.Put("Carpet", t, Shapes.Sheet(q.z, q.w, 1.2f), mat, new Vector3(q.x, .004f, q.y), shadow: false); foreach (int s in new[] { -1, 1 }) { Box("Edge", t, q.x + s * q.z / 2, 0, q.y, .06f, .008f, q.w + .06f, Gold, .003f); Box("Edge", t, q.x, 0, q.y + s * q.w / 2, q.z + .06f, .008f, .06f, Gold, .003f); } }
-            // 爪下留牌：就是老酒店那张桌子，摆好了四把椅子和一副牌
-            var paws = Prim.Node("Paws", t, new Vector3(-4.15f, 0, -2.05f), Quaternion.Euler(0, 45, 0)); TableView.Bare(paws, Vector3.zero, 0, 4, PlaceCatalog.Hotel); for (int i = 0; i < 4; i++) { var p = M.Seat(i, 4); AtTable(v.Seat(paws, p.position + p.forward * .01f, p.rotation.eulerAngles.y, .42f), M.EdgeZ + .06f, M.TableTop); } Lamp(t, new Vector3(-4.15f, 1.98f, -2.05f), 1.15f, 5.2f); v.Map.Round(-4.15f, -2.05f, 1.02f); Round(v, GameCatalog.Paws, new Vector3(-4.15f, 0, -2.05f), 1.02f, 1.2f); Stand(v, t, new Vector3(-2.98f, 0, -.72f), 128, GameCatalog.Paws);
-            Holdem(v, Prim.Node("Holdem", t, new Vector3(-5.75f, 0, 1.95f))); Lamp(t, new Vector3(-6.25f, 1.98f, 1.95f), 1.0f, 3.6f); Lamp(t, new Vector3(-5.25f, 1.98f, 1.95f), 1.0f, 3.6f); Stand(v, t, new Vector3(-3.78f, 0, 1.02f), 118, GameCatalog.Holdem);
-            v.Blackjack = Prim.Node("Blackjack", v.Root, TwentyOne, Quaternion.Euler(0, 90, 0)); Blackjack(v, Prim.Node("Furniture", v.Blackjack)); Lamp(t, new Vector3(-6.62f, 2.05f, -3.35f), 1.2f, 3.7f); Stand(v, t, new Vector3(-5.50f, 0, -5.16f), 42, GameCatalog.Blackjack);
-            Shapes.Weld("HallLounge", t); Guests(v);
+            var mat = Paint.Carpet("Lounge", "#26463E", "#3D6A58", "#A07A3A"); foreach (var q in new[] { new Vector4(-6.15f, -3.35f, 2.5f, 3.5f), new Vector4(Big.x, Big.z, 4.24f, 4.24f) }) { Shapes.Put("Carpet", t, Shapes.Sheet(q.z, q.w, 1.2f), mat, new Vector3(q.x, .004f, q.y), shadow: false); foreach (int s in new[] { -1, 1 }) { Box("Edge", t, q.x + s * q.z / 2, 0, q.y, .06f, .008f, q.w + .06f, Gold, .003f); Box("Edge", t, q.x, 0, q.y + s * q.w / 2, q.z + .06f, .008f, .06f, Gold, .003f); } }
+            var big = Prim.Node("Big", t, Big); Tables.Club(big, BigR, .085f); for (int i = 0; i < BigSeats; i++) { float a = 360f / BigSeats * (i + .5f); var s = Prim.Node("Seat", big, Quaternion.Euler(0, a, 0) * Vector3.back * (BigR + .29f), Quaternion.Euler(0, a, 0)); TableView.Chair(s, PlaceCatalog.Hotel, PawsMat.Hex(PlaceStyle.ClubSeat)); AtTable(v.Seat(s, Vector3.zero, 0, .42f), .35f, M.TableTop); }
+            Treasure(big); Lamp(t, Big + Vector3.up * 2.05f, 1.55f, 4.4f); v.Map.Round(Big.x, Big.z, BigR + .22f); Round(v, "", Big, BigR + .22f, 1.2f); Stand(v, t, new Vector3(-2.62f, 0, -1.12f), 138, () => Lang.T(/*zh*/"桌游大桌"), () => Lang.T(/*zh*/"按 E 挑个游戏"));
+            var one = GameCatalog.Find(GameCatalog.Blackjack); v.Blackjack = Prim.Node("Blackjack", v.Root, TwentyOne, Quaternion.Euler(0, 90, 0)); Blackjack(v, Prim.Node("Furniture", v.Blackjack)); Lamp(t, new Vector3(-6.62f, 2.05f, -3.35f), 1.2f, 3.7f); Stand(v, t, new Vector3(-5.50f, 0, -5.16f), 42, () => Lang.T(one.Name), () => Lang.F(/*zh*/"{0}–{1} 人", one.Min, one.Max));
+            Shapes.Weld("HallLounge", t); Spread(v);
         }
-        /// <summary>接进来的小游戏，大堂里没有摆着自己桌子的，各立一块牌子，走过去按 E 就能开。最多四块，再多的按 G 挑。</summary>
-        static void Guests(HallView v)
+        /// <summary>大桌正中间：一只矮木托，码着一堆筹码，谁赢归谁的样子。</summary>
+        static void Treasure(Transform t)
         {
-            var t = Prim.Node("Guests", v.Root); int n = 0; foreach (var g in GameCatalog.All.Where(g => g.Id != GameCatalog.Paws && g.Id != GameCatalog.Holdem && g.Id != GameCatalog.Blackjack).Take(signs.Length)) { var at = signs[n++]; Stand(v, t, new Vector3(at.x, 0, at.y), at.z, g.Id); var c = new Vector3(at.x, 0, at.y); v.Places.Add(new HallSpot { Do = HallDo.Game, Id = g.Id, A = c, B = c, Reach = 1.35f }); }
-            if (n > 0) Shapes.Weld("HallGuests" + n, t);
+            Shapes.Put("Tray", t, Shapes.Turned("BigTray", 56, false, true, new Vector3(.235f, 0), new Vector3(.245f, .004f, .004f), new Vector3(.245f, .020f, .006f), new Vector3(.225f, .022f, .003f), new Vector3(.220f, .012f)), Lit(PlaceStyle.ClubWood, .42f), Vector3.up * M.TableTop, shadow: false); Shapes.Put("TrayGold", t, Shapes.Turned("BigTrayGold", 56, false, false, new Vector3(.2445f, .009f), new Vector3(.2465f, .010f), new Vector3(.2465f, .014f), new Vector3(.2445f, .015f)), Gold, Vector3.up * M.TableTop, shadow: false);
+            string[] c = { "#A83A32", "#2B4F8A", "#2E6B4A", "#E9DFC8", "#C99A46" }; int n = 0; foreach (var (ring, many) in new[] { (0f, 1), (.062f, 6), (.124f, 12), (.182f, 18) }) for (int i = 0; i < many; i++, n++) { float a = (i + ring * 5) * Mathf.PI * 2 / many; Chip(t, new Vector3(Mathf.Sin(a) * ring, M.TableTop + .012f, Mathf.Cos(a) * ring), Mathf.Max(2, 15 - (int)(ring * 62) + n * 7 % 4), c[n * 3 % 5]); }
         }
-        /// <summary>牌子立在哪里：x、z、朝哪边。都在商店前面那片空地上。</summary>
-        static readonly Vector3[] signs = { new Vector3(3.75f, -1.45f, -128), new Vector3(5.00f, -1.45f, -128), new Vector3(3.75f, -2.85f, -128), new Vector3(5.00f, -2.85f, -128) };
+        /// <summary>能在大桌上开的游戏，每个占一角，摊开几张它自己的牌：走近一看就知道这里能玩什么。</summary>
+        static void Spread(HallView v)
+        {
+            var t = Prim.Node("Spread", v.Root, Big + Vector3.up * (M.TableTop + .0006f)); var on = GameCatalog.All.Where(g => g.Id != GameCatalog.Blackjack).Take(BigSeats).ToList(); for (int i = 0; i < on.Count; i++)
+            {
+                var p = Prim.Node("Game_" + on[i].Id, t, Vector3.zero, Quaternion.Euler(0, 360f / on.Count * i + 158, 0)); const float Out = .60f; p.localScale = Vector3.one * 1.4f; bool paws = on[i].Id == GameCatalog.Paws; var sheet = on[i].Rules?.Cards ?? CardSheet.Standard; int many = paws ? show.Length : sheet.Samples.Length; for (int k = 0; k < many; k++)
+                {   // 牌顶朝桌子中间，坐在这一边的人看是正的
+                    float s = k - (many - 1) * .5f; var at = new Vector3(s * .082f, k * .0012f, -Out - Mathf.Abs(s) * .012f); var turn = Quaternion.Euler(0, s * 9, 0); if (paws) Face(p, at, turn, show[k]); else { var c = PokerLook.Make(sheet.Samples[k], p, sheet); c.localPosition = at; c.localRotation = turn; }
+                }
+            }
+        }
+        static readonly CardFace[] show = { new CardFace(CardKind.Normal, 1, 'A'), new CardFace(CardKind.Bell, 3, 'A'), new CardFace(CardKind.Stick, 4, 'A'), new CardFace(CardKind.Draw, 2, 'A') };
+        /// <summary>爪下留牌的牌，牌面朝上，放大到和扑克牌一样大。</summary>
+        static void Face(Transform t, Vector3 at, Quaternion turn, CardFace face)
+        {
+            Shapes.Put("Card", t, Shapes.Block(Felt21.CardW, .0009f, Felt21.CardH, .007f, .0003f), Lit("#EFE4CC", .15f), at, turn, false); Shapes.Put("CardFace", t, Shapes.Sheet(Felt21.CardW - .003f, Felt21.CardH - .003f, 0), PawsMat.Textured(CardArt.Front(face)), at + Vector3.up * .0010f, turn, false);
+        }
         static void Lamp(Transform t, Vector3 at, float size, float power) { PendantLamp.Shade("Pendant", t, at, size, 1.35f, HotelHall.Top); PendantLamp.Spot("Lamp", t, at + Vector3.up * .16f, Vector3.down, 62, 128, 4.2f, power, new Color(1f, .93f, .80f)); }
         /// <summary>圆桌四面都能走近：两条十字的边就够了。</summary>
         static void Round(HallView v, string game, Vector3 c, float r, float reach) { foreach (var d in new[] { Vector3.right, Vector3.forward }) v.Places.Add(new HallSpot { Do = HallDo.Game, Id = game, A = c - d * r * .7f, B = c + d * r * .7f, Reach = reach + r * .3f }); }
@@ -91,30 +106,21 @@ namespace Paws.World
         {
             var q = Quaternion.Euler(0, 90, 0); for (int i = 0; i < Felt21.Chairs; i++) { var p = Felt21.Stool(i); var s = v.Seat(v.Root, TwentyOne + q * p.position, 90 + p.rotation.eulerAngles.y, .555f); s.Game = GameCatalog.Blackjack; s.Chair = i; s.Lean = 4; s.Knee = .20f; s.Foot = .155f; s.RestZ = .335f; s.RestY = Felt21.Rail; }
         }
-        /// <summary>桌边立着的小牌子：游戏名，下面一行人数或者“筹备中”。</summary>
-        static void Stand(HallView v, Transform t, Vector3 at, float yaw, string game)
+        /// <summary>桌边立着的小牌子：上面一行大字，下面一行小字。</summary>
+        static void Stand(HallView v, Transform t, Vector3 at, float yaw, Func<string> title, Func<string> under)
         {
-            var g = GameCatalog.Find(game); var p = Prim.Node("Stand", t, at, Quaternion.Euler(0, yaw, 0)); Material gold = Gold; Shapes.Put("Foot", p, Shapes.Turned("StandFoot", 32, true, true, new Vector3(.15f, 0), new Vector3(.16f, 0, .008f), new Vector3(.15f, .025f, .01f), new Vector3(.02f, .045f, .01f)), gold); Rod("Pole", p, new Vector3(0, .03f, 0), new Vector3(0, 1.12f, 0), .012f, gold); var f = Prim.Node("Face", p, new Vector3(0, 1.10f, .01f), Quaternion.Euler(-16, 0, 0));
-            Box("Edge", f, 0, 0, 0, .62f, .34f, .025f, gold, .012f); Box("Face", f, 0, .015f, .006f, .585f, .31f, .025f, Lit(g.Ready ? "#7A2430" : "#24312F", .2f), .008f); v.Sign(f, new Vector3(0, .215f, .021f), .53f, .115f, HotelHall.Pale, () => Lang.T(g.Name)); v.Sign(f, new Vector3(0, .085f, .021f), .53f, .068f, HotelHall.Gilt, () => g.Ready ? Lang.F(/*zh*/"{0}–{1} 人", g.Min, g.Max) : Lang.T(/*zh*/"还在筹备"), false); v.Map.Round(at.x, at.z, .10f);
+            var p = Prim.Node("Stand", t, at, Quaternion.Euler(0, yaw, 0)); Material gold = Gold; Shapes.Put("Foot", p, Shapes.Turned("StandFoot", 32, true, true, new Vector3(.15f, 0), new Vector3(.16f, 0, .008f), new Vector3(.15f, .025f, .01f), new Vector3(.02f, .045f, .01f)), gold); Rod("Pole", p, new Vector3(0, .03f, 0), new Vector3(0, 1.12f, 0), .012f, gold); var f = Prim.Node("Face", p, new Vector3(0, 1.10f, .01f), Quaternion.Euler(-16, 0, 0));
+            Box("Edge", f, 0, 0, 0, .62f, .34f, .025f, gold, .012f); Box("Face", f, 0, .015f, .006f, .585f, .31f, .025f, Lit("#7A2430", .2f), .008f); v.Sign(f, new Vector3(0, .215f, .021f), .53f, .115f, HotelHall.Pale, title); v.Sign(f, new Vector3(0, .085f, .021f), .53f, .068f, HotelHall.Gilt, under, false); v.Map.Round(at.x, at.z, .10f);
         }
         /// <summary>一摞筹码，一摞只用一个网格。</summary>
         static void Chip(Transform t, Vector3 at, int n, string hex)
         {
             Shapes.Put("Chips", t, Shapes.Turned("Chips" + n, 14, false, true, Pile(n, .0215f, .0060f)), Lit(hex, .25f), at, shadow: false); Shapes.Put("Inlay", t, Shapes.Turned("ChipInlay", 14, false, true, new Vector3(.0135f, 0), new Vector3(.0130f, .0004f)), Lit("#E9DFC8", .2f), at + Vector3.up * (n * .0060f), shadow: false);
         }
-        static void Card(Transform t, Vector3 at, float yaw, string art = null)
+        /// <summary>扣着的一张爪下留牌的牌。</summary>
+        static void Card(Transform t, Vector3 at, float yaw)
         {
             Shapes.Put("Card", t, Shapes.Block(M.CardWidth, .0012f, M.CardHeight, .006f, .0004f), Lit("#EFE4CC", .15f), at, Quaternion.Euler(0, yaw, 0), false); Shapes.Put("CardBack", t, Shapes.Sheet(M.CardWidth - .004f, M.CardHeight - .004f, 0), PawsMat.Textured(CardArt.Back()), at + Vector3.up * .0014f, Quaternion.Euler(0, yaw, 0), false);
-        }
-        static void Holdem(HallView v, Transform t)
-        {   // 长圆桌：绿呢面、皮扶手、金线
-            const float W = 2.15f, D = 1.12f; Material leather = Lit("#3A2028", .3f), felt = Lit("#2F6650", .03f), gold = Gold, wood = Lit("#3E2520", .35f); Shapes.Put("Body", t, Shapes.Cached("HoldemBody", () => Shapes.Loft(Shapes.RoundRect(W, D, .555f, 16, 6), Shapes.Side(new Vector3(.40f, .56f), new Vector3(.545f, .60f, .04f), new Vector3(.545f, .70f)), true, false)), wood);
-            Shapes.Put("Rail", t, Shapes.Cached("HoldemRail", () => Shapes.Loft(Shapes.RoundRect(W, D, .555f, 16, 6), Shapes.Side(new Vector3(.535f, .69f), new Vector3(.575f, .70f, .03f), new Vector3(.575f, .765f, .035f), new Vector3(.470f, .765f, .03f), new Vector3(.462f, .735f)), false, false)), leather); Shapes.Put("Felt", t, Shapes.Cached("HoldemFelt", () => Shapes.Loft(Shapes.RoundRect(W, D, .555f, 16, 6), Shapes.Side(new Vector3(.470f, .74f), new Vector3(.469f, .742f)), false, true)), felt);
-            foreach (float q in new[] { .36f, .345f }) Shapes.Put("Line", t, Shapes.Cached("HoldemLine" + q, () => Shapes.Loft(Shapes.RoundRect(W, D, .555f, 16, 6), Shapes.Side(new Vector3(q, .741f), new Vector3(q, .7435f), new Vector3(q - (q > .35f ? .006f : .002f), .7435f), new Vector3(q - (q > .35f ? .006f : .002f), .741f)), false, false)), gold, shadow: false);
-            foreach (int s in new[] { -1, 1 }) { Box("Leg", t, s * .62f, .05f, 0, .22f, .55f, .46f, wood, .04f, true); Box("Foot", t, s * .62f, 0, 0, .30f, .07f, .66f, wood, .03f); Box("FootGold", t, s * .62f, .07f, 0, .235f, .02f, .475f, gold, .04f); }
-            for (int i = 0; i < 5; i++) Card(t, new Vector3((i - 2) * (M.CardWidth + .014f), .7425f, .02f), 0); string[] c = { "#A83A32", "#2B4F8A", "#2E6B4A", "#2A2430", "#C99A46" }; for (int i = 0; i < 5; i++) Chip(t, new Vector3(-.16f + i * .052f + .01f * (i % 2), .7425f, -.17f + .03f * (i % 2)), 4 + i * 3 % 7, c[i]); foreach (var q in new[] { new Vector3(-.70f, 0, .22f), new Vector3(.68f, 0, -.24f), new Vector3(.40f, 0, .30f) }) { for (int i = 0; i < 3; i++) Chip(t, q + new Vector3(i * .048f, .7425f, i % 2 * .02f), 6 + i * 2, c[(i + (int)(q.x * 10) + 9) % 5]); Card(t, q + new Vector3(-.07f, .7425f, 0), 12); Card(t, q + new Vector3(-.10f, .7438f, 0), -6); }
-            var seats = new[] { new Vector3(-.62f, 0, -.98f), new Vector3(.08f, 0, -1.0f), new Vector3(.72f, 0, -.95f), new Vector3(-.55f, 0, .98f), new Vector3(.20f, 0, 1.0f), new Vector3(1.44f, 0, .05f), new Vector3(-1.44f, 0, -.05f) }; for (int i = 0; i < seats.Length; i++) { var s = Prim.Node("Seat", t, seats[i], Quaternion.LookRotation(-new Vector3(Mathf.Abs(seats[i].x) > 1.2f ? seats[i].x : 0, 0, Mathf.Abs(seats[i].x) > 1.2f ? 0 : seats[i].z))); TableView.Chair(s, PlaceCatalog.Hotel, PawsMat.Hex("#2F5A4C")); AtTable(v.Seat(s, Vector3.zero, 0, .42f), .33f, .765f); }
-            v.Solid(t, 0, 0, 2.95f, 2.15f); foreach (int s in new[] { -1, 1 }) v.Spot(HallDo.Game, GameCatalog.Holdem, t, new Vector3(-1.2f, 0, s * .75f), new Vector3(1.2f, 0, s * .75f), 1.25f); v.Spot(HallDo.Game, GameCatalog.Holdem, t, new Vector3(1.1f, 0, -.7f), new Vector3(1.1f, 0, .7f), 1.25f);
         }
         static void Blackjack(HallView v, Transform t)
         {   // 半月桌：弯的一边坐客人（朝 +Z），直的一边站庄家。尺寸都在 Felt21 里
@@ -136,7 +142,7 @@ namespace Paws.World
             v.Solid(t, 0, -.02f, 2.24f, .60f); v.Solid(t, 0, .45f, 1.75f, .60f); v.Solid(t, 0, .70f, 1.05f, .42f); v.Solid(t, 0, -.62f, 1.3f, .55f); v.Spot(HallDo.Game, GameCatalog.Blackjack, t, new Vector3(-1.0f, 0, 1.05f), new Vector3(1.0f, 0, 1.05f), 1.2f);
         }
         /// <summary>贴在桌面上的爪印和圆角框，都只有薄薄一层。</summary>
-        static void Paw(Transform t, Vector3 at, Quaternion q, float r, Material m)
+        internal static void Paw(Transform t, Vector3 at, Quaternion q, float r, Material m)
         {
             Transform D(Vector3 o, float s, float k) { var d = Shapes.Put("Pad", t, Shapes.Turned("FeltDot", 20, false, true, new Vector3(1, 0), new Vector3(1, .0008f)), m, at + q * (o * r), q, false); d.localScale = new Vector3(s * r, 1, s * r * k); return d; } D(new Vector3(0, 0, .30f), .50f, .82f); for (int i = 0; i < 4; i++) { float a = (i - 1.5f) * 34 * Mathf.Deg2Rad; D(new Vector3(Mathf.Sin(a) * .86f, 0, .30f - Mathf.Cos(a) * .86f), .215f, 1.2f); }
         }

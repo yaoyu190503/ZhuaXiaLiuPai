@@ -26,7 +26,7 @@ namespace Paws.Party
         public int Moving { get { int n = leaving.Count; foreach (var x in things.Values) if (clock < x.From + x.Time) n++; return n; } }
         public int Cards { get { int n = 0; foreach (var x in things.Values) if (x.IsCard) n++; return n; } } public int Piles => things.Count - Cards;
 
-        internal PartyProps(Transform table, Action<PartySound> sound) { root = Prim.Node("Props", table, new Vector3(0, SeatMetrics.TableTop + .0034f, 0)); this.sound = sound; }
+        readonly CardSheet sheet; internal PartyProps(Transform table, Action<PartySound> sound, CardSheet cards = null) { sheet = cards; root = Prim.Node("Props", table, new Vector3(0, SeatMetrics.TableTop + .0034f, 0)); this.sound = sound; }
         internal void Begin(bool calm) { this.calm = calm; wait = 0; slid = clinked = false; ChipsTo = null; foreach (var x in things.Values) x.Kept = false; }
         internal void End()
         {
@@ -41,9 +41,9 @@ namespace Paws.Party
         {
             var q = Quaternion.Euler(0, yaw, 0); if (!things.TryGetValue(id, out var x))
             {
-                x = things[id] = new Thing { IsCard = true, Value = card, T = PokerLook.Make(card, root) }; x.P = calm ? at : Deck; x.Q = q; x.Roll = calm || card == Poker.Hidden ? 0 : 180; x.Sa = x.Sb = size; Go(x, at, q, 0, calm ? 0 : Fly, Lift, Stagger()); if (!calm && !slid) { slid = true; sound(PartySound.CardSlide); } x.Kept = true; Place(x); return;
+                x = things[id] = new Thing { IsCard = true, Value = card, T = PokerLook.Make(card, root, sheet) }; x.P = calm ? at : Deck; x.Q = q; x.Roll = calm || card == Poker.Hidden ? 0 : 180; x.Sa = x.Sb = size; Go(x, at, q, 0, calm ? 0 : Fly, Lift, Stagger()); if (!calm && !slid) { slid = true; sound(PartySound.CardSlide); } x.Kept = true; Place(x); return;
             }
-            x.Kept = true; x.Sb = size; if (x.Value != card) { bool open = x.Value == Poker.Hidden; x.Value = card; PokerLook.Show(x.T, card); x.Roll = open && !calm ? 180 : 0; Go(x, at, q, 0, calm ? 0 : Flip, Lift * 1.4f, open ? Stagger() : 0); if (!calm) sound(PartySound.CardDown); } else if (Moved(x, at, q)) Go(x, at, q, 0, calm ? 0 : Fly, Lift * .5f, 0);
+            x.Kept = true; x.Sb = size; if (x.Value != card) { bool open = x.Value == Poker.Hidden; x.Value = card; PokerLook.Show(x.T, card, sheet); x.Roll = open && !calm ? 180 : 0; Go(x, at, q, 0, calm ? 0 : Flip, Lift * 1.4f, open ? Stagger() : 0); if (!calm) sound(PartySound.CardDown); } else if (Moved(x, at, q)) Go(x, at, q, 0, calm ? 0 : Fly, Lift * .5f, 0);
         }
         /// <summary>一摞筹码。数目变了就换一摞。from 是第一次出现时从哪里推过来的，不填就原地出现。</summary>
         public void Chips(string id, int amount, Vector3 at, Vector3? from = null)

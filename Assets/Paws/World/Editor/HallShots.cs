@@ -20,7 +20,8 @@ namespace Paws.World.Editor
         [PawsShot("hall_gates")] static Camera Gates() => Eye(new Vector3(0, 1.36f, 2.2f) + Vector3.right * .2f, new Vector3(0, 1.75f, 6), 88);
         [PawsShot("hall_gate_w")] static Camera GateW() => Eye(new Vector3(-3.7f, 1.36f, 2.9f), new Vector3(-3.7f, 1.7f, 6), 75);
         [PawsShot("hall_gate_e")] static Camera GateE() => Eye(new Vector3(3.7f, 1.36f, 2.9f), new Vector3(3.7f, 1.7f, 6), 75);
-        [PawsShot("hall_lounge")] static Camera Lounge() { var c = Eye(new Vector3(-1.6f, 1.5f, -.6f), new Vector3(-6.2f, .9f, -.2f), 80); Crowd(("raccoon", -5.5f, -.35f, 100)); return c; }
+        [PawsShot("hall_lounge")] static Camera Lounge() { var c = Eye(new Vector3(-1.3f, 1.55f, -2.6f), new Vector3(-5.4f, .75f, -.5f), 80); Crowd(("raccoon", -4.6f, -1.55f, 120)); return c; }
+        [PawsShot("hall_big")] static Camera BigTable() => Eye(new Vector3(-3.55f, 1.62f, -.85f), new Vector3(-4.35f, .72f, 1.25f), 62);
         [PawsShot("hall_shop")] static Camera Shop() => Eye(new Vector3(3.7f, 1.36f, 2.4f), new Vector3(8, 1.6f, 2.75f), 75);
         [PawsShot("hall_chips")] static Camera Chips() => Eye(new Vector3(4.2f, 1.36f, -2.2f), new Vector3(8, 1.5f, -2.45f), 70);
         [PawsShot("hall_desk")] static Camera Desk() => Eye(new Vector3(3.2f, 1.36f, -2.4f), new Vector3(3.9f, 1.4f, -6), 72);

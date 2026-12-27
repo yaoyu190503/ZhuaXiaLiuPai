@@ -46,7 +46,7 @@ namespace Paws.App
         {
             switch (s.Do)
             {
-                case HallDo.Game: { var g = GameCatalog.Find(s.Id); return g.Ready ? Lang.F("叫大家来玩{0}", Lang.T(g.Name)) : Lang.F("看看{0}（还在筹备）", Lang.T(g.Name)); }
+                case HallDo.Game: { if (s.Id == "") return Lang.T("挑个游戏，叫大家坐下"); var g = GameCatalog.Find(s.Id); return g.Ready ? Lang.F("叫大家来玩{0}", Lang.T(g.Name)) : Lang.F("看看{0}（还在筹备）", Lang.T(g.Name)); }
                 case HallDo.Place: return Lang.F("去{0}打一局", PlaceCatalog.NameOf(s.Id));
                 case HallDo.Shop: return Lang.T("看看道具商店"); case HallDo.Chips: return Lang.T("看看筹码柜台"); case HallDo.Desk: return Lang.T("问问前台：房间码和客人"); case HallDo.Mirror: return Lang.T("照照镜子，换身打扮"); default: return Lang.T("推门离开大酒店");
             }

@@ -47,7 +47,7 @@ namespace Paws.Core
     /// <summary>一个小游戏的规则和介绍。写一个不带参数的子类就行。</summary>
     public abstract class PartyRules
     {
-        /// <summary>编号，小写英文字母和数字，定了就别改。大堂里已经摆着桌子的“德州扑克”是 holdem。</summary>
+        /// <summary>编号，小写英文字母和数字，定了就别改。“德州扑克”的编号已经留好了，是 holdem。</summary>
         public abstract string Id { get; }
         /// <summary>名字和一句话介绍，写中文原句（标上 /*zh*/），翻译写在 Words 里。</summary>
         public abstract string Name { get; }
@@ -63,6 +63,8 @@ namespace Paws.Core
         public virtual bool WithHouse => false;
         /// <summary>要不要让玩家挑地方（雨夜餐馆、夜行列车……）。自己搭房间的就填 false。</summary>
         public virtual bool UsesPlace => true;
+        /// <summary>用自己画的牌就交出来，见 CardSheet。null 是用扑克牌。</summary>
+        public virtual CardSheet Cards => null;
         /// <summary>只给检查和学习用的样品，玩家看不到。</summary>
         public virtual bool Sample => false;
         /// <summary>怎么玩，三到五句，每句不超过 34 个字。挑游戏那一页和 Esc 菜单里都会显示。</summary>

@@ -14,19 +14,19 @@ namespace Paws.Party
     {
         /// <summary>手里的扑克牌比桌上的小一点；相邻两张张开多少弧度；转轴在牌下面多远；往后仰多少度；自己的牌抬高多少，免得被底下的按钮挡住；小动作做多久。</summary>
         const float Scale = .84f, Fan = .20f, Radius = .20f, Tilt = 25f, Raise = .05f, Seconds = .95f;
-        public readonly ICharacterRig Rig; public readonly bool Mine; readonly Transform fan; readonly List<Transform> cards = new List<Transform>(); readonly List<int> held = new List<int>(); readonly Quaternion head; readonly Quaternion[][] fingers = new Quaternion[2][]; readonly IGaze gaze; readonly float seed, tuck; float hold, wide, clock, act = 9; PartyGesture gesture;
+        public readonly ICharacterRig Rig; public readonly bool Mine; readonly Transform fan; readonly List<Transform> cards = new List<Transform>(); readonly List<int> held = new List<int>(); readonly Quaternion head; readonly Quaternion[][] fingers = new Quaternion[2][]; readonly IGaze gaze; readonly CardSheet sheet; readonly float seed, tuck; float hold, wide, clock, act = 9; PartyGesture gesture;
         /// <summary>手里现在有几张，检查用。</summary>
         public IReadOnlyList<int> Held => held;
 
-        internal PartyBody(ICharacterRig rig, bool mine, int seat, int seats)
+        internal PartyBody(ICharacterRig rig, bool mine, int seat, int seats, CardSheet cards = null)
         {
-            Rig = rig; Mine = mine; seed = seat * 13.7f; clock = seed; tuck = !mine && seats >= 6 ? HandsTuning.FanTuckIn : 0; head = rig.Head.localRotation; gaze = rig.Head.GetComponentInChildren<IGaze>(true); fan = Prim.Node("Hand", rig.Root); foreach (HandSide s in new[] { HandSide.Left, HandSide.Right }) { var f = rig.Arm(s).Fingers; var q = fingers[(int)s] = new Quaternion[f.Length]; for (int i = 0; i < f.Length; i++) q[i] = f[i].localRotation; } Step(0);
+            sheet = cards; Rig = rig; Mine = mine; seed = seat * 13.7f; clock = seed; tuck = !mine && seats >= 6 ? HandsTuning.FanTuckIn : 0; head = rig.Head.localRotation; gaze = rig.Head.GetComponentInChildren<IGaze>(true); fan = Prim.Node("Hand", rig.Root); foreach (HandSide s in new[] { HandSide.Left, HandSide.Right }) { var f = rig.Arm(s).Fingers; var q = fingers[(int)s] = new Quaternion[f.Length]; for (int i = 0; i < f.Length; i++) q[i] = f[i].localRotation; } Step(0);
         }
         /// <summary>手里拿着这几张。Poker.Hidden 是扣着的。空的就是手里没牌。</summary>
         public bool Hold(IReadOnlyList<int> now)
         {
             bool same = now.Count == held.Count; for (int i = 0; same && i < now.Count; i++) same = now[i] == held[i]; if (same) return false; bool more = now.Count > held.Count; held.Clear(); held.AddRange(now);
-            while (cards.Count < held.Count) { var c = PokerLook.Make(Poker.Hidden, fan); c.localScale = Vector3.one * Scale; cards.Add(c); } for (int i = 0; i < cards.Count; i++) { cards[i].gameObject.SetActive(i < held.Count); if (i < held.Count) PokerLook.Show(cards[i], held[i]); } Lay(); return more;
+            while (cards.Count < held.Count) { var c = PokerLook.Make(Poker.Hidden, fan, sheet); c.localScale = Vector3.one * Scale; cards.Add(c); } for (int i = 0; i < cards.Count; i++) { cards[i].gameObject.SetActive(i < held.Count); if (i < held.Count) PokerLook.Show(cards[i], held[i], sheet); } Lay(); return more;
         }
         void Lay()
         {

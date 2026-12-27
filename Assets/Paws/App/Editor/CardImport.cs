@@ -19,7 +19,7 @@ namespace Paws.App.Editor
             if (assetPath.Contains("Resources/Paws/Places/")) { var p = (TextureImporter)assetImporter; p.mipmapEnabled = true; p.filterMode = FilterMode.Trilinear; p.wrapMode = TextureWrapMode.Clamp; p.maxTextureSize = 512; p.textureCompression = TextureImporterCompression.CompressedHQ; return; }   // “开一局”页上的场景小图
             if (!assetPath.Contains("Resources/Paws/Cards/")) return;
             var t = (TextureImporter)assetImporter; t.textureType = TextureImporterType.Default; t.npotScale = TextureImporterNPOTScale.ToLarger; /* 不是 2 的整数次幂就压缩不了，拉到 1024×2048，贴到牌上比例不变 */ t.mipmapEnabled = true; t.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
-            t.alphaIsTransparency = true; t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 8; t.maxTextureSize = assetPath.EndsWith("/Poker.png") ? 4096 : 2048;   // 扑克牌 52 张在一张图上
+            t.alphaIsTransparency = true; t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 8; t.GetSourceTextureWidthAndHeight(out int wide, out int _); t.maxTextureSize = wide > 2048 ? 4096 : 2048;   // 扑克牌、小游戏自己的牌，都是一整副在一张图上
             t.textureCompression = TextureImporterCompression.CompressedHQ;
         }
     }

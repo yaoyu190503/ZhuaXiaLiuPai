@@ -1,0 +1,4 @@
+{
+    "name": "Paws.Games.Lastbell.Checks",
+    "references": ["Paws.Core","Paws.Shared","Paws.App","Paws.Flow","Paws.Party","Paws.Games.Lastbell","Paws.Games.Lastbell.View","Unity.InputSystem","UnityEngine.UI"]
+}

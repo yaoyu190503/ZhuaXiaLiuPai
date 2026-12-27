@@ -88,11 +88,11 @@ namespace Paws.Shared
         /// <summary>从 from 想走 by 这么远，实际能走到哪。身子按半径 radius 的圆算。others 是别的动物站的地方，挨着会轻轻让开。</summary>
         public Vector3 Move(Vector3 from, Vector3 by, float radius = WalkMetrics.Radius, IEnumerable<Vector3> others = null)
         {
-            var p = new Vector2(from.x, from.z); var go = new Vector2(by.x, by.z); int n = Mathf.Clamp(Mathf.CeilToInt(go.magnitude / (radius * .4f)), 1, 400);   // 一小步一小步走，跑得再快也不会穿墙
+            var p = new Vector2(from.x, from.z); var go = new Vector2(by.x, by.z); int n = Mathf.Clamp(Mathf.CeilToInt(go.magnitude / (radius * .4f)), 1, 400);   // 一小步一小步走，跑得再快也不会穿墙；夹在两样家具的尖角里要多推几次才推得干净
             for (int i = 0; i < n; i++)
             {
                 p += go / n; if (others != null) foreach (var o in others) { var d = p - new Vector2(o.x, o.z); float m = d.magnitude, want = radius * 1.7f; if (m < want) p += (m > 1e-4f ? d / m : Vector2.right) * ((want - m) * .35f); }
-                for (int k = 0; k < 6; k++) { bool free = true; foreach (var b in blocks) { float g = Gap(b, p, out var away) - radius; if (g < -1e-4f) { p -= away * g; free = false; } } if (free) break; }
+                for (int k = 0; k < 24; k++) { bool free = true; foreach (var b in blocks) { float g = Gap(b, p, out var away) - radius; if (g < -1e-4f) { p -= away * g; free = false; } } if (free) break; }
             }
             return new Vector3(p.x, from.y, p.y);
         }

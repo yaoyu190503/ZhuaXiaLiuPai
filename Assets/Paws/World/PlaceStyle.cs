@@ -24,6 +24,12 @@ namespace Paws.World
             new PlaceStyle { Id = PlaceCatalog.Terrace, Ceiling = Terrace.Top, Frame = H("#363C43"), FrameShine = .42f, Mat = H("#2D5470"), MatTrim = H("#E2CB98"), MatPrint = H("#5B87A0"), Cushions = Many("#C4694A", "#3B7C86", "#C99A46", "#5A7F9E", "#B55A6A", "#6C8F5E"), Shell = Terrace.Build, Table = Tables.Terrace },
             new PlaceStyle { Id = PlaceCatalog.Hotel, Ceiling = GrandHotel.Top, Frame = H("#3A1E18"), Mat = H("#6B2A35"), MatTrim = H("#D6B25E"), MatPrint = H("#985460"), Cushions = Many("#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C", "#7A2F3B", "#2F5A4C"), Shell = GrandHotel.Build, Table = Tables.Hotel },
         }.ToDictionary(s => s.Id);
+        /// <summary>接进来的小游戏：屋子还是那间屋子，桌椅换成统一的桌游桌，和大堂里那张大桌一个样子。</summary>
+        public static PlaceStyle Club(string place)
+        {
+            var p = Of(place); return new PlaceStyle { Id = "Club", Ceiling = p.Ceiling, Shell = p.Shell, Table = t => Tables.Club(t, SeatMetrics.TableRadius, .030f), Frame = H(ClubWood), Mat = H("#324C7E"), MatTrim = H("#D6B25E"), MatPrint = H("#4A659A"), Cushions = Many(ClubSeat) };
+        }
+        internal const string ClubWood = "#4A2A20", ClubSeat = "#7A2F3B", ClubFelt = "#1D2C4C";
         public static PlaceStyle Of(string id) => all.TryGetValue(id ?? "", out var s) ? s : all[PlaceCatalog.Diner];
     }
 
