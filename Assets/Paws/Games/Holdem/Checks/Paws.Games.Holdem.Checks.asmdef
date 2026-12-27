@@ -1,0 +1,4 @@
+{
+    "name": "Paws.Games.Holdem.Checks",
+    "references": ["Paws.Core","Paws.Shared","Paws.App","Paws.Flow","Paws.Party","Paws.Games.Holdem","Paws.Games.Holdem.View","Unity.InputSystem","UnityEngine.UI"]
+}

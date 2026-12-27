@@ -15,6 +15,8 @@ namespace Paws.Flow
         string game; readonly List<(PawsButton Button, System.Func<bool> On)> picks = new List<(PawsButton, System.Func<bool>)>(); RectTransform side; PawsButton go, bots; Text note; readonly Dictionary<int, PawsButton> seats = new Dictionary<int, PawsButton>(); string shown; RectTransform list;
         /// <summary>左边一页放几个；从第几页看起。</summary>
         const int PerPage = 5; int leaf;
+        /// <summary>二十一点的图标：一张 A、一张 J，正好二十一点。</summary>
+        static readonly CardSheet TwentyArt = new CardSheet(CardSheet.Standard.Picture, 13, 4, -1, x => x, 13, 10);
         static GameSettings Last => GameSettings.Current; RoomState Room => App.Rooms.Room;
         /// <summary>从哪张桌子、哪扇门过来的，就先替你选好。</summary>
         public GamePage(string gameId = "", string place = "") { game = GameCatalog.Find(gameId).Id; if (place != "") Last.Place = place; }
@@ -34,7 +36,7 @@ namespace Paws.Flow
             for (int i = 0; i < PerPage && leaf * PerPage + i < all; i++)
             {
                 var g = GameCatalog.All[leaf * PerPage + i]; var b = Ui.Button(list, null, 0, i * step, 420, h, Look.Card, () => { game = g.Id; Side(); Refresh(); }, 30, "Game_" + g.Id); picks.Add((b, () => game == g.Id)); if (g.Id == game || First == null) First = b; float k = Mathf.Min(1, (h - 20) / 168), mid = h / 2;
-                Ui.Rect(b.Body, 10, 10, 122, h - 20, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 71 - 43 * k, mid - 44 * k, 86 * k, FlowStyle.Cream, 3); else if (g.Rules?.Cards is CardSheet own && own.Samples.Length > 1) { PokerArt.Draw(b.Body, own.Samples[0], 71 - 46 * k, mid - 48 * k, 60 * k, 10, own); PokerArt.Draw(b.Body, own.Samples[1], 71 - 12 * k, mid - 42 * k, 60 * k, -10, own); } else { Ui.CardBack(b.Body, 71 - 41 * k, mid - 48 * k, 62 * k, 12); Ui.CardBack(b.Body, 71 - 17 * k, mid - 44 * k, 62 * k, -10); }
+                Ui.Rect(b.Body, 10, 10, 122, h - 20, g.Ready ? FlowStyle.BrickDeep : FlowStyle.Dusk, 4, 7); if (g.Id == GameCatalog.Paws) Ui.Paw(b.Body, 71 - 43 * k, mid - 44 * k, 86 * k, FlowStyle.Cream, 3); else if ((g.Rules?.Cards ?? (g.Id == GameCatalog.Blackjack ? TwentyArt : null)) is CardSheet own && own.Samples.Length > 1) { PokerArt.Draw(b.Body, own.Samples[0], 71 - 46 * k, mid - 48 * k, 60 * k, 10, own); PokerArt.Draw(b.Body, own.Samples[1], 71 - 12 * k, mid - 42 * k, 60 * k, -10, own); } else { Ui.CardBack(b.Body, 71 - 41 * k, mid - 48 * k, 62 * k, 12); Ui.CardBack(b.Body, 71 - 17 * k, mid - 44 * k, 62 * k, -10); }
                 Ui.Label(b.Body, Lang.T(g.Name), 148, big ? 18 : h * .08f, 258, big ? 50 : 40, big ? 33 : 28, FlowStyle.Ink); string many = g.Ready ? Lang.F("{0}–{1} 人", g.Min, g.Max) : Lang.T("还在筹备"); var ink = g.Ready ? FlowStyle.Ink : FlowStyle.Brick; if (big) { Ui.Para(b.Body, Lang.T(g.Hint), 148, 70, 258, 62, 21, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, 136, 258, 36, 21, ink); } else { Ui.Label(b.Body, Lang.T(g.Hint), 148, h * .08f + 40, 262, 30, 19, FlowStyle.BrickDeep); Ui.Label(b.Body, many, 148, h - 38, 258, 30, 18, ink); }
             }
             if (pages < 2) return; Ui.Button(list, "◀", 0, 578, 120, 50, Look.Night, () => Turn(-1), 24, "PagePrev").interactable = leaf > 0; Ui.Label(list, (leaf + 1) + " / " + pages, 130, 578, 160, 50, 23, FlowStyle.CreamDim, TextAnchor.MiddleCenter); Ui.Button(list, "▶", 300, 578, 120, 50, Look.Night, () => Turn(1), 24, "PageNext").interactable = leaf < pages - 1;

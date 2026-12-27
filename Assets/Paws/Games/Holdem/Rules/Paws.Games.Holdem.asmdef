@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Holdem", "rootNamespace": "Paws.Games.Holdem", "references": ["Paws.Core"], "includePlatforms": [], "noEngineReferences": true, "autoReferenced": true }

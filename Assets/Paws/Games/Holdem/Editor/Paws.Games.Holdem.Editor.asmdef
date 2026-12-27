@@ -1,0 +1,5 @@
+{
+    "name": "Paws.Games.Holdem.Editor",
+    "references": ["Paws.Core","Paws.Shared","Paws.App","Paws.App.Shots","Paws.Party","Paws.Games.Holdem","Paws.Games.Holdem.View","UnityEngine.UI"],
+    "includePlatforms": ["Editor"]
+}

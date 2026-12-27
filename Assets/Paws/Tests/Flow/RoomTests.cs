@@ -52,7 +52,7 @@ namespace Paws.Tests.Flow
         /// <summary>叫不起来的几种情况，每种都说得出原因。</summary>
         [Test] public void Call_SaysWhyNot()
         {
-            Host(); Assert.AreEqual(RoomError.NotEnoughPlayers, Call(6, false)); Assert.AreEqual(RoomError.GameNotReady, Call(6, true, "diner", GameCatalog.Holdem)); Assert.AreEqual(RoomError.SeatInvalid, Call(3)); Assert.AreEqual(RoomError.SeatInvalid, Call(7)); Run(40); Assert.AreEqual(RoomError.TooManyPlayers, Call(5)); Assert.AreEqual(RoomPhase.Lobby, s.Room.Phase);
+            Host(); Assert.AreEqual(RoomError.NotEnoughPlayers, Call(6, false)); if (GameCatalog.All.FirstOrDefault(g => !g.Ready) is GameItem soon) Assert.AreEqual(RoomError.GameNotReady, Call(6, true, "diner", soon.Id)); Assert.AreEqual(RoomError.SeatInvalid, Call(3)); Assert.AreEqual(RoomError.SeatInvalid, Call(7)); Run(40); Assert.AreEqual(RoomError.TooManyPlayers, Call(5)); Assert.AreEqual(RoomPhase.Lobby, s.Room.Phase);
             foreach (var e in new[] { RoomError.NotEnoughPlayers, RoomError.GameNotReady, RoomError.SeatInvalid, RoomError.TooManyPlayers }) Assert.IsNotEmpty(new RoomReply(e).Reason);
             Assert.AreEqual(RoomError.None, Call(6, false, "月球")); Assert.AreEqual("diner", s.Room.Place, "不认识的地方当成餐馆"); Assert.AreEqual(RoomError.WrongPhase, Call()); Run(6); Assert.IsNotNull(started); Assert.AreEqual(RoomError.WrongPhase, Call()); Assert.AreEqual(RoomError.WrongPhase, s.Hold().Error);
         }

@@ -1,0 +1,1 @@
+{ "name": "Paws.Games.Holdem.View", "rootNamespace": "Paws.Games.Holdem", "references": ["Paws.Games.Holdem","Paws.Core","Paws.Shared","Paws.World","Paws.Flow","Paws.Party","Paws.Hands","Unity.InputSystem","UnityEngine.UI"], "includePlatforms": [], "noEngineReferences": false, "autoReferenced": true }

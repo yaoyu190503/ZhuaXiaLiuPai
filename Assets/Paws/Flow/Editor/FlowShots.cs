@@ -101,7 +101,6 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_08_desk_invite_bigtext")] static Camera S09D() => Make(BigLobby);
         [PawsShot("flow_09_countdown")] static Camera S10() => Make(Countdown);
         [PawsShot("flow_17_games")] static Camera S30() => Make(a => { Lobby(a, 0); a.Show(new GamePage()); });
-        [PawsShot("flow_17_games_soon")] static Camera S31() => Make(a => { Lobby(a, 0); a.Show(new GamePage(GameCatalog.Holdem)); });
         [PawsShot("flow_17_games_bigtext")] static Camera S32() => Make(a => { GameSettings.Current.TextSize = 2; GameSettings.Current.Bots = false; Lobby(a, 5); a.Show(new GamePage()); });
         [PawsShot("flow_17_hall_menu")] static Camera S33() => Make(a => { Lobby(a, 0); a.Show(new HallMenuPage()); });
         [PawsShot("flow_17_hall_menu_bigtext")] static Camera S34() => Make(a => { GameSettings.Current.TextSize = 2; Lobby(a, 0); a.Show(new HallMenuPage()); });

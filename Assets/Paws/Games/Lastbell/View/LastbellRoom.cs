@@ -19,7 +19,7 @@ namespace Paws.Games.Lastbell
     public sealed partial class LastbellRoom : PartyRoom
     {
         const int PerPage=9;
-        readonly Dictionary<int,LastbellSmoke> smoke=new Dictionary<int,LastbellSmoke>();
+        readonly Dictionary<int,PartySmoke> smoke=new Dictionary<int,PartySmoke>();
         readonly BellStand stand;
         readonly Text round, amount, balance, remaining;
         readonly PawsButton[] slots=new PawsButton[PerPage];
@@ -52,7 +52,7 @@ namespace Paws.Games.Lastbell
             foreach(var p in setup.People)
             {
                 var body=Body(p.Peer);
-                var puff=body.Rig.Root.gameObject.AddComponent<LastbellSmoke>();
+                var puff=body.Rig.Root.gameObject.AddComponent<PartySmoke>();
                 puff.Init(body);
                 smoke[p.Peer]=puff;
             }

@@ -1,27 +1,29 @@
 using System.Linq;
 using Paws.Core;
 using Paws.Hands;
-using Paws.Party;
 using Paws.Shared;
 using Paws.World;
 using UnityEngine;
 
-namespace Paws.Games.Lastbell
+namespace Paws.Party
 {
-    // 只在抽烟期间接管右手，左手的底牌和小游戏的行动计时都照常。
+    /// <summary>小游戏桌上的“抽一口烟”：面前一只烟灰缸，抽的时候只接管右手，左手的牌和出牌的计时都照常。
+    /// 每个人 AddComponent 一个、Init 一次、每帧 Step；桌面说谁又抽了一口，就叫谁 StartPuff。</summary>
     [ExecuteAlways]
-    public sealed class LastbellSmoke : MonoBehaviour
+    public sealed class PartySmoke : MonoBehaviour
     {
+        /// <summary>抽一口从头到尾多久。裁判那边两口之间也至少隔这么久。</summary>
+        public const float Seconds = 3.4f;
         PartyBody body;
         CigaretteView cigarette;
         HandPoses.CigGrip grip;
         int index, middle;
-        float elapsed = LastbellGame.SmokeSeconds;
+        float elapsed = Seconds;
         bool lit;
-        public bool Busy => elapsed < LastbellGame.SmokeSeconds;
+        public bool Busy => elapsed < Seconds;
         public int Puffs => cigarette.LivePuffs;
 
-        internal void Init(PartyBody owner)
+        public void Init(PartyBody owner)
         {
             body = owner;
             var rig = owner.Rig;
@@ -37,7 +39,7 @@ namespace Paws.Games.Lastbell
             }
             var ash=SeatMetrics.Ashtray;
             var tray=Prim.Node("Ashtray",rig.Seat(),new Vector3(ash.x,SeatMetrics.TableTop,ash.z),Quaternion.Euler(0,-ash.x*80,0));
-            Shapes.Put("Dish",tray,Shapes.Turned("LastbellTray",42,true,true,
+            Shapes.Put("Dish",tray,Shapes.Turned("PartyTray",42,true,true,
                 new Vector3(.031f,0),new Vector3(.037f,0,.004f),new Vector3(.0425f,.019f,.006f),
                 new Vector3(.035f,.019f,.003f),new Vector3(.029f,.006f,.005f),new Vector3(.020f,.006f)),PawsMat.Lit("#5D8090",.5f));
             Shapes.Put("Ash",tray,Shapes.Turned("Ash",32,false,true,new Vector3(.027f,0),new Vector3(.025f,.0015f)),
@@ -47,10 +49,10 @@ namespace Paws.Games.Lastbell
         }
 
         void OnDestroy() => cigarette?.Dispose();
-        internal void StartPuff() => elapsed=0;
+        public void StartPuff() => elapsed=0;
         static float Ease(float x) => Mathf.SmoothStep(0,1,x);
 
-        internal void Step(float dt)
+        public void Step(float dt)
         {
             cigarette.Tick(dt);
             if (!Busy) return;
@@ -61,7 +63,7 @@ namespace Paws.Games.Lastbell
             float before=elapsed;
             elapsed+=dt;
             const float up=HandTiming.DropAt, blow=up+HandsTuning.Inhale+.22f;
-            float way=Mathf.Clamp01(Mathf.Min(elapsed/up,(LastbellGame.SmokeSeconds-elapsed)/HandTiming.ReturnSeconds));
+            float way=Mathf.Clamp01(Mathf.Min(elapsed/up,(Seconds-elapsed)/HandTiming.ReturnSeconds));
             float held=elapsed-up;
             var points=new BodyPoints {
                 Fan=root.InverseTransformPoint(rig.Anchor(RigAnchor.Fan).position)-Vector3.right*HandsTuning.FanLeft,

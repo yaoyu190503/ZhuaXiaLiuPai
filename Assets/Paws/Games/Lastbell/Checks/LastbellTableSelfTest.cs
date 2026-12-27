@@ -4,6 +4,7 @@ using System.Linq;
 using Paws.Core;
 using Paws.App;
 using Paws.Flow;
+using Paws.Party;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -90,7 +91,7 @@ namespace Paws.Games.Lastbell
             while(!app.AtParty || app.Rooms.Party?.Stage!=PartyStage.Play) yield return null;
             var scene=FindFirstObjectByType<PartyScene>();
             var room=(LastbellRoom)scene.Room;
-            var puff=room.Body(app.Rooms.Room.Me.Peer).Rig.Root.GetComponent<LastbellSmoke>();
+            var puff=room.Body(app.Rooms.Room.Me.Peer).Rig.Root.GetComponent<PartySmoke>();
             int last=0, plays=0, colours=0, draws=0, rings=0, catches=0;
             int me=app.Rooms.Room.Me.Peer;
             bool smoke=false;
