@@ -34,6 +34,19 @@ namespace Paws.Tests.Flow
             bool blocked = false; app.AttachTable(() => new TableResult { Played = 3 }, b => blocked = b); Assert.IsNull(app.Page); app.Escape(); At<TableMenuPage>(); Assert.IsTrue(blocked); app.Escape(); Assert.IsFalse(blocked); Assert.IsNull(app.Page);
             app.Escape(); Click("End"); Assert.AreEqual(PawsScenes.Boot, scenes.Last()); app.BootReady(); At<ResultPage>(); Click("Again"); InHall(); Assert.AreEqual(RoomPhase.Lobby, app.Rooms.Room.Phase);
         }
+        /// <summary>换页面、进出大堂、打牌、改画质都不碰窗口，玩家自己切的全屏就不会被缩回去；只有刚打开游戏和改窗口设置时才动。</summary>
+        [Test] public void Window_OnlyMovesWhenItsSettingChanges()
+        {
+            Close(); int n = 0, q = 0; bool full = false; var c = FlowRunner.MakeCanvas(null); Object.DestroyImmediate(canvas); canvas = c.gameObject; app = new FlowApp(c, new FlowStore(dir), new LocalRoomService(3)) { LoadScene = scenes.Add, ApplyScreen = _ => q++, ApplyWindow = s => { n++; full = s.Fullscreen; } }; app.BootReady(); Assert.AreEqual(1, n, "打开时摆一次");
+            FirstRun("阿珍"); Click("Btn_开一局"); Click("Seats5"); Click("Go"); Run(1); InHall(); app.Use(HallDo.Game, GameCatalog.Paws); Click("Go"); InHall(); Run(1); app.AttachTable(() => new TableResult { Played = 3 }, _ => { }); app.Escape(); Click("End"); app.BootReady(); Click("Again"); InHall(); app.Escape(); Assert.AreEqual(1, n, "走一整圈都没碰窗口"); Assert.Greater(q, 1);
+            app.Show(new SettingsPage(() => { })); Click("画质0"); Assert.AreEqual(1, n, "改画质不动窗口"); Click("窗口1"); Assert.AreEqual(2, n); Assert.IsTrue(full);
+        }
+        /// <summary>算题：答对一题手里多一个筹码，答错不扣，亮完答案换下一题；键盘上 1 要等一下 0。</summary>
+        [Test] public void Sums_EarnChips()
+        {
+            FirstRun("阿珍"); Click("Btn_开一局"); Click("Go"); Run(1); InHall(); app.Use(HallDo.Chips, ""); Click("Btn_算题赚筹码"); At<SumPage>(); var p = (SumPage)app.Page; int start = app.Rooms.Room.Me.Chips, right = 0; for (int i = 0; i < 24; i++) { var s = p.Now; Assert.IsTrue(s.Fine); bool good = i % 4 != 3; Click("Num" + (good ? s.Answer : (s.Answer + 1) % 11)); if (good) right++; Assert.IsTrue(p.Showing); p.Answer(s.Answer); Assert.AreEqual(right * SumPay.Each, p.Earned, "一题只算一次"); Run(2); Assert.AreNotEqual(s, p.Now); }
+            Assert.AreEqual(start + right * SumPay.Each, app.Rooms.Room.Me.Chips); while (p.Now.Answer != 10) { p.Answer(p.Now.Answer); right++; Run(.6f); } var ten = p.Now; p.Type(1); Assert.IsFalse(p.Showing, "等着看有没有 0"); p.Type(0); right++; Assert.IsTrue(p.Showing); Assert.AreEqual(right * SumPay.Each, p.Earned); Run(1); app.Escape(); InHall(); Assert.AreEqual(ten.Answer, 10);
+        }
         PawsButton B(string n) => app.PageLayer.GetComponentsInChildren<PawsButton>(true).First(b => b.name == n);
         /// <summary>正要进大堂的话，当作场景载入好了；然后确认人在大堂里、没有页面挡着。</summary>
         void InHall() { if (!app.AtHall) { Assert.AreEqual(PawsScenes.Hall, scenes.Last()); Assert.IsTrue(app.HallWanted); app.AttachHall(); } Assert.IsTrue(app.AtHall && app.Walking); Assert.IsNull(app.Page); }

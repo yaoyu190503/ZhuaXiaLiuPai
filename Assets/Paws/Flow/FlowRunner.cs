@@ -30,7 +30,7 @@ namespace Paws.Flow
             var e = new GameObject("EventSystem"); e.transform.SetParent(transform, false); e.AddComponent<EventSystem>(); ime = e.AddComponent<FlowInput>(); e.AddComponent<InputSystemUIInputModule>().inputOverride = ime;
             // 启动场景里没有镜头，这里放一个只负责清屏
             bootCamera = new GameObject("BootCamera").AddComponent<Camera>(); bootCamera.transform.SetParent(transform, false); bootCamera.cullingMask = 0; bootCamera.clearFlags = CameraClearFlags.SolidColor; bootCamera.backgroundColor = FlowStyle.NightDeep; bootCamera.gameObject.AddComponent<AudioListener>();
-            app = new FlowApp(c, new FlowStore(SaveFolder()) { FirstLanguage = SystemLanguage(), OnlyLanguage = OnlyLanguage() }, MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, LoadScene = n => SceneManager.LoadSceneAsync(n) };
+            full = Screen.fullScreen; app = new FlowApp(c, new FlowStore(SaveFolder()) { FirstLanguage = SystemLanguage(), OnlyLanguage = OnlyLanguage() }, MakeRooms()) { Quit = Application.Quit, ApplyScreen = Apply, ApplyWindow = Window, LoadScene = n => SceneManager.LoadSceneAsync(n) };
             SceneManager.sceneLoaded += (sc, _) => { if (bootCamera != null) bootCamera.gameObject.SetActive(sc.name == PawsScenes.Boot); };
             bootCamera.gameObject.SetActive(SceneManager.GetActiveScene().name == PawsScenes.Boot);
         }
@@ -40,7 +40,7 @@ namespace Paws.Flow
         {
             var args = System.Environment.GetCommandLineArgs(); NetRoomService.OnlyThisPc = System.Array.Exists(args, a => a.EndsWith("SelfTest"));   // 自动检查只连自己，不惊动防火墙
 #if DEVELOPMENT_BUILD
-            if (FlowSelfTest.Folder() != null) return new LocalRoomService();
+            if (FlowSelfTest.Folder() != null || ScreenSelfTest.Asked) return new LocalRoomService();
 #endif
             return new NetRoomService();
         }
@@ -95,7 +95,7 @@ namespace Paws.Flow
                 if (k.escapeKey.wasPressedThisFrame) { if (now || typing) { if (ev != null) ev.SetSelectedGameObject(null); } else app.Escape(); }
             }
             if (m != null && (m.leftButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 9)) PawsButton.SetKeyboardMode(false);
-            typing = now; ime.Want(now); app.Tick(Time.unscaledDeltaTime); Pace(); FreeCursor(app.Page != null || app.DialogOpen);
+            typing = now; ime.Want(now); if (ev != null) ev.sendNavigationEvents = k == null || !k.altKey.isPressed; /* Alt+Enter 是切全屏，别当成按了按钮 */ app.Tick(Time.unscaledDeltaTime); Noticed(); Pace(); FreeCursor(app.Page != null || app.DialogOpen);
         }
 
         /// <summary>菜单只画到每秒 60 帧左右，省电也安静；大堂和牌桌上不限制。</summary>
@@ -112,12 +112,24 @@ namespace Paws.Flow
             else if (restore) { Cursor.lockState = wasLocked; Cursor.visible = wasVisible; }
         }
 
-        /// <summary>让分辨率和画质生效。编辑器里不动，免得把工程设置改掉。</summary>
+        /// <summary>全屏还是窗口、窗口多大。全屏就铺满整个屏幕，那几档大小只管窗口。</summary>
+        static void Window(GameSettings s)
+        {
+            if (Application.isEditor) return;
+            if (s.Fullscreen) { var d = Screen.mainWindowDisplayInfo; if (Screen.fullScreenMode != FullScreenMode.FullScreenWindow || Screen.width != d.width || Screen.height != d.height) Screen.SetResolution(d.width, d.height, FullScreenMode.FullScreenWindow); }
+            else if (Screen.width != s.Width || Screen.height != s.Height || Screen.fullScreenMode != FullScreenMode.Windowed) Screen.SetResolution(s.Width, s.Height, FullScreenMode.Windowed);
+        }
+        /// <summary>玩家自己按 Alt+Enter 切的全屏也算数，记进设置里，下次打开还是这样。</summary>
+        void Noticed()
+        {
+            if (Application.isEditor || !app.Started || Screen.fullScreen == full) return; full = Screen.fullScreen; if (GameSettings.Current.Fullscreen == full) return; GameSettings.Current.Fullscreen = full; app.SaveSettings(); if (full) Window(GameSettings.Current); /* 按屏幕本来的大小画，不然是拿窗口那么大的画面拉大，会发虚 */ if (app.Page is SettingsPage) app.Redraw();
+        }
+        bool full;
+
+        /// <summary>让画质生效。窗口不归这里管：进出大堂都会叫到这里，要是顺手改窗口，玩家自己切的全屏就会被缩回去。编辑器里不动，免得把工程设置改掉。</summary>
         static void Apply(GameSettings s)
         {
             if (Application.isEditor) return;
-            var mode = s.Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
-            if (Screen.width != s.Width || Screen.height != s.Height || Screen.fullScreenMode != mode) Screen.SetResolution(s.Width, s.Height, mode);
             var rp = (QualitySettings.renderPipeline != null ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset; if (rp == null) return;
             // 打包后的程序里只改内存，不会动到工程里的设置文件
             rp.renderScale = new[] { .7f, .85f, 1f }[s.Quality]; rp.msaaSampleCount = new[] { 1, 2, 4 }[s.Quality]; bool wide = self != null && self.app != null && self.app.AtHall; rp.shadowDistance = (wide ? new[] { 6f, 10f, 15f } : new[] { 4f, 6f, 9f })[s.Quality];   // 大堂比牌桌大得多

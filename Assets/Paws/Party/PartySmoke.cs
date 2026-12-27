@@ -57,6 +57,16 @@ namespace Paws.Party
         /// <summary>吸完拿开一会儿，再举回嘴边。节奏和《爪下留牌》牌桌上的一样。</summary>
         static float AwayAt(float t) => Ease((t-HandsTuning.Inhale)/.5f)*(1-Ease((t-HandsTuning.SmokeLoop+.75f)/.75f));
 
+        /// <summary>手又被别的动作带走了（揍人），把烟重新放回手里。</summary>
+        public void Follow()
+        {
+            if (!Busy) return;
+            var palm=body.Rig.Arm(HandSide.Right).Palm;
+            var inHand=new Pose(palm.TransformPoint(grip.Point),palm.rotation*Quaternion.LookRotation(grip.Dir,Vector3.back));
+            cigarette.Set(cigarette.Resting(body.Rig),inHand,taken,lit,hot);
+        }
+        float taken, hot;
+
         public void Step(float dt)
         {
             cigarette.Tick(dt);
@@ -95,6 +105,8 @@ namespace Paws.Party
             float take=Ease((way-HandsTuning.CigFrom)/(HandsTuning.CigTo-HandsTuning.CigFrom));
             float heat=inhaling ? Ease(t/.25f)*Ease((HandsTuning.Inhale-t)/.15f) : 0;
             lit|=there;
+            taken=take;
+            hot=heat;
             cigarette.Set(cigarette.Resting(rig),inHand,take,lit,heat);
             // 拿开以后吐；吸到一半松开，也把这半口吐掉
             if (!Smoking && lungs<=.25f) lungs=0;

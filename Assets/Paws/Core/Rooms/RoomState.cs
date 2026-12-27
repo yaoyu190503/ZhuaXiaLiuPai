@@ -156,6 +156,8 @@ namespace Paws.Core
             var p = Players.FirstOrDefault(x => x.Peer == to); if (p == null || p == from) return new RoomReply(RoomError.PlayerGone); if (n <= 0 || n > from.Chips - held) return new RoomReply(RoomError.ChipsShort);
             from.Chips -= n; p.Chips += n; return RoomReply.Fine;
         }
+        /// <summary>算对一道题，赚一点筹码。正在牌桌上时不行，那时筹码归牌桌管。</summary>
+        public bool Earn(SeatPlayer who, Sum s, int answer) { if (who == null || Phase == RoomPhase.InGame || !s.Fine || s.Answer != answer) return false; who.Chips += SumPay.Each; return true; }
         /// <summary>一局爪下留牌打完，每个没出完的人按剩几张牌付给赢家。这个座位上找不到真人（电脑，或者中途走了），就由酒店出。</summary>
         public RoundBill PayUp(int winner, IEnumerable<(int Seat, int Cards)> left)
         {

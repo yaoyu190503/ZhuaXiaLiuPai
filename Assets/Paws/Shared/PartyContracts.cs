@@ -18,6 +18,10 @@ namespace Paws.Shared
         public IReadOnlyList<SeatPlayer> People; public SeatPlayer Me;
         /// <summary>我要做一件事：act 和 n 会原样送到裁判的 Do。能不能做由裁判说了算。</summary>
         public Action<int, int> Do = (act, n) => { };
+        /// <summary>互相揍人：我揍 peer 一拳，告诉大家；屏幕上短短说一句。PartyRoom 都接好了，小游戏不用管。</summary>
+        public Action<int> Punch = peer => { }; public Action<string> Say = text => { };
+        /// <summary>别人出拳了：谁揍谁。</summary>
+        public event Action<int, int> Punched; public void Punches(int from, int to) => Punched?.Invoke(from, to);
         /// <summary>这个游戏用不用筹码。</summary>
         public bool Uses => PartyGames.Find(Session.Game)?.UsesChips ?? false;
         public SeatPlayer Of(int peer) => People.FirstOrDefault(p => p.Peer == peer);

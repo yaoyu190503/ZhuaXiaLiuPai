@@ -44,6 +44,12 @@ namespace Paws.App.Editor
         [PawsShot("party_d_33s")] static Camera D2() { var c = Make(5, 2, "terrace"); Run(33, () => Rooms.Party == null || Rooms.Party.Stage == PartyStage.Done); return c; }
         [PawsShot("party_e_rank")] static Camera E() => After(Make(5), 1800, () => Rooms.Party.Stage == PartyStage.Done);
         [PawsShot("party_f_menu")] static Camera F() { var c = After(Make(4), 60, () => Mine); app.Escape(); Run(.2f); return c; }
+        /// <summary>互相揍人：我揍斜对面那位、别人揍别人、别人揍我。</summary>
+        static Camera Punching(int from, int to, float t) { var c = After(Make(5), 60, () => Mine, 2); var room = (Paws.Party.PartyRoom)scene.Room; var all = scene.Setup.People.OrderBy(p => (p.Seat - scene.Setup.Me.Seat + 5) % 5).ToList(); room.Fight.Punch(all[from].Peer, all[to].Peer); Run(t); return c; }
+        [PawsShot("party_i_punch")] static Camera I1() => Punching(0, 2, .27f);
+        [PawsShot("party_i_punch_after")] static Camera I2() => Punching(0, 3, 1.2f);
+        [PawsShot("party_i_others")] static Camera I3() => Punching(2, 3, .27f);
+        [PawsShot("party_i_punched")] static Camera I4() => Punching(2, 0, .27f);
         [PawsShot("party_g_page")] static Camera G() { string id = Game; return HallSceneShots.Make(2, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new GamePage(id)), 1); }
         [PawsShot("party_g_call")] static Camera G2() { string id = Game; return HallSceneShots.Make(3, new Vector3(3.2f, 0, -3.1f), 40, 8, "fox", a => a.Rooms.Call(id, "terrace", 6, true), .9f); }
         [PawsShot("party_h_stand")] static Camera H() { string _ = Game; return HallSceneShots.Make(0, new Vector3(2.9f, 0, -2.65f), 38, 12, "fox", null, 1); }

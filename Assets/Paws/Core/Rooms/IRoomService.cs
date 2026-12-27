@@ -43,6 +43,8 @@ namespace Paws.Core
         RoomReply Kick(int seat);
         /// <summary>送筹码给房间里的另一个人。peer 见 SeatPlayer.Peer。</summary>
         RoomReply Give(int peer, int n);
+        /// <summary>算题赚筹码：我把 s 这道题答成 answer。答对了，房主就给我加上。</summary>
+        bool Solve(Sum s, int answer);
         /// <summary>一局结束，大家回大堂。</summary>
         RoomReply ReturnToLobby();
 
@@ -59,6 +61,12 @@ namespace Paws.Core
         event Action Dealt;
         /// <summary>坐下、下注、要牌……n 是坐几号位或者押多少。能不能做由房主说了算。</summary>
         void Play(TwentyAct act, int n = 0);
+
+        // ---- 互相揍人：大堂、二十一点、接进来的小游戏都用它 ----
+        /// <summary>我揍 peer 一拳。自己这边的动作马上就演，不用等。</summary>
+        void Punch(int peer);
+        /// <summary>别人出拳了：谁揍谁，都是编号。我自己出的拳不会再报一次。</summary>
+        event Action<int, int> Punched;
 
         // ---- 接进来的小游戏 ----
         /// <summary>小游戏的桌面，我该看见的那一份。没在玩就是 null，打完回大堂时也变回 null。</summary>

@@ -52,7 +52,7 @@ namespace Paws.Characters
 
         /// <summary>抽不抽烟。</summary>
         public bool Smoking { get; set; }
-        public SmokeLook Smoke { get; private set; }
+        SmokeLook smoke; /* 烟在哪里等到要画的时候再照着手掌算：揍人时手会再伸出去 */ public SmokeLook Smoke { get { var s = smoke; var arm = rig.Arm(HandSide.Right); s.At = new Pose(arm.Palm.TransformPoint(Pinch(arm)), arm.Palm.rotation * Quaternion.LookRotation(Vector3.up, Vector3.back)); return s; } }
         public float Dip { get; private set; } public int Landings { get; private set; }
         /// <summary>离地了几成，检查用。</summary>
         public float Air => air;
@@ -204,8 +204,8 @@ namespace Paws.Characters
                 for (int n = 0; n < arm.Fingers.Length; n++) arm.Fingers[n].localRotation = Quaternion.Euler(Mathf.Lerp(n == 4 ? curl * .62f : curl, n switch { 0 => 5, 1 => 9, 4 => 14, _ => 52 }, puff), 0, 0);
             }
             {   // 烟：从怀里拿出来以后就一直夹在指间
-                var arm = rig.Arm(HandSide.Right); var palm = arm.Palm; var mouth = rig.Anchor(RigAnchor.Mouth).position; var way2 = rig.Head.rotation * new Vector3(0, .06f, 1).normalized;
-                Smoke = new SmokeLook { Out = drag is Drag.Mouth or Drag.Down || drag == Drag.Away && held > .12f, At = new Pose(palm.TransformPoint(Pinch(arm)), palm.rotation * Quaternion.LookRotation(Vector3.up, Vector3.back)), Heat = glow, Puffs = puffs, Mouth = mouth + way2 * .012f, Way = way2 };
+                var mouth = rig.Anchor(RigAnchor.Mouth).position; var way2 = rig.Head.rotation * new Vector3(0, .06f, 1).normalized;
+                smoke = new SmokeLook { Out = drag is Drag.Mouth or Drag.Down || drag == Drag.Away && held > .12f, Heat = glow, Puffs = puffs, Mouth = mouth + way2 * .012f, Way = way2 };
             }
             if (lap != null) { bool down = k > .55f; if (skirt.gameObject.activeSelf == down) { lap.gameObject.SetActive(down); skirt.gameObject.SetActive(!down); } foreach (var g in under) if (g.activeSelf != down) g.SetActive(down); }   // 长裙站着时把腿全盖住了，里面那截不画，迈大步、跳起来膝盖就不会顶破裙子
             if (skirt != null) { skirt.localPosition = new Vector3(0, BodyShapes.SkirtTop - .055f * k, .01f * k); skirt.localRotation = Quaternion.Slerp(Quaternion.Euler(-lean * way.z * .8f + 1.6f * Mathf.Sin(t * 2) * going, 0, 2.4f * Mathf.Sin(t) * going + Mathf.Clamp(sway * .015f, -5, 5)), Quaternion.Euler(-78, 0, 0), k); skirt.localScale = Vector3.Lerp(new Vector3(1 + .10f * fall * air, 1 - .05f * fall * air, 1 + .10f * fall * air), new Vector3(.98f, .58f, .50f), k); }

@@ -24,7 +24,7 @@ namespace Paws.Characters
         public void Hit(int side)
         {
             left[I(side)] = HandTiming.BruiseSeconds; if (eyes == null) eyes = GetComponent<EyeLife>(); if (eyes != null) eyes.Blink(); if (film != null) return; block = new MaterialPropertyBlock();
-            var skin = GetComponent<MeshFilter>().sharedMesh; var g = Prim.Node("Bruise", transform); g.gameObject.AddComponent<MeshFilter>().sharedMesh = skin; film = g.gameObject.AddComponent<MeshRenderer>(); film.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var skin = GetComponent<MeshFilter>().sharedMesh; var g = Prim.Node("Bruise", transform); g.gameObject.layer = gameObject.layer; /* 大堂里自己的头放在自己的镜头不拍的那一层，淤青也要跟过去 */ g.gameObject.AddComponent<MeshFilter>().sharedMesh = skin; film = g.gameObject.AddComponent<MeshRenderer>(); film.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var m = new Material[skin.subMeshCount]; for (int i = 0; i < m.Length; i++) m[i] = PawsMat.Bruise(); film.sharedMaterials = m; var all = new System.Collections.Generic.List<Renderer>(); foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.name == "Fur") all.Add(r); hair = all.ToArray();
         }
 

@@ -10,7 +10,7 @@ namespace Paws.Flow
         /// <summary>相对“音效”多响；两声至少隔多久（秒）；音高上下差多少，每次不完全一样才像泡泡。</summary>
         const float Loud = .55f, Gap = .03f, Wobble = .09f, FlipLoud = .5f;
 
-        static AudioSource speaker; static AudioClip pop, slide; static float last = -1;
+        static AudioSource speaker; static AudioClip pop, slide, chip; static float last = -1;
         /// <summary>响过几次，检查用。</summary>
         public static int Pops { get; private set; }
 
@@ -21,9 +21,11 @@ namespace Paws.Flow
         }
         /// <summary>翻牌。</summary>
         public static void Flip() { if (!Application.isPlaying) return; Ready(); speaker.pitch = 1.15f + Random.Range(-Wobble, Wobble); speaker.PlayOneShot(slide, GameSettings.Current.Volume * FlipLoud); }
+        /// <summary>赚到一个筹码，“嗒”一声。</summary>
+        public static void Coin() { if (!Application.isPlaying) return; Ready(); speaker.pitch = 1.08f + Random.Range(-Wobble, Wobble); speaker.PlayOneShot(chip, GameSettings.Current.Volume * .7f); }
         static void Ready()
         {
-            if (speaker != null) return; var g = new GameObject("UiSounds"); Object.DontDestroyOnLoad(g); speaker = g.AddComponent<AudioSource>(); speaker.playOnAwake = false; speaker.spatialBlend = 0; pop = Resources.Load<AudioClip>("Paws/ButtonPop"); slide = Resources.Load<AudioClip>("Paws/CardSlide");
+            if (speaker != null) return; var g = new GameObject("UiSounds"); Object.DontDestroyOnLoad(g); speaker = g.AddComponent<AudioSource>(); speaker.playOnAwake = false; speaker.spatialBlend = 0; pop = Resources.Load<AudioClip>("Paws/ButtonPop"); slide = Resources.Load<AudioClip>("Paws/CardSlide"); chip = Resources.Load<AudioClip>("Paws/ChipDown");
         }
     }
 }

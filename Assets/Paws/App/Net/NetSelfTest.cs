@@ -52,7 +52,7 @@ namespace Paws.App
             Vector2 p = b.transform.position; yield return Point(p, false); yield return Point(p, true); yield return Point(p, false); yield return null;
         }
         Vector2 at; IEnumerator Point(Vector2 p, bool down) { at = p; InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left, down)); yield return null; yield return null; }
-        IEnumerator Aim(Func<Vector3> target, bool down = false) { for (int i = 0; i < 40; i++) { Vector2 p = T.Cam.Camera.WorldToScreenPoint(target()); yield return Point(Vector2.Lerp(at, p, .24f), down); } }
+        IEnumerator Aim(Func<Vector3> target, bool down = false) { float t = 0; for (int i = 0; i < 40 || t < .9f; i++) { Vector2 p = T.Cam.Camera.WorldToScreenPoint(target()); yield return Point(Vector2.Lerp(at, p, .24f), down); t += Time.unscaledDeltaTime; } }   // 不弹窗口时一秒几百帧，光数帧数的话头还没转到位
         IEnumerator Tap(Key k) { InputSystem.QueueStateEvent(keys, new KeyboardState(k)); yield return Wait(.05f); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Wait(.05f); }
 
         TableScene T; RoundGame G => T.Round.Game; int Me => T.Round.Me; HandsModel M(int seat) => ((HandsController)T.Hands.First(h => h.Setup.Seat == seat)).Model; HandsController Mine => (HandsController)T.Hands.First(h => h.Setup.IsLocal);
@@ -82,7 +82,7 @@ namespace Paws.App
                 Tell("seen_" + who + "_" + host, ""); yield return Until("两边都看完", () => Told("seen_" + who + "_" + !host) != null, 20);
             }
             for (int i = 0; i < 60; i++) { var d = Pal.At - H.Me.At; float off = Mathf.DeltaAngle(H.Me.Yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(Mathf.Clamp(off * 3, -60, 60), 0) }); yield return null; yield return null; }
-            FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20); yield return HopAndSmoke();
+            FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20); yield return HopAndSmoke(); yield return Fists();
         }
 
         /// <summary>面对面站着：一个人按空格跳、按住 Q 抽烟，另一个人都看得到。轮流来。</summary>
@@ -100,6 +100,17 @@ namespace Paws.App
                     int puffs = Pal.Walker.Smoke.Puffs; yield return Until("看到他手里有烟", () => Pal.Walker.Smoke.Out, 6); yield return Until("看到他吐了一口", () => Pal.Walker.Smoke.Puffs > puffs, 6); yield return Wait(.35f); yield return Shot("他在抽烟"); Tell("smoked_" + who, ""); yield return Until("看到他把烟收起来", () => !Pal.Walker.Smoke.Out, 8);
                 }
                 Tell("hopped_" + who + "_" + host, ""); yield return Until("两边都看完了", () => Told("hopped_" + who + "_" + !host) != null, 20);
+            }
+        }
+
+        /// <summary>还是面对面：一个人按右键揍一拳，两边都看到打中，挨打的那位脸上青了。轮流来。</summary>
+        IEnumerator Fists()
+        {
+            foreach (bool who in new[] { true, false })
+            {
+                int me = app.Rooms.Room.Me.Peer, him = app.Rooms.Room.Players.First(p => p.Peer != me).Peer, n = H.Fight.Hits; Tell("guard_" + who + "_" + host, ""); yield return Until("都站好了", () => Told("guard_" + who + "_" + !host) != null, 20);
+                if (who == host) { yield return Wait(.3f); InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Right)); yield return null; yield return null; InputSystem.QueueStateEvent(mouse, new MouseState()); } yield return Until(who == host ? "我的拳头打到他了" : "他一拳打过来了", () => H.Fight.Hits == n + 1, 4); Expect("脸上青了的是挨打的那位", H.Fight.Blue(who == host ? him : me) > 1 && H.Fight.Blue(who == host ? me : him) <= (who ? 0 : 3)); yield return Shot(who == host ? "揍他一拳" : "挨了一拳"); yield return Wait(1);
+                Tell("hit_" + who + "_" + host, ""); yield return Until("两边都看到了", () => Told("hit_" + who + "_" + !host) != null, 20);
             }
         }
 

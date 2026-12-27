@@ -19,15 +19,13 @@ namespace Paws.App
         // ---- 可调 ----
         /// <summary>手还没空时，这一下右键记多久，秒。</summary>
         const float WantSeconds = .6f;
-        /// <summary>打中那一下的火星多大（米）、多久。</summary>
-        const float StarSize = .150f, StarSeconds = .24f;
 
         public bool InputBlocked;
         /// <summary>打中过几拳，检查用。</summary>
         public int Hits { get; private set; }
 
         readonly Dictionary<int, HandsController> hands = new Dictionary<int, HandsController>(); readonly Dictionary<int, IBruise> faces = new Dictionary<int, IBruise>(); readonly Dictionary<int, (double start, int side)> aims = new Dictionary<int, (double, int)>(); readonly Dictionary<int, string> names = new Dictionary<int, string>();
-        int me, want = -1; float wantFor, star = 9; Camera cam; IKnock knock; SheriffDirector sheriff; AudioSource speaker; AudioClip thud; Transform spark; readonly System.Random random = new System.Random(3);
+        int me, want = -1; float wantFor; Camera cam; IKnock knock; SheriffDirector sheriff; PunchBurst burst;
 
         public static PunchDirector Create(Transform parent, TableSession s, IEnumerable<IHandsDriver> drivers, ISeatCamera cam, SheriffDirector sheriff)
         {
@@ -38,8 +36,7 @@ namespace Paws.App
         {
             me = s.LocalSeat; cam = c.Camera; knock = c as IKnock; sheriff = law; foreach (var p in s.Players) names[p.Seat] = p.Name;
             foreach (var h in all) { int from = h.Setup.Seat; hands[from] = h; faces[from] = h.Setup.Rig.Head.GetComponentInChildren<IBruise>(true); h.FaceOf = to => Spot(from, to); h.Model.Landed += to => Land(from, to); }
-            speaker = new GameObject("PunchSound").AddComponent<AudioSource>(); speaker.transform.SetParent(transform, false); speaker.playOnAwake = false; speaker.spatialBlend = .5f; speaker.minDistance = 1.5f; thud = Resources.Load<AudioClip>("Paws/PawPunch");
-            spark = Prim.Node("Spark", transform); Star(spark, 1, PawsMat.Glow(PawsMat.Hex("#FFC247"), .9f), 0); Star(spark, .62f, PawsMat.Glow(PawsMat.Hex("#FFF4D6"), 1f), -.004f); spark.gameObject.SetActive(false);
+            burst = new PunchBurst(transform);
         }
 
         // ---- 打哪里 ----
@@ -59,8 +56,7 @@ namespace Paws.App
         void Land(int from, int to)
         {
             if (!hands.TryGetValue(to, out var h) || to == from) return; int side = SideOf(from, to); Hits++; faces[to]?.Hit(side); h.Knock(side); if (to == me) { knock?.Knock(new Vector2(-side * HandsTuning.KnockEye.x, HandsTuning.KnockEye.y)); h.Model.Tell(Lang.F("{0} 揍了你一拳", names[from])); }
-            h.Performer?.HitBy(from); var at = Spot(from, to); speaker.transform.position = at; if (thud != null && Application.isPlaying) { speaker.pitch = .92f + .16f * (float)random.NextDouble(); speaker.PlayOneShot(thud, (to == me || from == me ? 1 : .7f) * GameSettings.Current.Volume); }
-            star = to == me ? 9 : 0; var back = hands[from].Setup.Rig.Seat().TransformPoint(SeatMetrics.Shoulder) - at; spark.position = at + back.normalized * .012f; spark.localRotation = Quaternion.Euler(0, 0, (float)random.NextDouble() * 60); Refresh(0);
+            h.Performer?.HitBy(from); burst.Hit(Spot(from, to), hands[from].Setup.Rig.Seat().TransformPoint(SeatMetrics.Shoulder), to == me || from == me, to == me); Refresh(0);
         }
 
         // ---- 每帧 ----
@@ -82,19 +78,12 @@ namespace Paws.App
         {
             foreach (var h in hands) if (h.Value.Performer != null && h.Value.Performer.Foes == null) { int self = h.Key; h.Value.Performer.Foes = hands.Keys.Where(s => s != self).ToArray(); }
             if (want >= 0) { var m = hands[me].Model; if ((!m.IsReturning || m.CanRush) && (m.Punch(want, m.Now) || !m.IsBusy)) want = -1; else if ((wantFor -= dt) <= 0) want = -1; }
-            foreach (var f in faces.Values) f?.Advance(dt); star += dt;
+            foreach (var f in faces.Values) f?.Advance(dt); burst.Advance(dt);
         }
         /// <summary>火星朝着镜头。淤青要跟着头走，所以放在大家都动完以后再推一次位置。</summary>
         public void Refresh(float dt)
         {
-            foreach (var f in faces.Values) f?.Advance(0); bool on = star < StarSeconds; if (spark.gameObject.activeSelf != on) spark.gameObject.SetActive(on); if (!on) return;
-            float u = star / StarSeconds; spark.localScale = Vector3.one * (StarSize * (u < .25f ? Mathf.Lerp(.35f, 1.1f, u * 4) : Mathf.Lerp(1.1f, 0, (u - .25f) * (u - .25f) * 1.78f))); float roll = spark.localEulerAngles.z; spark.rotation = Quaternion.LookRotation(spark.position - cam.transform.position) * Quaternion.Euler(0, 0, roll);
-        }
-
-        static void Star(Transform parent, float size, Material m, float z)
-        {
-            const int n = 9; var v = new Vector3[n * 2 + 1]; var t = new int[n * 6]; v[0] = new Vector3(0, 0, z); for (int i = 0; i < n * 2; i++) { float a = Mathf.PI * i / n, r = size * (i % 2 == 1 ? .56f : i % 4 == 0 ? 1 : .84f); v[i + 1] = new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, z); t[i * 3] = 0; t[i * 3 + 1] = i + 1; t[i * 3 + 2] = i == n * 2 - 1 ? 1 : i + 2; }
-            var mesh = new Mesh { name = "Star", vertices = v, triangles = t, hideFlags = HideFlags.DontSave }; mesh.RecalculateNormals(); mesh.RecalculateBounds(); var g = Prim.Node("Star", parent); g.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; var r2 = g.gameObject.AddComponent<MeshRenderer>(); r2.sharedMaterial = m; r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (var f in faces.Values) f?.Advance(0); burst.Face(cam.transform.position);
         }
     }
 }

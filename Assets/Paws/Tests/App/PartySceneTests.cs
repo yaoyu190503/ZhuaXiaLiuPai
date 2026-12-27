@@ -86,11 +86,25 @@ namespace Paws.Tests.App
             InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", true); var kb = InputSystem.AddDevice<Keyboard>("TestKeys"); try
             {
                 void Hold(bool on) { InputSystem.QueueStateEvent(kb, on ? new KeyboardState(Key.Q) : new KeyboardState()); InputSystem.Update(); kb.MakeCurrent(); }
-                Open(id, PartyGames.Find(id).Min); var room = (PartyRoom)scene.Room; int me = app.Rooms.Room.Me.Peer; var mine = room.Smoke(me); bool Told() => app.Rooms.Party.Purses.First(p => p.Peer == me).Smoking; Run(.2f); Assert.IsFalse(mine.Busy); Assert.IsTrue(room.Screen.Find("SmokeHint").gameObject.activeSelf);
+                Open(id, PartyGames.Find(id).Min); var room = (PartyRoom)scene.Room; int me = app.Rooms.Room.Me.Peer; var mine = room.Smoke(me); bool Told() => app.Rooms.Party.Purses.First(p => p.Peer == me).Smoking; Run(.2f); Assert.IsFalse(mine.Busy); Assert.IsTrue(room.Screen.Find("KeyHint").gameObject.activeSelf);
                 Hold(true); Run(.1f); Assert.IsTrue(mine.Smoking && mine.Busy); Assert.IsTrue(Told(), "告诉大家了"); Assert.IsFalse(Rooms.PartyHost.Broken); int most = 0; for (float t = 0; t < 3; t += .1f) { Run(.1f); most = Mathf.Max(most, mine.Puffs); } Assert.IsTrue(mine.Busy, "按着就一直抽"); Assert.Greater(most, 0, "吐出来的烟");
                 Hold(false); Run(.7f); Assert.IsFalse(mine.Smoking || mine.Busy, "松开就放下"); Assert.IsFalse(Told()); Hold(true); Run(.1f); Assert.IsTrue(Told()); app.Escape(); Run(.7f); Assert.IsFalse(mine.Smoking || Told(), "开着菜单当松开了"); app.Escape(); Run(.1f); Assert.IsTrue(Told(), "关了菜单还按着，接着抽"); Hold(false); Run(.1f); Assert.IsFalse(Told()); Assert.IsNull(scene.Failed);
             }
             finally { InputSystem.RemoveDevice(kb); InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", false); }
+        }
+        /// <summary>每个小游戏里都一样：鼠标指着谁按右键就揍谁，脸上青 3 秒；别人揍我我也看得到；开着菜单不算；不碰筹码。</summary>
+        [Test] public void EveryGame_RightClickPunches([ValueSource(nameof(Ids))] string id)
+        {
+            InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", true); var mouse = InputSystem.AddDevice<Mouse>("TestMouse"); try
+            {
+                Open(id, PartyGames.Find(id).Max); var room = (PartyRoom)scene.Room; int me = app.Rooms.Room.Me.Peer; var look = (Paws.World.SeatCameraView)room.Eyes; room.Eyes.Camera.aspect = 16f / 9; Run(.2f); int landed = 0; room.Fight.Landed += (a, b, side) => { if (a == me) landed++; }; int[] Purses() => app.Rooms.Party.Purses.Select(p => p.Chips + p.OnTable).ToArray();
+                void Right(Vector2 at) { foreach (bool down in new[] { false, true, false }) { InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Right, down)); InputSystem.Update(); mouse.MakeCurrent(); Run(Dt); } }
+                Vector2 Find(int who) { for (float x = 0; x <= 1; x += .1f) foreach (int s in new[] { 1, -1 }) { look.LookNow(x * s, 0); var c = room.Eyes.Camera.WorldToViewportPoint(scene.Room.Rigs[scene.Setup.Of(who).Seat].Root.TransformPoint(new Vector3(0, 1.13f, .04f))); if (c.z > .3f && c.x > .1f && c.x < .9f && room.Fight.At(c) == who) return room.Eyes.Camera.ViewportToScreenPoint(c); } Assert.Fail("看不见 " + who); return default; }
+                foreach (var p in scene.Setup.People.Where(p => p.Peer != me)) { var at = Find(p.Peer); int n = landed; Right(at); Assert.IsTrue(room.Fight.Busy(me)); Run(HandTiming.PunchHit + .1f); Assert.AreEqual(n + 1, landed); Assert.Greater(room.Fight.Blue(p.Peer), 2, p.Name); Run(1); Assert.IsFalse(room.Fight.Busy(me)); Assert.AreEqual(Vector3.one, room.Body(me).Rig.Arm(HandSide.Right).Elbow.localScale, "手臂变回原来的长短"); }
+                Run(3.2f); int foe = scene.Setup.People.First(p => p.Peer != me).Peer; Right(new Vector2(2, 2)); Assert.IsFalse(room.Fight.Busy(me), "没指着人"); app.Escape(); Run(.1f); Right(Find(foe)); Assert.IsFalse(room.Fight.Busy(me), "开着菜单打不了"); app.Escape(); Run(.1f);
+                scene.Setup.Punches(foe, me); Run(HandTiming.PunchHit + .1f); Assert.Greater(room.Fight.Blue(me), 2, "别人揍我"); Assert.IsNull(scene.Failed); CollectionAssert.IsEmpty(logs);
+            }
+            finally { InputSystem.RemoveDevice(mouse); InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", false); }
         }
         /// <summary>画面出错只影响自己这一桌：说一声，照样能打完回大堂。</summary>
         [Test] public void BrokenPicture_DoesNotStopTheGame()

@@ -39,6 +39,18 @@ namespace Paws.Tests.Core
         }
         /// <summary>落了地要马上说，不然朋友看到他脚离地悬着。</summary>
         [Test] public void Walk_LandingCountsAsMoving() { Assert.IsFalse(new WalkSpot(0, 0, 0, 0, 0, .006f).Same(new WalkSpot(0, 0, 0))); Assert.IsTrue(new WalkSpot(0, 0, 0, 0, 0, .2f).Same(new WalkSpot(0, 0, 0, 0, 0, .206f))); }
+        /// <summary>揍人：谁揍谁，房主那边转给别人，出拳的人自己不再收一次；揍自己、揍不在的人都不算；连着打不会一拳接一拳。</summary>
+        [Test] public void Punch_ReachesEveryoneElse()
+        {
+            var h = Host(6); var a = Friend(h, "一一"); var b = Friend(h, "二二"); int A = a.Room.Me.Peer, B = b.Room.Me.Peer; var got = new Dictionary<NetRoomService, List<(int, int)>>(); foreach (var s in open) { var l = got[s] = new List<(int, int)>(); s.Punched += (x, y) => l.Add((x, y)); }
+            a.Punch(B); Assert.IsTrue(Until(() => got[h].Count == 1 && got[b].Count == 1)); Assert.AreEqual((A, B), got[b][0]); a.Punch(B); a.Punch(A); h.Punch(77); Until(() => false, .3); Assert.AreEqual(1, got[b].Count, "太快了"); h.Punch(A); Assert.IsTrue(Until(() => got[a].Count == 1 && got[b].Count == 2)); Assert.AreEqual((0, A), got[a][0]); Assert.AreEqual(1, got[h].Count, "自己出的拳不报给自己"); Assert.AreEqual(1, a.Room.Players.Count(p => p.Chips != Chips.Start) + 1);
+        }
+        /// <summary>算题：客人答对了，房主再算一遍才发筹码，大家看到的数一样；答错的、乱编的题都不算；答得太快也有个限度。</summary>
+        [Test] public void Solve_HostPaysOnce()
+        {
+            var h = Host(4); var a = Friend(h, "一一"); int A = a.Room.Me.Peer; int Has(NetRoomService s) => s.Room.Players.First(p => p.Peer == A).Chips; var sum = new Sum(3, 5, false); Assert.IsTrue(a.Solve(sum, 8)); Assert.IsTrue(Until(() => Has(h) == Chips.Start + SumPay.Each && Has(a) == Has(h))); Assert.IsFalse(a.Solve(sum, 7)); Assert.IsFalse(a.Solve(new Sum(9, 9, false), 18)); Assert.IsFalse(h.Solve(sum, 9)); Assert.IsTrue(h.Solve(new Sum(9, 4, true), 5)); Assert.AreEqual(Chips.Start + SumPay.Each, h.Room.Me.Chips);
+            for (int i = 0; i < 30; i++) a.Solve(sum, 8); Until(() => false, .4); Assert.LessOrEqual(Has(h), Chips.Start + SumPay.Each * (SumPay.Burst + 3)); int most = Has(h); Until(() => false, .5); Assert.AreEqual(most, Has(a));
+        }
         [Test] public void TypedAddress_WorksToo() { var h = Host(); var g = New(); Assert.IsTrue(Enter(g, "127.0.0.1:" + h.Port).Ok); }
         [Test] public void TwoPeopleStart_ComputersFillIn_NobodySeesOthersCards()
         {

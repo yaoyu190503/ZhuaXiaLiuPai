@@ -25,6 +25,8 @@ namespace Paws.Party
         public ISeatCamera Eyes { get; } public IReadOnlyList<ICharacterRig> Rigs => rigs; public PartyBody Body(int peer) => bodies[peer];
         /// <summary>每个人抽烟的样子。按住 Q 抽、松开收、告诉大家，都由这里管，小游戏不用写。</summary>
         public PartySmoke Smoke(int peer) => smokes[peer]; readonly Dictionary<int, PartySmoke> smokes = new Dictionary<int, PartySmoke>(); RectTransform hint; bool puffing;
+        /// <summary>互相揍人：鼠标指着谁按右键就揍谁，大家都看得到。也由这里管，小游戏不用写。</summary>
+        public Brawl Fight { get; }
         /// <summary>这个小游戏自己的那副牌，null 是扑克牌。自己另外摆牌时交给 PokerLook.Make 和 Show。</summary>
         protected CardSheet Cards { get; }
         /// <summary>现在的局面。</summary>
@@ -42,7 +44,10 @@ namespace Paws.Party
             speaker = g.AddComponent<AudioSource>(); speaker.playOnAwake = false; speaker.spatialBlend = 0; foreach (var x in new[] { (PartySound.CardSlide, "CardSlide"), (PartySound.CardDown, "CardDown"), (PartySound.Chip, "ChipDown"), (PartySound.ChipsSlide, "ChipSlide"), (PartySound.Win, "ChipWin"), (PartySound.YourTurn, "TurnDing") }) clips[x.Item1] = Resources.Load<AudioClip>("Paws/" + x.Item2);
             On = new PartyProps(Table.Root, Play, Cards); Tags = new PartyTags(Screen, Eyes.Camera); Bar = new PartyBar(Screen, (act, n) => Setup.Do(act, n));
             foreach (var b in bodies) { var p = b.Value.Rig.Root.gameObject.AddComponent<PartySmoke>(); p.Init(b.Value); smokes[b.Key] = p; }
-            hint = Ui.Rect(Screen, 0, 0, 224, 54, new Color(.08f, .07f, .11f, .88f), 0, 12, "SmokeHint").rectTransform; hint.anchorMin = hint.anchorMax = hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(670, 19); Ui.Rect(hint, 10, 10, 34, 34, FlowStyle.LampLight, 0, 6); Ui.Label(hint, "Q", 10, 10, 34, 34, 22, FlowStyle.Ink, TextAnchor.MiddleCenter); Ui.Label(hint, Lang.T("按住抽烟"), 50, 2, 168, 50, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            Fight = new Brawl(s.Parent, () => Eyes.Camera) { Me = Me.Peer, Tell = who => Setup.Punch(who) }; foreach (var b in bodies) Fight.Put(b.Key, b.Value.Rig, !b.Value.Mine); Setup.Punched += Fight.Punch;
+            Fight.Landed += (from, to, side) => { if (to != Me.Peer) return; (Eyes as IKnock)?.Knock(Brawl.Jolt(side)); Setup.Say(Lang.F("{0} 揍了你一拳", Name(from))); };
+            hint = Ui.Rect(Screen, 0, 0, 224, 98, new Color(.08f, .07f, .11f, .88f), 0, 12, "KeyHint").rectTransform; hint.anchorMin = hint.anchorMax = hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(670, 19); Text Row(float y, string text) => Ui.Label(hint, text, 50, y, 168, 42, 21, FlowStyle.Cream, TextAnchor.MiddleCenter);
+            var mouse = Ui.Rect(hint, 14, 9, 26, 36, FlowStyle.Cream, 0, 9, "Mouse").transform; Ui.Rect(mouse, 14, 2, 10, 15, FlowStyle.Lamp, 0, 4); Row(6, Lang.T("揍鼠标指着的人")); Ui.Rect(hint, 10, 54, 34, 34, FlowStyle.LampLight, 0, 6); Ui.Label(hint, "Q", 10, 54, 34, 34, 22, FlowStyle.Ink, TextAnchor.MiddleCenter); Row(50, Lang.T("按住抽烟"));
         }
 
         // ================= 小游戏写这个 =================
@@ -86,6 +91,11 @@ namespace Paws.Party
         {
             bool on = !blocked && Now != null && Now.Stage != PartyStage.Wait && Keyboard.current != null && Keyboard.current.qKey.isPressed; if (on == puffing) return; puffing = smokes[Me.Peer].Smoking = on; Setup.Do(PartyHost.Smoke, on ? 1 : 0);
         }
-        public virtual void Step(float dt) { Puff(); On.Step(dt); foreach (var b in bodies.Values) b.Step(dt); foreach (var s in smokes.Values) s.Step(dt); Tags.Step(); Bar.Step(Now != null && Now.Stage == PartyStage.Play && Now.Table != null ? Now.Table.Left : 0); }
+        /// <summary>按了右键：揍鼠标指着的那位。</summary>
+        void Swing()
+        {
+            var m = Mouse.current; if (blocked || Now == null || Now.Stage == PartyStage.Wait || m == null || !m.rightButton.wasPressedThisFrame) return; int who = Fight.At(Eyes.Camera.ScreenToViewportPoint(m.position.ReadValue())); if (who < 0) Setup.Say(Lang.T("把鼠标移到一位玩家身上，再按右键")); else Fight.Punch(Me.Peer, who);
+        }
+        public virtual void Step(float dt) { Puff(); Swing(); On.Step(dt); foreach (var b in bodies.Values) b.Step(dt); foreach (var s in smokes.Values) s.Step(dt); Fight.Step(dt); foreach (var s in smokes) if (Fight.Busy(s.Key)) s.Value.Follow(); Tags.Step(); Bar.Step(Now != null && Now.Stage == PartyStage.Play && Now.Table != null ? Now.Table.Left : 0); }
     }
 }

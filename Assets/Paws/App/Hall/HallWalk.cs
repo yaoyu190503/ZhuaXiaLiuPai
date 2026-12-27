@@ -13,6 +13,8 @@ namespace Paws.App
         public bool Space;
         /// <summary>按着 Q：一口一口抽，松开就收起来。</summary>
         public bool Smoke;
+        /// <summary>按了一下右键：揍正看着的那位。</summary>
+        public bool Punch;
         /// <summary>坐在牌桌边时鼠标放出来了，它在画面的哪里：左右、上下，-1 到 1，中间是 0。</summary>
         public Vector2 Aim;
     }

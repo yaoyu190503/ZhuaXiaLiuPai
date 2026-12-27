@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using Paws.App.Shots;
 using Paws.Core;
@@ -51,6 +52,16 @@ namespace Paws.App.Editor
         }
         /// <summary>放在说明里的图：不带角上的小条和消息。</summary>
         internal static Camera Poster(Camera c, bool hud = false) { app.TopLayer.gameObject.SetActive(false); hall.Hud.Canvas.enabled = hud; hall.Voice.gameObject.SetActive(false); return c; }
+        /// <summary>互相揍人：一位朋友站在跟前，我出拳 t 秒以后；me 是他揍我。</summary>
+        static Camera Punching(float t, bool me = false, float pitch = 0)
+        {
+            Make(3, new Vector3(0, 0, -4.7f), 0); for (int i = 0; i < 90 && !hall.Folk.Any(f => f.Seat == null); i++) Run(1); var f = hall.Folk.First(x => x.Seat == null); for (int i = 0; i < 36; i++) { var d = Quaternion.Euler(0, 180 + i * 10, 0) * Vector3.forward; if (hall.View.Map.Room(f.At + d * 1.25f) < .3f) continue; hall.Me.Put(new Pose(f.At + d * 1.25f, Quaternion.LookRotation(-d))); break; }
+            hall.Me.Pitch = pitch; Run(.2f); if (me) hall.Fight.Punch(f.Peer, app.Rooms.Room.Me.Peer); else hall.Step(new HallInput { Punch = true }, false, Dt); Run(t); return hall.Camera;
+        }
+        [PawsShot("hallui_g_punch_out")] static Camera G1() => Punching(.17f);
+        [PawsShot("hallui_g_punch_hit")] static Camera G2() => Punching(.30f);
+        [PawsShot("hallui_g_punch_after")] static Camera G3() => Punching(1.3f);
+        [PawsShot("hallui_g_punched")] static Camera G4() => Punching(.30f, true);
         [PawsShot("poster_hall")] static Camera P1() => Poster(Make(4, new Vector3(-.5f, 0, -4.9f), 4, 0, "fox", null, 3.2f));
         [PawsShot("poster_mirror")] static Camera P2() => Poster(Make(2, new Vector3(-3.8f, 0, -4.4f), 184, 6, "panda"));
         [PawsShot("poster_games")] static Camera P3() => Poster(Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new GamePage())));

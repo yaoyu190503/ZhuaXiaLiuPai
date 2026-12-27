@@ -26,11 +26,12 @@ namespace Paws.App
         /// <summary>搭起来。截图和测试也从这里进。</summary>
         public void Build(FlowApp a, TableSession s)
         {
-            app = a; Setup = PartySetup.For(transform, s); Setup.Do = (act, n) => { if (!blocked || act == PartyHost.Smoke && n == 0) app.Rooms.PlayParty(act, n); }; if (Application.isPlaying) foreach (var p in s.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look);
+            app = a; Setup = PartySetup.For(transform, s); Setup.Do = (act, n) => { if (!blocked || act == PartyHost.Smoke && n == 0) app.Rooms.PlayParty(act, n); }; Setup.Punch = who => app.Rooms.Punch(who); Setup.Say = text => app.Toast(text, 1.6f); app.Rooms.Punched += Struck; if (Application.isPlaying) foreach (var p in s.Players) PawsFactories.Characters.Warm(p.AnimalId, p.Look);
             Try(() => { var m = PartyRooms.Find(s.Game); if (m == null) throw new Exception("没有找到编号是 " + s.Game + " 的 IPartyMaker"); Room = m.Build(Setup); if (Room?.Eyes?.Camera == null) throw new Exception("画面没有给出镜头 Eyes"); }); var eye = Failed == null ? Room.Eyes.Camera : Spare(); Curtain = new PartyCurtain(transform, eye, Setup, () => app.Rooms.CloseParty(), app.Rooms.Room);
             if (Failed == null) Try(() => Voice = VoiceTable.Create(transform, s, Room.Rigs.ToList(), Setup.People.ToList(), Room.Eyes, PawsFactories.Voice)); app.Rooms.PartyMoved += Moved; Moved(); Deal();
         }
-        void OnDestroy() { if (app != null) app.Rooms.PartyMoved -= Moved; }
+        void OnDestroy() { if (app == null) return; app.Rooms.PartyMoved -= Moved; app.Rooms.Punched -= Struck; }
+        void Struck(int from, int to) { if (Failed == null) Try(() => Setup.Punches(from, to)); }
         void Moved() => dirty = true;
         void Deal() { if (!dirty) return; dirty = false; var now = app.Rooms.Party; if (now == null) return; if (now.Unread != null) Fail(now.Unread); if (Failed == null && now.Table != null) Try(() => Room.Show(now)); Curtain.Show(now, Failed != null); }
 

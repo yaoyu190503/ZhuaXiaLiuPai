@@ -212,11 +212,31 @@ namespace Paws.Tests.App
             PawsBootstrap.Register(); var root = new GameObject("Folk"); try
             {
                 var f = new HallFolk(new SeatPlayer { Peer = 4, Seat = 1, AnimalId = "cat", Name = "猫" }); var r = new System.Random(3); const float d = 1f / 60, from = 2.03f; WalkSpot At(float t) { float u = t - from; return new WalkSpot(0, 0, 90, 0, 0, u < 0 ? 0 : Mathf.Max(0, WalkMetrics.JumpSpeed * u - .5f * WalkMetrics.Gravity * u * u), t > 3); }
-                f.Hear(At(0), 1, 0); double stamp = 1; float next = 1.9f, top = 0, most = 0, last = 0; for (float now = 0; now < 7; now += d) { if (now >= next) { f.Hear(At(next), ++stamp, now); next += 1 / 15f + (float)(r.NextDouble() - .5) * .04f; } f.Step(root.transform, now, d); top = Mathf.Max(top, f.At.y); most = Mathf.Max(most, Mathf.Abs(f.At.y - last)); last = f.At.y; if (now < 3) Assert.IsFalse(f.Walker.Smoke.Out); }
+                f.Hear(At(0), 1, 0); double stamp = 1; float next = 1.9f, top = 0, most = 0, last = 0; for (float now = 0; now < 7; now += d) { if (now >= next) { f.Hear(At(next), ++stamp, now); next += 1 / 15f + (float)(r.NextDouble() - .5) * .04f; } f.Step(root.transform, now, d); f.Puff(d); top = Mathf.Max(top, f.At.y); most = Mathf.Max(most, Mathf.Abs(f.At.y - last)); last = f.At.y; if (now < 3) Assert.IsFalse(f.Walker.Smoke.Out); }
                 Assert.That(top, Is.InRange(.35f, .43f)); Assert.Less(most, WalkMetrics.JumpSpeed * d * 1.9f, "上下一顿一顿的"); Assert.AreEqual(0, f.At.y); Assert.AreEqual(1, f.Walker.Landings); Assert.IsTrue(f.Walker.Smoke.Out); Assert.GreaterOrEqual(f.Walker.Smoke.Puffs, 1); Assert.IsTrue(root.GetComponentsInChildren<Transform>().Any(t => t.name == "Cigarette")); f.Remove(); Assert.AreEqual(0, root.transform.childCount, "人走了，烟也要收干净");
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        // ---- 互相揍人 ----
+        int NearFriend() { var f = hall.Folk.First(x => x.Seat == null); var p = f.At; for (int i = 0; i < 36; i++) { var d = Quaternion.Euler(0, i * 10, 0) * Vector3.forward; var at = p + d * 1.3f; if (hall.View.Map.Room(at) < R + .05f) continue; hall.Me.Put(new Pose(at, Quaternion.LookRotation(-d))); Run(.1f); if (hall.Near == null) return f.Peer; } Assert.Fail("旁边没有空地"); return 0; }
+        static readonly HallInput Fist = new HallInput { Punch = true };
+        /// <summary>大堂里走近一位看着他按右键：揍得到，脸上青 3 秒就没了，手臂变回来；太远、没对着人就不打，说一声。</summary>
+        [Test] public void Punch_InTheLobby()
+        {
+            Enter(); Clear(); hall.Step(Fist, false, Dt); Run(.4f); Assert.AreEqual(0, hall.Fight.Hits); for (float t = 0; t < 60 && !hall.Folk.Any(f => f.Seat == null); t += 1) Run(1); int who = NearFriend(); var body = hall.Folk.First(f => f.Peer == who).Walker; hall.Step(Fist, false, Dt); Assert.IsTrue(hall.Fight.Busy(Peer)); Run(.45f); Assert.AreEqual(1, hall.Fight.Hits); Assert.Greater(hall.Fight.Blue(who), 2);
+            Run(.8f); Assert.AreEqual(Vector3.one, hall.Body.Rig.Arm(HandSide.Right).Elbow.localScale); Run(3.2f); Assert.AreEqual(0, hall.Fight.Blue(who)); Assert.AreEqual(Chips.Start, rooms.Room.Me.Chips);
+            int hits = hall.Fight.Hits; hall.Fight.Punch(who, Peer); Run(.4f); Assert.Greater(hall.Fight.Hits, hits); Assert.Greater(hall.Fight.Blue(Peer), 2, "朋友也揍得到我"); foreach (var film in hall.Body.Rig.Head.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Bruise")) Assert.AreEqual(film.parent.gameObject.layer, film.gameObject.layer, "自己的镜头不该看到自己脸上的淤青");
+        }
+        /// <summary>抽着烟、坐在二十一点桌边也能揍，鼠标指着谁揍谁；牌和注都不动。</summary>
+        [Test] public void Punch_AtTheTwentyTable_WhileSmoking()
+        {
+            Enter(); for (float t = 0; t < 60 && !hall.Folk.Any(); t += 1) Run(1); int who = hall.Folk.First().Peer; SitAt(1); rooms.SeatFriend(who, 4); Run(1.5f); Assert.IsTrue(At21(hall.Folk.First(f => f.Peer == who).Seat)); int bet = T.Of(Peer).Bet;
+            Vector2 aim = default; var q = new HallInput { Smoke = true }; bool Seek() { if (hall.Fight.At((aim + Vector2.one) * .5f, 5) == who) return true; for (float x = -1; x <= 1; x += .05f) for (float y = -1; y <= 1; y += .05f) if (hall.Fight.At((new Vector2(x, y) + Vector2.one) * .5f, 5) == who) { aim = new Vector2(x, y); return false; } return false; }
+            for (int n = 0; n < 60 && !Seek(); n++) { q.Aim = aim; Run(.1f, q); } Run(1.5f, q); if (!Seek()) { q.Aim = aim; Run(.03f, q); } Assert.AreEqual(who, hall.Fight.At((aim + Vector2.one) * .5f, 5), "坐在一桌该指得到");   // 鼠标一动镜头也跟着转，来回找几次
+            Assert.IsTrue(hall.Smoke.Out); hall.Step(new HallInput { Smoke = true, Aim = aim, Punch = true }, false, Dt); Run(.45f, q); Assert.AreEqual(1, hall.Fight.Hits); Assert.Greater(hall.Fight.Blue(who), 2); Run(1.2f, q); Assert.IsTrue(hall.Smoke.Out, "打完接着抽"); Assert.AreEqual(bet, T.Of(Peer).Bet);
+        }
+        static bool At21(HallSeat s) => s != null && s.Game == GameCatalog.Blackjack;
 
         // ---- 二十一点 ----
         TwentyTable T => rooms.Twenty; int Peer => rooms.Room.Me.Peer; HallSeat Stool(int c) => hall.View.Seats.First(s => s.Game == GameCatalog.Blackjack && s.Chair == c);

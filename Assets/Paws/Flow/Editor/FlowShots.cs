@@ -105,6 +105,9 @@ namespace Paws.Flow.Editor
         [PawsShot("flow_17_hall_menu")] static Camera S33() => Make(a => { Lobby(a, 0); a.Show(new HallMenuPage()); });
         [PawsShot("flow_17_hall_menu_bigtext")] static Camera S34() => Make(a => { GameSettings.Current.TextSize = 2; Lobby(a, 0); a.Show(new HallMenuPage()); });
         [PawsShot("flow_17_soon")] static Camera S35() => Make(a => { Lobby(a, 0); a.Use(HallDo.Shop, ""); });
+        [PawsShot("flow_18_sums")] static Camera S36() => Make(a => { Lobby(a, 0); a.Show(new SumPage()); });
+        [PawsShot("flow_18_sums_right")] static Camera S37() => Make(a => { Lobby(a, 0); var p = new SumPage(); a.Show(p); for (int i = 0; i < 12; i++) { p.Answer(p.Now.Answer); Run(a, .6f); } p.Answer(p.Now.Answer); });
+        [PawsShot("flow_18_sums_wrong")] static Camera S38() => Make(a => { GameSettings.Current.TextSize = 2; Lobby(a, 0); var p = new SumPage(); a.Show(p); p.Answer((p.Now.Answer + 1) % 11); });
         [PawsShot("flow_10_table_menu")] static Camera S11() => OverTable(a => a.OpenTableMenu());
         [PawsShot("flow_10_table_hint")] static Camera S11C() => OverTable(a => { });
         [PawsShot("flow_10_table_leave")] static Camera S11B() => OverTable(a => { a.OpenTableMenu(); Click("Leave"); });

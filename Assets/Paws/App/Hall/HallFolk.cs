@@ -44,8 +44,10 @@ namespace Paws.App
             {
                 if (Application.isPlaying && !warm.IsCompleted) return; Walker = PawsFactories.Walkers.Create(Player.AnimalId, parent, Player.Look); Walker.Seat = Seat; Walker.Put(At = to, yaw = s.Yaw); pitch = s.Pitch; steps = StepSounds.Create(Walker, 1); smoke = new HallSmoke(parent, Walker, false);   // 毛先在后台算好，走进来的时候别人不会卡一下
             }
-            if ((to - At).sqrMagnitude > 4) { At = to; vel = Vector3.zero; } else { float y = Mathf.Lerp(At.y, to.y, 1 - Mathf.Exp(-dt / Hop)); if (to.y <= 0 && y < .004f) y = 0; At = Vector3.SmoothDamp(At, to, ref vel, Smooth, Mathf.Infinity, dt); At = new Vector3(At.x, y, At.z); } float k = 1 - Mathf.Exp(-dt * 18); yaw = Mathf.LerpAngle(yaw, s.Yaw, k); pitch = Mathf.Lerp(pitch, s.Pitch, k); Walker.Seat = Seat; Walker.Smoking = s.Smoke; Walker.Step(At, WalkSpot.Turn(yaw), pitch, dt); steps.Step(); smoke.Step(dt);
+            if ((to - At).sqrMagnitude > 4) { At = to; vel = Vector3.zero; } else { float y = Mathf.Lerp(At.y, to.y, 1 - Mathf.Exp(-dt / Hop)); if (to.y <= 0 && y < .004f) y = 0; At = Vector3.SmoothDamp(At, to, ref vel, Smooth, Mathf.Infinity, dt); At = new Vector3(At.x, y, At.z); } float k = 1 - Mathf.Exp(-dt * 18); yaw = Mathf.LerpAngle(yaw, s.Yaw, k); pitch = Mathf.Lerp(pitch, s.Pitch, k); Walker.Seat = Seat; Walker.Smoking = s.Smoke; Walker.Step(At, WalkSpot.Turn(yaw), pitch, dt); steps.Step();
         }
+        /// <summary>画手上的烟。等拳头的动作也摆好了再叫，烟才跟着手走。</summary>
+        public void Puff(float dt) => smoke?.Step(dt);
         public void Remove() { if (Walker == null) return; smoke.Dispose(); if (Application.isPlaying) Object.Destroy(Walker.Root.gameObject); else Object.DestroyImmediate(Walker.Root.gameObject); Walker = null; }
     }
 

@@ -20,12 +20,12 @@ namespace Paws.Core
         /// <summary>这么久没有某人的消息，就当他不在大堂里。</summary>
         public const double WalkGone = 4;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 16;
+        public const int Version = 17;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;
 
-        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Act, Give, PartyAct, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks, Twenty, PartyStart, PartyDeal }
+        enum M { Hello = 1, Call, Hold, Move, Profile, AtTable, Bye, Ping, Pong, Voice, Walk, Act, Give, PartyAct, Punch, Solve, Welcome = 32, Refuse, Room, Note, Start, Closed, Kicked, Walks, Twenty, PartyStart, PartyDeal, Punched }
 
         sealed class Guest { public NetPipe Pipe; public int Id; public bool In, Seated; public double Since, NextPing; public long Token; public EndPoint Udp; }
 
@@ -163,6 +163,12 @@ namespace Paws.Core
         {
             var r = Room.Give(from, peer, n, game.Table.Held(from.Peer)); if (!r.Ok) return r; Tell(/*zh*/"{0} 送给 {1} {2} 筹码", null, null, Room.DisplayName(from), Room.DisplayName(Room.Players.First(p => p.Peer == peer)), n.ToString()); game.Trim(from.Peer); Share(); Deal21(); return r;
         }
+        /// <summary>算题赚筹码。客人先自己算一遍，对了再请房主加。</summary>
+        public bool Solve(Sum s, int answer)
+        {
+            if (Room?.Me == null) return false; if (IsHost) return Solve(Room.Me, s, answer); if (Room.Phase == RoomPhase.InGame || !s.Fine || s.Answer != answer) return false; host?.Send((int)M.Solve, w.Clear().Byte(s.A).Byte(s.B).Bool(s.Minus).Byte(answer)); return true;
+        }
+        readonly SumPay sums = new SumPay(); bool Solve(SeatPlayer who, Sum s, int answer) { if (!s.Fine || s.Answer != answer || !sums.Take(who.Peer, NetPipe.Clock) || !Room.Earn(who, s, answer)) return false; Share(); return true; }
         /// <summary>打完算筹码：只有房主算，算完马上让大家都看到。</summary>
         RoundBill PayUp(int winner, List<(int Seat, int Cards)> left) { if (Room == null) return null; var b = Room.PayUp(winner, left); Share(); return b; }
         /// <summary>房主收了这一局，大家回大堂。客人自己先回来也行，等房主。</summary>
@@ -233,7 +239,7 @@ namespace Paws.Core
         public void PartyReady() { if (party == null) { if (rules != null) Ready(); } else { party.Arrive(0); DealParty(); } }
         public void PlayParty(int act, int n = 0) { if (party != null) { party.Do(0, act, n); DealParty(); } else if (rules != null) host?.Send((int)M.PartyAct, w.Clear().Int(act).Int(n)); }
         public void CloseParty() { if (party != null) { party.Close(); DealParty(); } }
-        void FoldParty() { party = null; rules = null; if (Party == null) return; Party = null; PartyMoved?.Invoke(); }
+        void FoldParty() { scuffle.Clear(); party = null; rules = null; if (Party == null) return; Party = null; PartyMoved?.Invoke(); }
         void DealParty()
         {
             if (party == null || dealt == party.Changes) return; dealt = party.Changes; foreach (var g in guests) if (g.In) { party.Write(w, g.Id); g.Pipe.Send((int)M.PartyDeal, w); } Party = party.See(0); PartyMoved?.Invoke();
@@ -254,6 +260,16 @@ namespace Paws.Core
         }
         /// <summary>陪练的名字用自己这边的语言。</summary>
         static void NameBots(TableSession s) { int n = 0; foreach (var p in s.Players.OrderBy(p => p.Seat)) if (p.Bot) p.Name = Lang.F("陪练{0}", ++n); }
+
+        // ================= 互相揍人 =================
+        readonly Scuffle scuffle = new Scuffle(); public event Action<int, int> Punched;
+        public void Punch(int peer) { if (Room?.Me == null) return; if (IsHost) Strike(Room.Me.Peer, peer); else host?.Send((int)M.Punch, w.Clear().Short(peer)); }
+        /// <summary>房主把关：两个人都得在，《爪下留牌》牌桌上有自己的一套。准了就告诉别的人，出拳的那位自己已经在演了。</summary>
+        void Strike(int from, int to)
+        {
+            if (Room.Phase == RoomPhase.InGame && party == null) return; var bot = party != null ? table.FirstOrDefault(p => p.Bot && p.Peer == to) : null; if (bot == null && Room.Players.All(p => p.Peer != to)) return; if (scuffle.Throw(from, to, bot != null, NetPipe.Clock)) Struck(from, to);
+        }
+        void Struck(int from, int to) { foreach (var g in guests) if (g.In && g.Id != from) g.Pipe.Send((int)M.Punched, w.Clear().Short(from).Short(to)); if (from != Room.Me.Peer) Punched?.Invoke(from, to); }
 
         // ================= 语音 =================
         public void SendVoice(byte[] packet, int length) { if (IsHost) Spread(packet, length, null); else if (host != null) { if (!(fastOk && Shoot(packet, length, null, myToken))) host.Send((int)M.Voice, w.Clear().Bytes(packet, 0, length)); } }
@@ -295,6 +311,7 @@ namespace Paws.Core
             PollFast(); Poke();
             if (Room != null && Room.Phase == RoomPhase.Countdown && (Room.CountdownLeft -= dt) <= 0) { if (IsHost) Begin(); else Room.CountdownLeft = 0; }
             if (Room != null && Room.Phase != RoomPhase.InGame) { if (IsHost) { game.Tick(dt); Deal21(); } else if (shown.Left > 0) shown.Left = Math.Max(0, shown.Left - dt); }
+            if (IsHost && Room != null) while (scuffle.Due(NetPipe.Clock, out int hits, out int gets)) if (party != null && Room.Players.Any(p => p.Peer == gets)) Struck(hits, gets);
             Party?.Pass(dt); if (party != null) { party.Tick(dt); DealParty(); if (party.Finished) ReturnToLobby(); }
             SendWalks(); Flush();
         }
@@ -338,6 +355,8 @@ namespace Paws.Core
                 case M.Act: var act = (TwentyAct)r.Pick((int)TwentyAct.NoInsure); int much = r.Int(); if (Room.Phase != RoomPhase.InGame) { this.game.Do(who.Peer, act, much); Deal21(); } break;
                 case M.PartyAct: int does = r.Int(), some = r.Int(); if (party != null) { party.Do(g.Id, does, some); DealParty(); } break;
                 case M.Give: int peer = r.Short(); int many = r.Int(); Give(who, peer, many); break;
+                case M.Solve: var sum = new Sum(r.Byte(), r.Byte(), r.Bool()); Solve(who, sum, r.Byte()); break;
+                case M.Punch: Strike(who.Peer, r.Short()); break;
                 case M.Move: int seat = r.Byte(); Apply(who, (x, p) => x.Move(p, seat), null, MovedNote, (seat + 1).ToString()); break;
                 case M.Profile: string name = r.Name(), animal = r.Animal(); var look = r.Look(); Apply(who, (x, p) => x.ChangeProfile(p, name, animal, look), null, null); break;
                 case M.AtTable: if (Room.Phase == RoomPhase.InGame && !g.Seated) { g.Seated = true; here.Add(who.Seat); Arrived?.Invoke(who.Seat); if (party != null) { party.Arrive(g.Id); DealParty(); } } break;
@@ -371,6 +390,7 @@ namespace Paws.Core
                 case M.Pong: host.Measured(r.Int() / 1000.0); break;
                 case M.Voice: var b = r.Bytes(r.Left); Heard(null, b, b.Length); break;
                 case M.Twenty: shown = TwentyTable.Read(r, (id, chips, debt) => { var p = Room?.Players.FirstOrDefault(x => x.Peer == id); if (p != null) { p.Chips = chips; p.Debt = debt; } }); Dealt?.Invoke(); break;
+                case M.Punched: int puncher = r.Short(); Punched?.Invoke(puncher, r.Short()); break;
                 case M.Walks: for (int i = r.Byte(); i > 0; i--) { int peer = r.Short(); var at = r.Spot(); if (peer != myId) Put(peer, at); } break;
             }
         }

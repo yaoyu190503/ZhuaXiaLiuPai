@@ -103,6 +103,8 @@ namespace Paws.Games.Lastbell
             smoke=puff.Puffs>0;
             yield return new WaitForSecondsRealtime(.5f);
             if (!held || puff.Busy || app.Rooms.Party.Purses.Any(p=>p.Smoking)) Debug.LogError("Q failed "+held);
+            yield return PartyCheck.Punch(scene);
+            if (PartyCheck.Ok) Mark("right click punch passed"); else Debug.LogError("Punch failed");
             while(!app.AtHall)
             {
                 if (scene!=null && scene.Failed!=null) { Debug.LogError(scene.Failed); Application.Quit(2); yield break; }

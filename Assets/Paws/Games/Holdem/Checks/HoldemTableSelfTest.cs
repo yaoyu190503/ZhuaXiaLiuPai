@@ -117,6 +117,8 @@ namespace Paws.Games.Holdem
                             bool down=!puff.Busy && !app.Rooms.Party.Purses.Any(p=>p.Smoking);
                             if (!held || !down || !room.Bar.Press('C')) Debug.LogError("Q / C failed "+held+down);
                             else Mark("Q held while raising, released, C passed");
+                            yield return PartyCheck.Punch(scene);
+                            if (PartyCheck.Ok) Mark("right click punch passed"); else Debug.LogError("Punch failed");
                         }
                         if (!room.Bar.Press('1')) room.Bar.Press('E');
                     }

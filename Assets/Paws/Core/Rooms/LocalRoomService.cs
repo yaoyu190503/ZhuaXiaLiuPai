@@ -107,6 +107,12 @@ namespace Paws.Core
             var a = Do(r => r.Give(r.Me, peer, n, Game.Table.Held(r.Me.Peer)), Lang.F(/*zh*/"{0} 送给 {1} {2} 筹码", Room.DisplayName(Room.Me), to != null ? Room.DisplayName(to) : "", n)); if (a.Ok) { Game.Trim(Room.Me.Peer); Show(); } return a;
         }
 
+        public bool Solve(Sum s, int answer) { if (Room == null || !Room.Earn(Room.Me, s, answer)) return false; Changed?.Invoke(); return true; }
+        // ---- 揍人：虚拟玩家和电脑都会还手 ----
+        readonly Scuffle scuffle = new Scuffle(new Random(5)); public event Action<int, int> Punched;
+        public void Punch(int peer) { if (Room?.Me != null) scuffle.Throw(Room.Me.Peer, peer, true, clock); }
+        void Return() { while (scuffle.Due(clock, out int from, out int to)) if (Room != null) Punched?.Invoke(from, to); }
+
         // ---- 大堂里走动：自己走到哪记到哪；虚拟玩家绕着自己的小圈子慢慢踱步 ----
         public void Walk(WalkSpot me) { mine = me; walking = true; }
         public bool Where(int peer, out WalkSpot at, out double time)
@@ -147,7 +153,7 @@ namespace Paws.Core
         // ---- 时间推进 ----
         public void Tick(float dt)
         {
-            clock += dt; if (pending != null && (pendingIn -= dt) <= 0) { pending(); return; }
+            clock += dt; Return(); if (pending != null && (pendingIn -= dt) <= 0) { pending(); return; }
             if (Room != null && party != null) { party.Tick(dt); Party?.Pass(dt); Deal(); if (party.Finished) ReturnToLobby(); return; } if (Room == null || Room.Phase == RoomPhase.InGame) return; Friends21(dt); Game.Tick(dt); Show();
             if (Room.Phase == RoomPhase.Countdown)
             {
