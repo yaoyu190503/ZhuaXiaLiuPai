@@ -88,7 +88,7 @@ namespace Paws.Flow
             {
                 if (k.tabKey.wasPressedThisFrame && app.HallKey('T', now)) { } else if (k.gKey.wasPressedThisFrame && app.HallKey('G', now)) { }   // 大堂里随时能按的两个键
                 else if (k.tabKey.wasPressedThisFrame) app.MoveFocus(k.shiftKey.isPressed ? -1 : 1);
-                else if (!now && (k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) && (app.Page != null || app.DialogOpen))
+                else if (!now && (k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame && (app.DialogOpen || app.Page == null || !app.Page.OwnEnter)) && (app.Page != null || app.DialogOpen))
                 { PawsButton.SetKeyboardMode(true); if (ev != null && ev.currentSelectedGameObject == null) app.MoveFocus(1); }
                 if (k.xKey.wasPressedThisFrame && !now) app.Hold();
                 // 正在打字时，Esc 只退出输入框，不离开这一页

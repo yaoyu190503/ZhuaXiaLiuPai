@@ -13,6 +13,8 @@ namespace Paws.Flow
     public abstract class Page
     {
         public FlowApp App; public RectTransform Root; public Backdrop Back; public Selectable First;
+        /// <summary>这一页的回车自己管：没选中按钮时按回车，不去替玩家挑一个。</summary>
+        public virtual bool OwnEnter => false;
         /// <summary>这一页的 3D 预览，离开时自动收走。</summary>
         public AnimalPreview Preview;
         public abstract void Build();
