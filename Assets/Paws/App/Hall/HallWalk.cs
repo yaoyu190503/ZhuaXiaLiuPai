@@ -11,7 +11,7 @@ namespace Paws.App
         public Vector2 Move, Look; public bool Run;
         /// <summary>按了空格：跟前有位子就坐下，坐着就站起来，都不是就跳一下。</summary>
         public bool Space;
-        /// <summary>按了 Q：点一支烟，再按一次掐掉。</summary>
+        /// <summary>按着 Q：一口一口抽，松开就收起来。</summary>
         public bool Smoke;
         /// <summary>坐在牌桌边时鼠标放出来了，它在画面的哪里：左右、上下，-1 到 1，中间是 0。</summary>
         public Vector2 Aim;
@@ -31,7 +31,7 @@ namespace Paws.App
         public Vector3 At; public float Yaw, Pitch; Vector3 speed, ease, from; float rising, settle, turnV, nodV, up, want;
         /// <summary>两只脚踩着地。</summary>
         public bool Grounded => At.y <= 0 && up <= 0;
-        /// <summary>手里点着烟。</summary>
+        /// <summary>正按着 Q 抽烟。</summary>
         public bool Smoking;
         /// <summary>坐在哪里，null 是站着。</summary>
         public HallSeat Seat { get; private set; }

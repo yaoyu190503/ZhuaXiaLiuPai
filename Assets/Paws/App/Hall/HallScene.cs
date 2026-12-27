@@ -68,16 +68,16 @@ namespace Paws.App
             if (!mine) skip = 1; else if (skip > 0) skip--;
             else
             {
-                if (m != null && Me.AtTable) { var p = m.position.ReadValue(); i.Aim = new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1); } else if (m != null) i.Look = m.delta.ReadValue(); if (k != null) { i.Move = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0)); i.Run = k.shiftKey.isPressed; use = k.eKey.wasPressedThisFrame; i.Space = k.spaceKey.wasPressedThisFrame; i.Smoke = k.qKey.wasPressedThisFrame; if (Me.AtTable) Typed(k); }
+                if (m != null && Me.AtTable) { var p = m.position.ReadValue(); i.Aim = new Vector2(p.x / Screen.width * 2 - 1, p.y / Screen.height * 2 - 1); } else if (m != null) i.Look = m.delta.ReadValue(); if (k != null) { i.Move = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0)); i.Run = k.shiftKey.isPressed; use = k.eKey.wasPressedThisFrame; i.Space = k.spaceKey.wasPressedThisFrame; if (Me.AtTable) Typed(k); }
             }
-            Step(i, use, Mathf.Min(Time.unscaledDeltaTime, .1f)); if (Voice != null) Voice.InputBlocked = !App.Walking;
+            i.Smoke = mine && k != null && k.qKey.isPressed; Step(i, use, Mathf.Min(Time.unscaledDeltaTime, .1f)); if (Voice != null) Voice.InputBlocked = !App.Walking;
         }
         void LateUpdate() { if (App != null) Look(); }
 
         /// <summary>推进一帧。截图和测试直接调用。</summary>
         public void Step(HallInput i, bool use, float dt)
         {
-            clock += dt; if (Room?.Me == null) return; Sync(); others.Clear(); foreach (var f in folk.Values) if (f.Here && f.Seat == null) others.Add(f.At); if (Chairs(i, dt)) i.Space = false; if (i.Smoke) Me.Smoking = !Me.Smoking; Me.Step(i, View.Map, others, dt); App.Rooms.Walk(Me.Spot); Body.Seat = Me.Seat; Body.Smoking = Me.Smoking; Body.Step(Me.At, Me.Yaw, Me.Pitch, dt); steps.Step(); Smoke.Step(dt);
+            clock += dt; if (Room?.Me == null) return; Sync(); others.Clear(); foreach (var f in folk.Values) if (f.Here && f.Seat == null) others.Add(f.At); if (Chairs(i, dt)) i.Space = false; Me.Smoking = i.Smoke; Me.Step(i, View.Map, others, dt); App.Rooms.Walk(Me.Spot); Body.Seat = Me.Seat; Body.Smoking = Me.Smoking; Body.Step(Me.At, Me.Yaw, Me.Pitch, dt); steps.Step(); Smoke.Step(dt);
             foreach (var f in folk.Values) { if (App.Rooms.Where(f.Peer, out var at, out double time)) f.Hear(at, time, clock); f.Step(transform, clock, dt, View.Seats); }
             bool free = App.Walking || !App.AtHall; Spot = free && Me.Seat == null ? HallReach.Pick(View.Spots, Me.At, Me.Forward) : null; Near = free && Me.Seat == null ? HallReach.Sit(View.Seats, Me.At, Me.Forward, Taken) : null; Hud.Prompt(Spot, dt); Hud.Sit(free ? Near : null, free ? Me.Seat : null, dt); if (dealt) { dealt = false; Desk.Show(App.Rooms.Twenty, Room.Me.Peer); } Desk.Step(dt, Me.At); if (use && Spot != null) App.Use(Spot.Do, Spot.Id);
         }

@@ -7,8 +7,8 @@ namespace Paws.Core
     /// <summary>等大家进来、正在玩、打完了看名次。</summary>
     public enum PartyStage { Wait, Play, Done }
 
-    /// <summary>这一局里一个人的筹码：手边的、推上桌的、从坐下到现在多了多少。Gone 是中途走了。</summary>
-    public struct PartyPurse { public int Peer, Chips, OnTable, Net; public bool Gone; }
+    /// <summary>这一局里一个人的筹码：手边的、推上桌的、从坐下到现在多了多少。Gone 是中途走了。Smoking 是按着 Q，正在抽烟。</summary>
+    public struct PartyPurse { public int Peer, Chips, OnTable, Net; public bool Gone, Smoking; }
 
     /// <summary>发给每个人的一份：外面这一层三个游戏都一样，里面是那个小游戏自己的桌面。</summary>
     public sealed class PartyState
@@ -24,7 +24,7 @@ namespace Paws.Core
 
         public static PartyState Read(WireReader r, PartyRules rules)
         {
-            var s = new PartyState { Stage = (PartyStage)r.Pick((int)PartyStage.Done), Left = r.Float(), Broken = r.Bool() }; for (int i = r.Pick(RoomState.MaxPlayers); i > 0; i--) s.Purses.Add(new PartyPurse { Peer = r.Short(), Chips = r.Int(), OnTable = r.Int(), Net = r.Int(), Gone = r.Bool() });
+            var s = new PartyState { Stage = (PartyStage)r.Pick((int)PartyStage.Done), Left = r.Float(), Broken = r.Bool() }; for (int i = r.Pick(RoomState.MaxPlayers); i > 0; i--) s.Purses.Add(new PartyPurse { Peer = r.Short(), Chips = r.Int(), OnTable = r.Int(), Net = r.Int(), Gone = r.Bool(), Smoking = r.Bool() });
             if (!r.Bool()) return s; float left = r.Float(); try { s.Table = rules.Read(r); s.Table.Left = left; } catch (Exception e) { s.Table = null; s.Unread = e.ToString(); } return s;   // 小游戏读错了只是这一桌看不见，不断开整个房间
         }
     }
@@ -43,8 +43,11 @@ namespace Paws.Core
         /// <summary>一份桌面最多多少字节，再大网络那边发不出去。</summary>
         public const int Largest = 12000;
 
+        /// <summary>抽烟：n 是 1 按下了，0 松开了。插口自己管，不会传给小游戏；小游戏的动作编号别用它。</summary>
+        public const int Smoke = -81;
+
         sealed class Mind { public SeatPlayer Who; public float Wait; public int Seen = -1; public bool Wants, Told; }
-        readonly List<SeatPlayer> people; readonly Func<int, SeatPlayer> real; readonly List<Mind> minds = new List<Mind>(); readonly HashSet<int> waiting = new HashSet<int>(), gone = new HashSet<int>(); readonly Dictionary<int, int> start = new Dictionary<int, int>(), kept = new Dictionary<int, int>(), debts = new Dictionary<int, int>();
+        readonly List<SeatPlayer> people; readonly Func<int, SeatPlayer> real; readonly List<Mind> minds = new List<Mind>(); readonly HashSet<int> waiting = new HashSet<int>(), gone = new HashSet<int>(), smoking = new HashSet<int>(); readonly Dictionary<int, int> start = new Dictionary<int, int>(), kept = new Dictionary<int, int>(), debts = new Dictionary<int, int>();
         readonly Random rng = new Random(); readonly WireWriter mine = new WireWriter(); readonly HashSet<string> told = new HashSet<string>(); readonly long whole; int seen = -1; IPartyGame game;
 
         public readonly PartyRules Rules; public PartyStage Stage { get; private set; } public float Left { get; private set; }
@@ -73,11 +76,13 @@ namespace Paws.Core
         // ================= 外面叫它 =================
         /// <summary>这个人的画面搭好了。都到齐就开始。</summary>
         public void Arrive(int peer) { if (waiting.Remove(peer) && waiting.Count == 0) Begin(); }
-        public bool Do(int peer, int act, int n) { if (Stage != PartyStage.Play || gone.Contains(peer)) return false; bool ok; try { ok = game.Do(peer, act, n); } catch (Exception e) { Break(e); return false; } Sync(); return ok; }
+        /// <summary>按住抽、松开收。和牌局没关系：没轮到、看名次的时候也能抽。</summary>
+        bool Puff(int peer, int n) { if (Stage == PartyStage.Wait || n < 0 || n > 1 || gone.Contains(peer) || people.All(p => p.Peer != peer) || !(n == 1 ? smoking.Add(peer) : smoking.Remove(peer))) return false; Changes++; return true; }
+        public bool Do(int peer, int act, int n) { if (act == Smoke) return Puff(peer, n); if (Stage != PartyStage.Play || gone.Contains(peer)) return false; bool ok; try { ok = game.Do(peer, act, n); } catch (Exception e) { Break(e); return false; } Sync(); return ok; }
         /// <summary>有人走了。要在从房间名单里拿掉他之前叫。</summary>
         public void Leave(int peer)
         {
-            if (people.All(p => p.Peer != peer) || gone.Contains(peer)) return; if (Stage != PartyStage.Done) { try { game.Leave(peer); } catch (Exception e) { Break(e); } Sync(); } gone.Add(peer); Changes++; Arrive(peer);
+            if (people.All(p => p.Peer != peer) || gone.Contains(peer)) return; if (Stage != PartyStage.Done) { try { game.Leave(peer); } catch (Exception e) { Break(e); } Sync(); } gone.Add(peer); smoking.Remove(peer); Changes++; Arrive(peer);
         }
         /// <summary>房主提前收桌。已经打完了就是不看名次了，马上回大堂。</summary>
         public void Close() { if (Stage == PartyStage.Done) { Left = 0; return; } try { game.Close(); } catch (Exception e) { Break(e); return; } Sync(); End(0); }
@@ -128,7 +133,7 @@ namespace Paws.Core
         /// <summary>从头写一份给 viewer。w 里原来的会清掉。</summary>
         public void Write(WireWriter w, int viewer)
         {
-            w.Clear().Byte((int)Stage).Float(Left).Bool(Broken).Byte(people.Count); foreach (var p in people) { int on = 0; if (!Broken) try { on = game.Table.OnTable(p.Peer); } catch (Exception e) { Break(e); Write(w, viewer); return; } w.Short(p.Peer).Int(Math.Max(0, p.Chips)).Int(on).Int(kept[p.Peer] - start[p.Peer]).Bool(gone.Contains(p.Peer)); }
+            w.Clear().Byte((int)Stage).Float(Left).Bool(Broken).Byte(people.Count); foreach (var p in people) { int on = 0; if (!Broken) try { on = game.Table.OnTable(p.Peer); } catch (Exception e) { Break(e); Write(w, viewer); return; } w.Short(p.Peer).Int(Math.Max(0, p.Chips)).Int(on).Int(kept[p.Peer] - start[p.Peer]).Bool(gone.Contains(p.Peer)).Bool(smoking.Contains(p.Peer)); }
             if (Broken) { w.Bool(false); return; } try { game.Table.Write(w.Bool(true).Float(game.Table.Left), viewer); if (w.Count > Largest) throw new WireException("桌面太大：" + w.Count + " 字节"); } catch (Exception e) { Break(e); Write(w, viewer); }
         }
         /// <summary>viewer 看到的那一份。房主自己也走一遍写和读，和客人看到的一样。</summary>

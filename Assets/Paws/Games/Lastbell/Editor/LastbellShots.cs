@@ -80,10 +80,10 @@ namespace Paws.Games.Lastbell.Editor
             }
             if (phase==Phase.Play && pose==0)
             {
-                host.Do(0,LastbellGame.Smoke,0);
-                host.Do(3,LastbellGame.Smoke,0);
+                host.Do(3,PartyHost.Smoke,1);
+                room.Smoke(0).Smoking=true;
                 room.Show(host.See(0));
-                for (int i=0;i<60;i++) room.Step(1f/30);
+                for (int i=0;i<48;i++) room.Step(1f/30);
             }
             return camera;
         }

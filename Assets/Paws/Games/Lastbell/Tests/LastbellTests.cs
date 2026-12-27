@@ -184,16 +184,12 @@ namespace Paws.Games.Lastbell.Tests
             Step();
             Assert.AreEqual(2,T.Of(7).Cards.Count);
         }
-        [Test] public void RingAndSmokeAreIndependent()
+        [Test] public void OnlyTheOwnerRings()
         {
             Start(500,500);
             Set(5,2);
             Assert.True(g.Do(4,Play,2));
             Assert.AreEqual(Phase.Ring,T.Phase);
-            var left=T.Left;
-            Assert.True(g.Do(7,Smoke));
-            Assert.False(g.Do(7,Smoke));
-            Assert.AreEqual(left,T.Left);
             Assert.False(g.Do(7,Catch));
             Assert.False(g.Do(7,Ring));
             Assert.True(g.Do(4,Ring));
@@ -201,8 +197,6 @@ namespace Paws.Games.Lastbell.Tests
             Assert.AreEqual(7,T.Actor);
             Assert.AreEqual(1,T.Of(4).Cards.Count);
             Assert.AreEqual(400,T.Pot);
-            g.Tick(SmokeSeconds);
-            Assert.True(g.Do(7,Smoke));
         }
         [Test] public void OnlyOneCatchAndTwoPenaltyCards()
         {
@@ -251,7 +245,7 @@ namespace Paws.Games.Lastbell.Tests
             g.Do(4,Play,2);
             g.Leave(4);
             Assert.AreEqual(7,T.Actor);
-            Assert.False(g.Do(4,Smoke));
+            Assert.False(g.Do(4,Ring));
             Assert.AreEqual(600,T.Pot);
             g.Leave(10);
             Assert.AreEqual(900,list[1].Chips);
@@ -273,7 +267,7 @@ namespace Paws.Games.Lastbell.Tests
                     foreach(var viewer in players.Select(p=>p.Peer).Append(999))
                     {
                         byte[] bytes=Bytes(T,viewer);
-                        Assert.AreEqual(13+11*players.Count+T.Seats.Sum(s=>s.Cards.Count),bytes.Length);
+                        Assert.AreEqual(13+10*players.Count+T.Seats.Sum(s=>s.Cards.Count),bytes.Length);
                         var copy=LastbellTable.Read(new WireReader(bytes));
                         Assert.AreEqual(T.Direction,copy.Direction);
                         Assert.AreEqual(T.Active,copy.Active);

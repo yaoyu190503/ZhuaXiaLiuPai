@@ -6,12 +6,13 @@ namespace Paws.Games.Lastbell
 {
     public sealed class LastbellRules : PartyRules
     {
+        // 原来叫“最后一铃”，后来改名“乌龙”。编号定了就不改
         public override string Id => "lastbell";
-        public override string Name => /*zh*/"最后一铃";
+        public override string Name => /*zh*/"乌龙";
         public override string Hint => /*zh*/"反转换色，剩一张敲铃";
         public override int Min => 2;
         public override int Max => 6;
-        public override int Version => 4;
+        public override int Version => 5;
         /// <summary>自己的一副牌，编号就是格子号，39 号是牌背。画稿和出图程序在美术组的“最后一铃”里。</summary>
         public static readonly CardSheet Sheet=new CardSheet("Paws/Cards/Lastbell",10,4,39,c=>c,2,13,25,36);
         public override CardSheet Cards => Sheet;
@@ -19,16 +20,16 @@ namespace Paws.Games.Lastbell
             Lang.T("七张先出完赢。接同色、同数字或同功能，没牌按 E 摸一张。"),
             Lang.T("反转、跳过、下家摸二停一手、其他人各摸一。"),
             Lang.T("彩盘换色。加急单换色再罚下两家各摸二，双人摸四。"),
-            Lang.T("剩一张按 F 敲铃。漏铃按 R 抓，罚两张。Q 抽烟。"),
+            Lang.T("剩一张按 F 敲铃。漏铃按 R 抓，罚两张。按住 Q 抽烟。"),
             Lang.T("每轮输家各付最多 200 筹码，三轮比净赢。")
         };
         public override IEnumerable<(string Zh,string En,string De)> Words => new[] {
-            ("最后一铃","Last Bell","Letzte Glocke"),
+            ("乌龙","Oolong","Oolong"),
             ("反转换色，剩一张敲铃","Reverse, switch colours and ring","Wenden, Farbe wählen und klingeln"),
             ("七张先出完赢。接同色、同数字或同功能，没牌按 E 摸一张。","Shed all 7. Match colour, number or action. No match? E draws one.","7 ablegen. Farbe, Zahl oder Aktion muss passen. Sonst mit E ziehen."),
             ("反转、跳过、下家摸二停一手、其他人各摸一。","Reverse, skip, draw two and miss a turn, or all others draw one.","Richtungswechsel, Aussetzen, +2 mit Pause oder +1 für alle anderen."),
             ("彩盘换色。加急单换色再罚下两家各摸二，双人摸四。","Wheel picks colour. Rush also gives the next two +2 each (duel +4).","Rad wählt Farbe. Eilauftrag gibt den nächsten zwei je +2 (Duell +4)."),
-            ("剩一张按 F 敲铃。漏铃按 R 抓，罚两张。Q 抽烟。","One left? F rings. Catch a missed bell with R for +2. Q to smoke.","Eine übrig? F klingelt. Mit R erwischen (+2). Q zum Rauchen."),
+            ("剩一张按 F 敲铃。漏铃按 R 抓，罚两张。按住 Q 抽烟。","One left? F rings. R catches a missed bell for +2. Hold Q to smoke.","Eine übrig? F klingelt. Mit R erwischen (+2). Q halten: rauchen."),
             ("顺时针","Clockwise","Im Uhrzeigersinn"),
             ("逆时针","Anticlockwise","Gegen Uhrzeigersinn"),
             ("蓝 · 爪印","Blue · Paw","Blau · Pfote"),

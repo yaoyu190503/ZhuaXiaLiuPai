@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Paws.App;
@@ -77,6 +79,18 @@ namespace Paws.Tests.App
             Assert.AreEqual(1, room.Body(me).Held.Count); Assert.AreNotEqual(Poker.Hidden, room.Body(me).Held[0]); foreach (var p in scene.Setup.People) if (p.Peer != me) CollectionAssert.AreEqual(new[] { Poker.Hidden }, room.Body(p.Peer).Held); Assert.AreEqual(4, room.On.Piles); Assert.AreEqual("100", room.Tags.Say("bet" + me)); Assert.AreEqual("", room.Bar.Keys);
             Assert.IsTrue(Until(() => room.Bar.Keys == "12", 60)); app.Escape(); Run(.1f); Assert.IsTrue(app.Page is PartyMenuPage); Assert.AreEqual("", room.Bar.Keys, "开着菜单按不动"); Assert.IsFalse(room.Bar.Press('1')); app.Escape(); Run(.1f); Assert.IsNull(app.Page); Assert.IsFalse(room.Bar.Press('9')); Assert.IsTrue(room.Bar.Press('1')); Run(.1f); Assert.AreEqual("200", room.Tags.Say("bet" + me)); Assert.AreEqual("", room.Bar.Keys);
             Assert.IsTrue(Until(() => room.Tags.Say("bet" + me) == null, 60), "分完钱，注收走了"); Run(1); Assert.AreEqual(0, room.On.Piles); Assert.AreEqual(0, room.On.Moving); Assert.AreEqual(4, room.On.Cards); Assert.AreEqual(0, room.Body(me).Held.Count);
+        }
+        /// <summary>每个小游戏里都一样：按住 Q，自己的手马上动，桌上的人都知道；一直按着就一口接一口；松开就收。开了菜单当松开。</summary>
+        [Test] public void EveryGame_HoldQToSmoke([ValueSource(nameof(Ids))] string id)
+        {
+            InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", true); var kb = InputSystem.AddDevice<Keyboard>("TestKeys"); try
+            {
+                void Hold(bool on) { InputSystem.QueueStateEvent(kb, on ? new KeyboardState(Key.Q) : new KeyboardState()); InputSystem.Update(); kb.MakeCurrent(); }
+                Open(id, PartyGames.Find(id).Min); var room = (PartyRoom)scene.Room; int me = app.Rooms.Room.Me.Peer; var mine = room.Smoke(me); bool Told() => app.Rooms.Party.Purses.First(p => p.Peer == me).Smoking; Run(.2f); Assert.IsFalse(mine.Busy); Assert.IsTrue(room.Screen.Find("SmokeHint").gameObject.activeSelf);
+                Hold(true); Run(.1f); Assert.IsTrue(mine.Smoking && mine.Busy); Assert.IsTrue(Told(), "告诉大家了"); Assert.IsFalse(Rooms.PartyHost.Broken); int most = 0; for (float t = 0; t < 3; t += .1f) { Run(.1f); most = Mathf.Max(most, mine.Puffs); } Assert.IsTrue(mine.Busy, "按着就一直抽"); Assert.Greater(most, 0, "吐出来的烟");
+                Hold(false); Run(.7f); Assert.IsFalse(mine.Smoking || mine.Busy, "松开就放下"); Assert.IsFalse(Told()); Hold(true); Run(.1f); Assert.IsTrue(Told()); app.Escape(); Run(.7f); Assert.IsFalse(mine.Smoking || Told(), "开着菜单当松开了"); app.Escape(); Run(.1f); Assert.IsTrue(Told(), "关了菜单还按着，接着抽"); Hold(false); Run(.1f); Assert.IsFalse(Told()); Assert.IsNull(scene.Failed);
+            }
+            finally { InputSystem.RemoveDevice(kb); InputSystem.settings.SetInternalFeatureFlag("RUN_PLAYER_UPDATES_IN_EDIT_MODE", false); }
         }
         /// <summary>画面出错只影响自己这一桌：说一声，照样能打完回大堂。</summary>
         [Test] public void BrokenPicture_DoesNotStopTheGame()

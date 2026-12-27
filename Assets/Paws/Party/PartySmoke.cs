@@ -7,20 +7,24 @@ using UnityEngine;
 
 namespace Paws.Party
 {
-    /// <summary>小游戏桌上的“抽一口烟”：面前一只烟灰缸，抽的时候只接管右手，左手的牌和出牌的计时都照常。
-    /// 每个人 AddComponent 一个、Init 一次、每帧 Step；桌面说谁又抽了一口，就叫谁 StartPuff。</summary>
+    /// <summary>小游戏桌上抽烟的样子：面前一只烟灰缸，按着就把烟举到嘴边，一口接一口；松开就吐掉这口、放回去。
+    /// 只接管右手，左手的牌和出牌的计时都照常。PartyRoom 给每个人都装好了，小游戏不用管。</summary>
     [ExecuteAlways]
     public sealed class PartySmoke : MonoBehaviour
     {
-        /// <summary>抽一口从头到尾多久。裁判那边两口之间也至少隔这么久。</summary>
-        public const float Seconds = 3.4f;
+        /// <summary>拿起来举到嘴边要多久，单位秒。</summary>
+        const float Lift = .9f;
         PartyBody body;
         CigaretteView cigarette;
         HandPoses.CigGrip grip;
         int index, middle;
-        float elapsed = Seconds;
+        /// <summary>way 举到嘴边几成；over 在嘴边多久了；away 吸完拿开几成；lungs 这一口吸了多久。</summary>
+        float way, over, away, lungs;
         bool lit;
-        public bool Busy => elapsed < Seconds;
+        /// <summary>按着没有。</summary>
+        public bool Smoking { get; set; }
+        /// <summary>手还没放回去。</summary>
+        public bool Busy => way > 0;
         public int Puffs => cigarette.LivePuffs;
 
         public void Init(PartyBody owner)
@@ -49,22 +53,26 @@ namespace Paws.Party
         }
 
         void OnDestroy() => cigarette?.Dispose();
-        public void StartPuff() => elapsed=0;
         static float Ease(float x) => Mathf.SmoothStep(0,1,x);
+        /// <summary>吸完拿开一会儿，再举回嘴边。节奏和《爪下留牌》牌桌上的一样。</summary>
+        static float AwayAt(float t) => Ease((t-HandsTuning.Inhale)/.5f)*(1-Ease((t-HandsTuning.SmokeLoop+.75f)/.75f));
 
         public void Step(float dt)
         {
             cigarette.Tick(dt);
-            if (!Busy) return;
+            if (!Smoking && !Busy) return;
             var rig=body.Rig;
             var root=rig.Root;
             var arm=rig.Arm(HandSide.Right);
             var mouth=rig.Anchor(RigAnchor.Mouth);
-            float before=elapsed;
-            elapsed+=dt;
-            const float up=HandTiming.DropAt, blow=up+HandsTuning.Inhale+.22f;
-            float way=Mathf.Clamp01(Mathf.Min(elapsed/up,(Seconds-elapsed)/HandTiming.ReturnSeconds));
-            float held=elapsed-up;
+            way=Mathf.MoveTowards(way,Smoking?1:0,dt/(Smoking?Lift:HandTiming.ReturnSeconds));
+            bool there=Smoking && way>=1;
+            if (there) { over+=dt; away=Mathf.MoveTowards(away,AwayAt(over%HandsTuning.SmokeLoop),dt*4); }
+            else if (Smoking) { over=0; away=Mathf.MoveTowards(away,0,dt*3); }
+            else if (way<=0) away=0;
+            float t=over%HandsTuning.SmokeLoop;
+            bool inhaling=there && t<HandsTuning.Inhale;
+            if (inhaling) lungs+=dt;
             var points=new BodyPoints {
                 Fan=root.InverseTransformPoint(rig.Anchor(RigAnchor.Fan).position)-Vector3.right*HandsTuning.FanLeft,
                 Mouth=root.InverseTransformPoint(mouth.position), Ashtray=SeatMetrics.Ashtray
@@ -72,7 +80,7 @@ namespace Paws.Party
             var rest=HandPoses.Slap(0);
             rest.Curl=10;
             var pose=HandPoses.Evaluate(HandAction.Smoke,way,points,rest,grip);
-            pose=HandPoses.Away(pose,Ease((held-HandsTuning.Inhale)/.35f)*Ease((way-.78f)/.22f));
+            pose=HandPoses.Away(pose,away*way);
             if (body.Mine) pose.Pos+=HandsTuning.OwnSmokeShift*Ease((way-.55f)/.45f);
             ArmIk.Solve(arm,root.TransformPoint(pose.Pos),root.rotation*pose.Rot,root.rotation*pose.Pole);
             // PartyBody 每帧先还原手指，在此基础上只补夹烟的弯曲量。
@@ -85,11 +93,16 @@ namespace Paws.Party
             var palm=arm.Palm;
             var inHand=new Pose(palm.TransformPoint(grip.Point),palm.rotation*Quaternion.LookRotation(grip.Dir,Vector3.back));
             float take=Ease((way-HandsTuning.CigFrom)/(HandsTuning.CigTo-HandsTuning.CigFrom));
-            float heat=Ease(held/.25f)*Ease((HandsTuning.Inhale-held)/.15f);
-            lit|=held>=0;
+            float heat=inhaling ? Ease(t/.25f)*Ease((HandsTuning.Inhale-t)/.15f) : 0;
+            lit|=there;
             cigarette.Set(cigarette.Resting(rig),inHand,take,lit,heat);
-            if (before<blow && elapsed>=blow)
+            // 拿开以后吐；吸到一半松开，也把这半口吐掉
+            if (!Smoking && lungs<=.25f) lungs=0;
+            if (lungs>.25f && (!Smoking || t>HandsTuning.Inhale+.4f))
+            {
+                lungs=0;
                 cigarette.Exhale(mouth.position+root.forward*.012f,(root.forward+Vector3.up*.06f).normalized);
+            }
         }
     }
 }

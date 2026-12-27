@@ -8,7 +8,7 @@ namespace Paws.Games.Holdem
     public sealed class HoldemRules : PartyRules
     {
         public override string Id => "holdem";
-        public override int Version => 4;
+        public override int Version => 5;
         public override string Name => /*zh*/"德州扑克";
         public override string Hint => /*zh*/"不限注，五手见分晓";
         public override int Min => 2;

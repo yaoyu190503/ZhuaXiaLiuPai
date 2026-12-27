@@ -38,7 +38,7 @@ namespace Paws.Shared
         float Sat { get; } float Lower { get; }
         /// <summary>伸手去够世界里的一点，过 seconds 秒收回来。</summary>
         void Reach(HandSide side, Vector3 to, float seconds);
-        /// <summary>抽不抽烟。填 true 就从怀里摸出一支，一口一口抽，走着坐着都行；填 false 就收起来。</summary>
+        /// <summary>抽不抽烟。按着 Q 就一直填 true：从怀里摸出一支，一口一口抽，走着坐着都行；松开填 false，吐掉这口就收起来。</summary>
         bool Smoking { get; set; }
         /// <summary>手里那支烟现在的样子，画烟的照着摆。</summary>
         SmokeLook Smoke { get; }

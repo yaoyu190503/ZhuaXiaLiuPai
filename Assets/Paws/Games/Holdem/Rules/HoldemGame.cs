@@ -8,8 +8,7 @@ namespace Paws.Games.Holdem
     public sealed class HoldemGame : IPartyGame
     {
         public const int Hands = 5, SB = 50, BB = 100;
-        public const int Match = 1, Fold = 2, RaiseTo = 3, Smoke = 4;
-        public const float SmokeSeconds = 3.4f;
+        public const int Match = 1, Fold = 2, RaiseTo = 3;
         public const float Seconds = 15f;
         readonly HoldemTable t = new HoldemTable();
         readonly Dictionary<int, SeatPlayer> people;
@@ -99,15 +98,6 @@ namespace Paws.Games.Holdem
 
         public bool Do(int peer, int act, int n = 0)
         {
-            if (act == Smoke)
-            {
-                var who = t.Of(peer);
-                if (n != 0 || Over || t.Stage == Phase.End || who == null || who.Gone || who.SmokeWait > 0) return false;
-                who.SmokeWait = SmokeSeconds;
-                who.Smokes = (who.Smokes + 1) & 255;
-                Changes++;
-                return true;
-            }
             if (t.Stage != Phase.Act || t.Actor != peer || act != RaiseTo && n != 0) return false;
             var p = t.Seats[t.Turn];
             switch (act)
@@ -198,7 +188,6 @@ namespace Paws.Games.Holdem
 
         public void Tick(float dt)
         {
-            foreach (var s in t.Seats) if (s.SmokeWait > 0) s.SmokeWait -= dt;
             if (Over || (t.Left -= dt) > 0) return;
             switch (t.Stage)
             {

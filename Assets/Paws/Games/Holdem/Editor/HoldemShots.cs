@@ -48,9 +48,10 @@ namespace Paws.Games.Holdem.Editor
             for (int i=0; i<60; i++) room.Step(1f/30);
             if (smoker>=0)
             {
-                if (!host.Do(smoker,HoldemGame.Smoke,0)) throw new System.Exception("Smoke rejected");
+                if (!host.Do(smoker,PartyHost.Smoke,1)) throw new System.Exception("Smoke rejected");
                 room.Show(host.See(0));
-                for (int i=0;i<(smoker==0?62:93);i++) room.Step(1f/30);
+                if (smoker==0) room.Smoke(0).Smoking=true;
+                for (int i=0;i<(smoker==0?48:80);i++) room.Step(1f/30);
                 if (!room.Screen.Find("RaiseSlider").gameObject.activeSelf) throw new System.Exception("Raise cancelled");
             }
             return camera;

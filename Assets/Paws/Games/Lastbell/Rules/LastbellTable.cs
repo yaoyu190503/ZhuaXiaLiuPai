@@ -8,11 +8,10 @@ namespace Paws.Games.Lastbell
     public enum Trick { Number, Reverse, Skip, Two, Service, Change, Rush }
     public sealed class Seat
     {
-        public int Peer, Bet, Net, Smokes;
+        public int Peer, Bet, Net;
         public bool Gone, Playing;
         public readonly List<int> Cards = new List<int>();
         public bool Live => !Gone && Playing;
-        internal float SmokeWait;
     }
 
     public sealed class LastbellTable : IPartyTable
@@ -77,7 +76,7 @@ namespace Paws.Games.Lastbell
                 .Bool(Direction<0).Byte(Selected).Seat(Bypass).Byte(Seats.Count);
             foreach (var s in Seats)
             {
-                w.Short(s.Peer).Bool(s.Playing).Bool(s.Gone).Byte(s.Smokes).Byte(s.Bet).Int(s.Net).Byte(s.Cards.Count);
+                w.Short(s.Peer).Bool(s.Playing).Bool(s.Gone).Byte(s.Bet).Int(s.Net).Byte(s.Cards.Count);
                 foreach (int c in s.Cards) w.Byte(viewer == s.Peer ? c : Poker.Hidden);
             }
         }
@@ -98,7 +97,7 @@ namespace Paws.Games.Lastbell
             for (int i=0; i<n; i++)
             {
                 var s = new Seat { Peer=r.Short(), Playing=r.Pick(1)==1, Gone=r.Pick(1)==1,
-                    Smokes=r.Byte(), Bet=r.Pick(LastbellGame.Fee), Net=r.Int() };
+                    Bet=r.Pick(LastbellGame.Fee), Net=r.Int() };
                 int len = r.Pick(left);
                 Check(t.Of(s.Peer)==null && s.Net>=-LastbellGame.Fee && s.Net<=5*LastbellGame.Fee);
                 left -= len;

@@ -38,7 +38,7 @@ namespace Paws.App.Editor
         [PawsShot("hallui_e_call")] static Camera E2() => Make(3, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Rooms.Call(GameCatalog.Paws, "terrace", 6, true), .9f);
         [PawsShot("hallui_e_shop")] static Camera E3() => Make(0, new Vector3(5.2f, 0, 2.75f), 90, 0, "fox", a => a.Use(HallDo.Shop, ""));
         [PawsShot("hallui_e_menu")] static Camera E4() => Make(2, new Vector3(0, 0, -4.7f), 0, 0, "fox", a => a.Show(new HallMenuPage()));
-        static Camera Smoking(Camera c, float wait) { hall.Step(new HallInput { Smoke = true }, false, Dt); Run(wait); return c; }
+        static Camera Smoking(Camera c, float wait) { Run(wait, new HallInput { Smoke = true }); return c; }
         [PawsShot("hallui_f_smoke_mouth")] static Camera S1() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0), 1.4f);
         [PawsShot("hallui_f_smoke_blow")] static Camera S2() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0), 2.8f);
         [PawsShot("hallui_f_smoke_down")] static Camera S3() => Smoking(Make(0, new Vector3(0, 0, -4.7f), 0, 38), 3.4f);

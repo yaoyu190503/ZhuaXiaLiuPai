@@ -12,7 +12,7 @@ namespace Paws.Party
     /// <summary>底下那排按钮里的一个：键盘上哪个键、写什么、按了做什么。</summary>
     public sealed class PartyButton
     {
-        /// <summary>1 到 9，或者大写字母。M、T 是语音，G、X 是大堂的，别用。</summary>
+        /// <summary>1 到 9，或者大写字母。M、T 是语音，G、X 是大堂的，Q 是抽烟，别用。</summary>
         public char Key; public string Text; public int Act, N; public Look Look = Look.Cream; public bool On = true;
         /// <summary>画一枚筹码：第几种颜色，见 ChipPile.Hex。-1 是不画。</summary>
         public int Chip = -1;

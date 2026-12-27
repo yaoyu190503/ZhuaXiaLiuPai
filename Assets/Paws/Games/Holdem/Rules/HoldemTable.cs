@@ -10,8 +10,6 @@ namespace Paws.Games.Holdem
     {
         public int Peer, A = Poker.Hidden, B = Poker.Hidden;
         public bool Dealt, Fold, Gone, Acted;
-        public int Smokes;
-        internal float SmokeWait;
         public int Stack, Bet, Total, Net;
         public bool Live => Dealt && !Fold;
         public bool Able => Live && Stack > 0;
@@ -48,7 +46,7 @@ namespace Paws.Games.Holdem
             foreach (var s in Seats)
             {
                 bool see = s.Dealt && (s.Peer == viewer || showdown && s.Live);
-                w.Short(s.Peer).Bool(s.Dealt).Bool(s.Fold).Bool(s.Gone).Bool(s.Acted).Byte(s.Smokes)
+                w.Short(s.Peer).Bool(s.Dealt).Bool(s.Fold).Bool(s.Gone).Bool(s.Acted)
                     .Byte(see ? s.A : Poker.Hidden).Byte(see ? s.B : Poker.Hidden)
                     .Int(s.Stack).Int(s.Bet).Int(s.Total).Int(s.Net);
             }
@@ -78,7 +76,7 @@ namespace Paws.Games.Holdem
             Check((t.Turn >= 0) == (t.Stage == Phase.Act));
             for (int i = 0; i < size; i++)
             {
-                var s = new Player { Peer = r.Short(), Dealt = Flag(), Fold = Flag(), Gone = Flag(), Acted = Flag(), Smokes = r.Byte(),
+                var s = new Player { Peer = r.Short(), Dealt = Flag(), Fold = Flag(), Gone = Flag(), Acted = Flag(),
                     A = r.Byte(), B = r.Byte(), Stack = Amount(), Bet = Amount(), Total = Amount(), Net = r.Int() };
                 Check(t.Of(s.Peer) == null && s.Bet <= s.Total && (long)s.Stack + s.Total <= int.MaxValue);
                 if (s.A == Poker.Hidden) Check(s.B == Poker.Hidden);

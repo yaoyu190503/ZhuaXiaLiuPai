@@ -20,7 +20,7 @@ namespace Paws.Core
         /// <summary>这么久没有某人的消息，就当他不在大堂里。</summary>
         public const double WalkGone = 4;
         /// <summary>两边的数字不一样就不能一起玩。改了消息格式或规则就加一。</summary>
-        public const int Version = 15;
+        public const int Version = 16;
         const int Magic = 0x50415753;
         /// <summary>自动检查时只在这台电脑里连，不惊动防火墙。</summary>
         public static bool OnlyThisPc;

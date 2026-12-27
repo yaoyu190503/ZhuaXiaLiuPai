@@ -38,7 +38,8 @@ namespace Paws.App
         static WaitForSecondsRealtime Wait(float s) => new WaitForSecondsRealtime(s);
         /// <summary>加 -lang de 时用外语跑：屏幕上除了两位的名字，不许有中文。对方那边是中文，发来的话也要翻好。</summary>
         void Foreign(string n) { if (!Lang.Latin) return; var zh = FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Where(t => t.isActiveAndEnabled).Select(t => t.text.Replace("房主老周", "").Replace("朋友阿珍", "").Replace("中文", "")).Where(t => t.Any(c => c >= 0x3001 && c <= 0x9FFF)).ToList(); Expect(Lang.Now + " " + n + " 没有漏翻的中文 " + string.Join(" / ", zh), zh.Count == 0); }
-        IEnumerator Shot(string n) { Foreign(n); yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
+        /// <summary>加 -batchmode 跑就不弹窗口，也就截不了图，别的照查。</summary>
+        IEnumerator Shot(string n) { Foreign(n); if (Application.isBatchMode) yield break; yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, (++shots).ToString("00") + "_" + n + ".png"), t.EncodeToPNG()); Destroy(t); }
 
         // ---- 两个程序互相传话 ----
         void Tell(string name, string text) { string p = Path.Combine(share, name + ".txt"); File.WriteAllText(p + ".part", text); if (File.Exists(p)) File.Delete(p); File.Move(p + ".part", p); }
@@ -84,14 +85,14 @@ namespace Paws.App
             FakeMic.Speak = true; float open = 0; for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime) { open = Mathf.Max(open, Pal.Walker.Root.GetComponentInChildren<ITalker>().Open); if (t > .9f && open > .3f && voices > 0 && shots < 90) { yield return Shot("面对面说话"); shots += 90; } yield return null; } FakeMic.Speak = false; shots %= 90; yield return Wait(.5f); Expect("大堂里听得到对方 " + voices + " 包，他的嘴张到 " + open.ToString("0.00"), voices > 25 && open > .3f); Tell("talked_" + host, ""); yield return Until("两边都说完", () => Told("talked_" + !host) != null, 20); yield return HopAndSmoke();
         }
 
-        /// <summary>面对面站着：一个人按空格跳、按 Q 抽烟，另一个人都看得到。轮流来。</summary>
+        /// <summary>面对面站着：一个人按空格跳、按住 Q 抽烟，另一个人都看得到。轮流来。</summary>
         IEnumerator HopAndSmoke()
         {
             foreach (bool who in new[] { true, false })
             {
                 if (who == host)
                 {
-                    yield return Until("对方在看我跳", () => Told("look_" + who) != null, 20); Expect("跟前没有位子", H.Near == null); int n = H.Body.Landings; yield return Tap(Key.Space); yield return Until("跳起来，落了地", () => H.Body.Landings == n + 1 && H.Me.Grounded, 3); yield return Tap(Key.Q); yield return Until("自己手里有烟", () => H.Smoke.Out, 3); yield return Until("对方看到我抽了一口", () => Told("smoked_" + who) != null, 15); yield return Tap(Key.Q); yield return Until("烟收起来了", () => !H.Smoke.Out, 4);
+                    yield return Until("对方在看我跳", () => Told("look_" + who) != null, 20); Expect("跟前没有位子", H.Near == null); int n = H.Body.Landings; yield return Tap(Key.Space); yield return Until("跳起来，落了地", () => H.Body.Landings == n + 1 && H.Me.Grounded, 3); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Q)); yield return Until("自己手里有烟", () => H.Smoke.Out, 3); yield return Until("对方看到我抽了一口", () => Told("smoked_" + who) != null, 15); InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return Until("烟收起来了", () => !H.Smoke.Out, 4);
                 }
                 else
                 {

@@ -31,7 +31,7 @@ namespace Paws.App.Editor
 
         [PawsShot("t21_a_bets")] static Camera Bets() { var c = Sit(2, 1, 4); Rooms.Play(TwentyAct.Bet, 1700); Run(3.4f, new Vector2(0, -.9f)); return c; }
         /// <summary>坐在桌边抽烟：自己看，和从对面看。</summary>
-        [PawsShot("t21_a_smoke")] static Camera Smoke() { var c = Sit(2, 1, 4); HallSceneShots.Hall.Step(new HallInput { Smoke = true }, false, 1 / 30f); Run(2.6f, new Vector2(0, -.5f)); return c; }
+        [PawsShot("t21_a_smoke")] static Camera Smoke() { var c = Sit(2, 1, 4); HallSceneShots.Run(2.6f, new HallInput { Smoke = true, Aim = new Vector2(0, -.5f) }); return c; }
         [PawsShot("t21_b_turn")] static Camera Turn() { var c = Sit(2, 1, 3); Play(() => Mine); Run(.9f, new Vector2(-.2f, -.75f)); return c; }
         [PawsShot("t21_b_side")] static Camera Side() { var c = Sit(0, 2, 5); Play(() => Mine); Run(.7f); return c; }
         [PawsShot("t21_c_win")] static Camera Win() { var c = Sit(3, 1, 4); Play(() => T.Phase == TwentyPhase.Pay && Me.Won > 0); Run(1.3f); return c; }

@@ -77,6 +77,13 @@ namespace Paws.Tests.Core
             Up(); h = Playing(); h.Do(0, 1, 400); h.Close(); Assert.AreEqual((10000, PartyStage.Done), (real[0].Chips, h.Stage)); h.Tick(.01f); Assert.IsTrue(h.Finished); rules.Chipless = true; h = Playing(); h.Do(0, 9, 0); h.Tick(.1f); Assert.AreEqual(PartyHost.DoneQuick, h.See(0).Left, .01f); h.Close(); h.Tick(.01f); Assert.IsTrue(h.Finished, "打完了再收，马上回大堂");
         }
 
+        /// <summary>抽烟归插口管：按下、松开各说一次，大家都看得到；小游戏完全不知道，不占谁的回合。走了的、不在桌上的、乱发的数都不算。</summary>
+        [Test] public void Smoking_IsHeld_AndNeverReachesTheGame()
+        {
+            const int Q = PartyHost.Smoke; var h = Host(); Assert.IsFalse(h.Do(0, Q, 1), "人还没到齐"); h.Arrive(0); h.Arrive(4); int was = h.Changes, inside = rules.Last.Changes; bool On(int peer) => h.See(0).Purses.First(p => p.Peer == peer).Smoking; Assert.IsTrue(h.Do(4, Q, 1)); Assert.AreEqual(was + 1, h.Changes); Assert.IsTrue(On(4)); Assert.IsFalse(On(0)); Assert.IsFalse(h.Do(4, Q, 1), "已经按着了"); foreach (int n in new[] { -1, 2, int.MaxValue, int.MinValue }) Assert.IsFalse(h.Do(0, Q, n)); Assert.IsFalse(h.Do(99, Q, 1)); Assert.AreEqual(was + 1, h.Changes); Assert.IsTrue(h.Do(4, Q, 0)); Assert.IsFalse(On(4)); Assert.IsFalse(h.Do(4, Q, 0)); Assert.AreEqual(inside, rules.Last.Changes); Assert.AreEqual(0, rules.Last.B.Acts);
+            h.Do(4, Q, 1); h.Leave(4); Assert.IsFalse(On(4), "人走了"); Assert.IsFalse(h.Do(4, Q, 1)); h.Do(0, Q, 1); h.Close(); Assert.AreEqual(PartyStage.Done, h.Stage); Assert.IsTrue(On(0)); Assert.IsTrue(h.Do(0, Q, 0), "看名次时松开也算数"); Assert.IsFalse(On(0)); CollectionAssert.IsEmpty(logs);
+        }
+
         // ================= 单机的房间 =================
         /// <summary>开一局样品：名单里带着编号和游戏，画面搭好才开始，打完自己回大堂，输赢留着。</summary>
         [Test] public void LocalRoom_PlaysAndComesBack()

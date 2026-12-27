@@ -65,10 +65,10 @@ namespace Paws.Characters
             dragT += dt; bool inhaling = false; switch (drag)
             {
                 case Drag.None: if (Smoking) { drag = Drag.Fetch; dragT = 0; } break;
-                case Drag.Fetch: if (dragT > Fetch) { drag = Smoking ? Drag.Mouth : Drag.None; dragT = breath = 0; } break;
-                case Drag.Mouth: if (lips >= 1) { inhaling = true; breath += dt; } if (!Smoking || breath > Inhale) { drag = Drag.Down; dragT = 0; } break;
+                case Drag.Fetch: if (!Smoking) { drag = Drag.None; dragT = 0; } else if (dragT > Fetch) { drag = Drag.Mouth; dragT = breath = 0; } break;   // 刚按就松开，手马上收
+                case Drag.Mouth: if (lips >= 1) { inhaling = true; breath += dt; } if (!Smoking && breath <= .25f) { drag = Drag.Away; dragT = 0; } else if (!Smoking || breath > Inhale) { drag = Drag.Down; dragT = 0; } break;
                 case Drag.Down: if (breath > .25f && dragT > Blow) { breath = 0; puffs++; } if (!Smoking && dragT > Blow + .1f) { drag = Drag.Away; dragT = 0; } else if (Smoking && dragT > Between) { drag = Drag.Mouth; dragT = breath = 0; } break;
-                case Drag.Away: if (dragT > Fetch) { drag = Drag.None; dragT = 0; } break;
+                case Drag.Away: if (Smoking && held > .12f) { drag = Drag.Mouth; dragT = breath = 0; } else if (dragT > Fetch) { drag = Drag.None; dragT = 0; } break;
             }
             arms = Mathf.MoveTowards(arms, drag != Drag.None ? 1 : 0, dt / .28f); held = Mathf.MoveTowards(held, drag is Drag.Mouth or Drag.Down ? 1 : 0, dt / Fetch); lips = Mathf.MoveTowards(lips, drag == Drag.Mouth ? 1 : 0, dt / Lift);
             glow = Mathf.MoveTowards(glow, inhaling ? 1 : .12f, dt * (inhaling ? 4 : 2));

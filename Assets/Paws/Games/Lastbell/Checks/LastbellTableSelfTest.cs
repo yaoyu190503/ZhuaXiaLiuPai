@@ -95,9 +95,14 @@ namespace Paws.Games.Lastbell
             int last=0, plays=0, colours=0, draws=0, rings=0, catches=0;
             int me=app.Rooms.Room.Me.Peer;
             bool smoke=false;
-            yield return Tap(Key.Q);
-            yield return new WaitForSecondsRealtime(.42f);
-            if (!puff.Busy) Debug.LogError("Q failed");
+            InputSystem.QueueStateEvent(keys,new KeyboardState(Key.Q));
+            yield return new WaitForSecondsRealtime(2.2f);
+            bool held=puff.Smoking && app.Rooms.Party.Purses.First(p=>p.Peer==me).Smoking;
+            InputSystem.QueueStateEvent(keys,new KeyboardState());
+            yield return new WaitForSecondsRealtime(.3f);
+            smoke=puff.Puffs>0;
+            yield return new WaitForSecondsRealtime(.5f);
+            if (!held || puff.Busy || app.Rooms.Party.Purses.Any(p=>p.Smoking)) Debug.LogError("Q failed "+held);
             while(!app.AtHall)
             {
                 if (scene!=null && scene.Failed!=null) { Debug.LogError(scene.Failed); Application.Quit(2); yield break; }

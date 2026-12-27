@@ -107,10 +107,16 @@ namespace Paws.Games.Holdem
                         if (!fired && room.Bar.Press('3'))
                         {
                             fired=true;
-                            yield return Tap(Key.Q);
+                            InputSystem.QueueStateEvent(keys,new KeyboardState(Key.Q));
+                            yield return new WaitForSecondsRealtime(2.2f);
+                            bool held=puff.Smoking && app.Rooms.Party.Purses.First(p=>p.Peer==app.Rooms.Room.Me.Peer).Smoking;
+                            InputSystem.QueueStateEvent(keys,new KeyboardState());
+                            yield return new WaitForSecondsRealtime(.3f);
+                            smoke|=puff.Puffs>0;
                             yield return new WaitForSecondsRealtime(.5f);
-                            if (!puff.Busy || !room.Bar.Press('C')) Debug.LogError("Q / C failed");
-                            else Mark("Q while raising and C passed");
+                            bool down=!puff.Busy && !app.Rooms.Party.Purses.Any(p=>p.Smoking);
+                            if (!held || !down || !room.Bar.Press('C')) Debug.LogError("Q / C failed "+held+down);
+                            else Mark("Q held while raising, released, C passed");
                         }
                         if (!room.Bar.Press('1')) room.Bar.Press('E');
                     }

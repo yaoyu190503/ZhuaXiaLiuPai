@@ -19,7 +19,6 @@ namespace Paws.Games.Lastbell
     public sealed partial class LastbellRoom : PartyRoom
     {
         const int PerPage=9;
-        readonly Dictionary<int,PartySmoke> smoke=new Dictionary<int,PartySmoke>();
         readonly BellStand stand;
         readonly Text round, amount, balance, remaining;
         readonly PawsButton[] slots=new PawsButton[PerPage];
@@ -27,7 +26,7 @@ namespace Paws.Games.Lastbell
         readonly MaterialPropertyBlock shade=new MaterialPropertyBlock();
         static readonly int Tint=Shader.PropertyToID("_BaseColor");
         int visible;
-        readonly PawsButton action, next, back, smokeButton;
+        readonly PawsButton action, next, back;
         readonly RectTransform barArea;
         readonly int[] keys=new int[PerPage];
         readonly List<int> hand=new List<int>();
@@ -49,27 +48,18 @@ namespace Paws.Games.Lastbell
         public LastbellRoom(PartySetup setup) : base(setup)
         {
             stand=new BellStand(Table.Root,Yaw(Me.Peer),Cards);
-            foreach(var p in setup.People)
-            {
-                var body=Body(p.Peer);
-                var puff=body.Rig.Root.gameObject.AddComponent<PartySmoke>();
-                puff.Init(body);
-                smoke[p.Peer]=puff;
-            }
             var top=Panel(0,-15,588,64,1,"LastbellHeader");
             Ui.Rect(top,7,6,210,52,FlowStyle.BrickDeep,0,9);
-            Ui.Label(top,Lang.T("最后一铃"),8,4,208,55,26,FlowStyle.Cream,TextAnchor.MiddleCenter);
+            Ui.Label(top,Lang.T("乌龙"),8,4,208,55,26,FlowStyle.Cream,TextAnchor.MiddleCenter);
             round=Ui.Label(top,"",222,5,170,54,24,FlowStyle.Cream,TextAnchor.MiddleCenter);
             amount=Ui.Label(top,"",393,5,185,54,24,FlowStyle.LampLight,TextAnchor.MiddleCenter);
 
             var stats=Panel(-662,19,238,98,0,"LastbellPurse");
             balance=Ui.Label(stats,"",14,6,210,43,23,FlowStyle.LampLight);
             remaining=Ui.Label(stats,"",14,49,210,40,22,FlowStyle.Cream);
-            var side=Panel(670,19,212,68,0,"LastbellSmoke");
             barArea=(RectTransform)Screen.Find("PartyBar");
-            smokeButton=Ui.Button(side,"Q    "+Lang.T("抽烟"),6,5,200,58,Look.Night,Puff,22,"LastbellQ");
-            var hot=Panel(670,104,212,76,0,"LastbellAction");
-            action=Ui.Button(hot," ",5,5,202,66,Look.Lamp,Special,23,"LastbellSpecial");
+            var hot=Panel(670,86,224,76,0,"LastbellAction");
+            action=Ui.Button(hot," ",5,5,214,66,Look.Lamp,Special,23,"LastbellSpecial");
             hot.gameObject.SetActive(false);
 
             fan=Body(Me.Peer).Rig.Root.Find("Hand");
@@ -89,10 +79,6 @@ namespace Paws.Games.Lastbell
         }
 
         bool CanInput => !InputBlocked && Now?.Stage==PartyStage.Play && t.Phase!=Phase.End;
-        void Puff()
-        {
-            if (CanInput && !smoke[Me.Peer].Busy) Setup.Do(LastbellGame.Smoke,0);
-        }
         void Special()
         {
             if (CanInput && special!=0) Setup.Do(special,0);
@@ -155,7 +141,7 @@ namespace Paws.Games.Lastbell
             for(int i=0;i<visible;i++)
                 if (Over(slots[i])) { Preview(keys[i]); return; }
             if (barArea!=null && RectTransformUtility.RectangleContainsScreenPoint(barArea,cursor,cam) ||
-                Over(action) || Over(back) || Over(next) || Over(smokeButton)) { Preview(-1); return; }
+                Over(action) || Over(back) || Over(next)) { Preview(-1); return; }
             bool Over(PawsButton b) => b.gameObject.activeInHierarchy &&
                 RectTransformUtility.RectangleContainsScreenPoint((RectTransform)b.transform,cursor,cam);
             var ray=cam.ScreenPointToRay(cursor);
@@ -204,7 +190,6 @@ namespace Paws.Games.Lastbell
             foreach (var s in t.Seats)
             {
                 int id=s.Peer;
-                if (s.Smokes!=(old?.Of(id)?.Smokes ?? 0)) smoke[id].StartPuff();
                 int count=playing && s.Live ? Mathf.Min(s.Cards.Count,12) : 0;
                 if (id!=Me.Peer && Body(id).Held.Count!=count) Hold(id,Enumerable.Repeat(Poker.Hidden,count).ToArray());
                 if (s.Bet>0) On.Chips("pay"+id,s.Bet,Front(id,.148f,.14f),Front(id,.148f,-.09f));
@@ -271,10 +256,8 @@ namespace Paws.Games.Lastbell
             base.Step(dt);
             stand.Step(dt);
             Aim();
-            foreach (var puff in smoke.Values) puff.Step(dt);
             var k=Keyboard.current;
             if (k==null || !CanInput) return;
-            if (k.qKey.wasPressedThisFrame) Puff();
             if (Choosing) { HandleColour(k); return; }
             if (k.aKey.wasPressedThisFrame) Page(-1);
             if (k.dKey.wasPressedThisFrame) Page(1);

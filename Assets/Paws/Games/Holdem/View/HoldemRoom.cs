@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine.InputSystem;
 using Paws.Core;
 using Paws.Flow;
 using Paws.Party;
@@ -19,9 +18,8 @@ namespace Paws.Games.Holdem
     public sealed class HoldemRoom : PartyRoom
     {
         readonly Text hand, street, pot, stack, value, stake;
-        readonly RectTransform editor, hint, header, info, results;
+        readonly RectTransform editor, header, info, results;
         readonly HoldemStand stand;
-        readonly Dictionary<int,PartySmoke> smoke = new Dictionary<int,PartySmoke>();
         bool editing, alignPurses;
         readonly Slider slider;
         HoldemTable t;
@@ -44,17 +42,6 @@ namespace Paws.Games.Holdem
             street = Ui.Label(header, "", 192, 3, 166, 52, 25, FlowStyle.Cream, TextAnchor.MiddleCenter);
             pot = Ui.Label(header, "", 368, 3, 204, 52, 25, FlowStyle.LampLight, TextAnchor.MiddleCenter);
             stand = new HoldemStand(Table.Root,Middle(0,.035f,SeatMetrics.TableTop+.164f),Yaw(Me.Peer));
-            foreach (var p in s.People)
-            {
-                var body = Body(p.Peer);
-                var puff = body.Rig.Root.gameObject.AddComponent<PartySmoke>();
-                puff.Init(body);
-                smoke.Add(p.Peer,puff);
-            }
-            hint = Panel(698, 20, 168, 50, 0, "SmokeHint");
-            Ui.Rect(hint,9,8,34,34,FlowStyle.LampLight,0,6);
-            Ui.Label(hint,"Q",9,8,34,34,22,FlowStyle.Ink,TextAnchor.MiddleCenter);
-            Ui.Label(hint,Lang.T("抽烟"),46,0,116,50,21,FlowStyle.Cream,TextAnchor.MiddleCenter);
             info = Panel(-672, 16, 224, 116, 0, "MyStack");
             stack = Ui.Label(info, "", 14, 4, 196, 38, 24, FlowStyle.LampLight);
             stake = Ui.Label(info, "", 14, 41, 196, 30, 19, FlowStyle.Cream);
@@ -110,10 +97,6 @@ namespace Paws.Games.Holdem
             }
             base.Step(dt);
             stand.Step(dt);
-            foreach (var puff in smoke.Values) puff.Step(dt);
-            if (!InputBlocked && Now?.Stage == PartyStage.Play && t.Stage != Phase.End &&
-                !smoke[Me.Peer].Busy && Keyboard.current?.qKey.wasPressedThisFrame == true)
-                Setup.Do(HoldemGame.Smoke,0);
         }
 
         protected override void Draw(PartyState was)
@@ -129,11 +112,8 @@ namespace Paws.Games.Holdem
             results.gameObject.SetActive(t.Open);
             if (t.Open) ShowHands();
             Turn(t.Actor);
-            hint.gameObject.SetActive(!ended);
             stand.Show(t.Hand,t.Board,old!=null);
             if (old!=null && t.Board.Count>old.Board.Count) Play(PartySound.CardSlide);
-            foreach (var p in t.Seats)
-                if (p.Smokes != (old?.Of(p.Peer)?.Smokes ?? 0)) smoke[p.Peer].StartPuff();
             hand.text = Lang.F("第 {0} / 5 手", t.Hand);
             street.text = show ? (t.Open ? Lang.T("摊牌") : Lang.T("无需亮牌")) :
                 t.Board.Count == 0 ? Lang.T("翻牌前") : t.Board.Count == 3 ? Lang.T("翻牌") :

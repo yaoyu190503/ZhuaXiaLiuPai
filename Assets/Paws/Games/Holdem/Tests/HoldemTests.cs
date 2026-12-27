@@ -42,30 +42,6 @@ namespace Paws.Games.Holdem.Tests
             Assert.IsInstanceOf<HoldemRules>(g.Rules);
             Assert.IsTrue(g.Ready);
         }
-        [Test] public void SmokeDoesNotTakeATurnOrExposeCards()
-        {
-            Start(2000,2000,2000);
-            Step();
-            int actor=T.Actor, peer=T.Seats.First(s=>s.Peer!=actor).Peer, pot=T.Pot;
-            float left=T.Left;
-            Assert.False(game.Do(-1,Smoke));
-            Assert.False(game.Do(peer,Smoke,1));
-            Assert.True(game.Do(peer,Smoke));
-            Assert.False(game.Do(peer,Smoke));
-            Assert.True(game.Do(actor,Smoke));
-            Assert.AreEqual(1, See(actor).Of(peer).Smokes);
-            Assert.AreEqual(Poker.Hidden, See(actor).Of(peer).A);
-            Assert.AreEqual(left,T.Left);
-            Assert.AreEqual(actor,T.Actor);
-            Assert.AreEqual(pot,T.Pot);
-            game.Tick(SmokeSeconds);
-            Assert.True(game.Do(peer,Smoke));
-            Play();
-            game.Leave(peer);
-            game.Tick(SmokeSeconds);
-            Assert.False(game.Do(peer,Smoke));
-        }
-
         [Test] public void SevenCardsMatchBestFive()
         {
             var rng = new System.Random(101);
@@ -278,7 +254,7 @@ namespace Paws.Games.Holdem.Tests
                 {
                     var copy = See(viewer);
                     CollectionAssert.AreEqual(T.Board,copy.Board);
-                    Assert.AreEqual(20+T.Board.Count+25*T.Seats.Count,Bytes(viewer).Length);
+                    Assert.AreEqual(20+T.Board.Count+24*T.Seats.Count,Bytes(viewer).Length);
                     foreach (var s in T.Seats)
                     {
                         bool visible=s.Dealt && (s.Peer==viewer || T.Stage==Phase.Show && s.Live);

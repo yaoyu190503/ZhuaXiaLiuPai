@@ -36,8 +36,11 @@ namespace Paws.Games.Lastbell.Tests
                 Wait(()=>rooms.All(r=>r.Party!=null));
                 foreach(var room in rooms) room.PartyReady();
                 Wait(()=>rooms.All(r=>r.Party.Stage==PartyStage.Play));
-                guest.PlayParty(LastbellGame.Smoke);
-                Wait(()=>rooms.All(r=>((LastbellTable)r.Party.Table).Of(guest.Room.Me.Peer).Smokes==1));
+                foreach (bool on in new[] { true, false })
+                {
+                    guest.PlayParty(PartyHost.Smoke,on?1:0);
+                    Wait(()=>rooms.All(r=>r.Party.Purses.Single(p=>p.Peer==guest.Room.Me.Peer).Smoking==on));
+                }
                 int round=0;
                 bool ring=false, caught=false;
                 var rules=new LastbellRules();

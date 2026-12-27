@@ -7,9 +7,8 @@ namespace Paws.Games.Lastbell
 {
     public sealed class LastbellGame : IPartyGame
     {
-        public const int Play = 1, Draw = 2, Ring = 3, Catch = 4, Smoke = 5;
+        public const int Play = 1, Draw = 2, Ring = 3, Catch = 4;
         public const int Fee = 200, Rounds = 3;
-        public const float SmokeSeconds = 3.4f;
         readonly LastbellTable t = new LastbellTable();
         readonly List<int> pack = new List<int>(), used = new List<int>();
         readonly Dictionary<int,SeatPlayer> people;
@@ -159,14 +158,6 @@ namespace Paws.Games.Lastbell
             if (Over || t.Phase==Phase.End || act!=Play && n!=0) return false;
             var s=t.Of(peer);
             if (s==null || s.Gone) return false;
-            if (act==Smoke)
-            {
-                if (s.SmokeWait>0) return false;
-                s.Smokes=(s.Smokes+1)&255;
-                s.SmokeWait=SmokeSeconds;
-                Changes++;
-                return true;
-            }
             if (!s.Live) return false;
             if (t.Phase==Phase.Catch && act==Catch && peer!=t.Actor)
             {
@@ -208,7 +199,6 @@ namespace Paws.Games.Lastbell
         public void Tick(float dt)
         {
             if (Over) return;
-            foreach (var s in t.Seats) if (s.SmokeWait>0) s.SmokeWait-=dt;
             t.Left=Math.Max(0,t.Left-dt);
             if (t.Left>0) return;
             switch (t.Phase)

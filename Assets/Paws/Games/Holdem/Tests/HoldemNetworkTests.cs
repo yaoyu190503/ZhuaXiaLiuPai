@@ -36,8 +36,11 @@ namespace Paws.Games.Holdem.Tests
                 Wait(()=>rooms.All(r=>r.Party!=null));
                 foreach(var room in rooms) room.PartyReady();
                 Wait(()=>rooms.All(r=>r.Party.Stage==PartyStage.Play));
-                guest.PlayParty(HoldemGame.Smoke);
-                Wait(()=>rooms.All(r=>((HoldemTable)r.Party.Table).Of(guest.Room.Me.Peer).Smokes==1));
+                foreach (bool on in new[] { true, false })
+                {
+                    guest.PlayParty(PartyHost.Smoke,on?1:0);
+                    Wait(()=>rooms.All(r=>r.Party.Purses.Single(p=>p.Peer==guest.Room.Me.Peer).Smoking==on));
+                }
                 int showdown=0, actions=0;
                 for (int step=0;step<6000;step++)
                 {
